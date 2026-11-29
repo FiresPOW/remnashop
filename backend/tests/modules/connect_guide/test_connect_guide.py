@@ -18,7 +18,7 @@ from app.modules.connect_guide.dto import (
     PanelState,
     UpdateConnectGuideDto,
 )
-from app.modules.connect_guide.panel_format import platforms_hash
+from app.modules.connect_guide.panel_format import platforms_hash, to_panel_config
 from app.modules.connect_guide.panel_sync import GuidePanelSync
 from app.modules.connect_guide.repository import ConnectGuideRepository
 from app.modules.connect_guide.usecases import (
@@ -231,6 +231,29 @@ async def test_reset_returns_builtin_and_pushes(env: _Env, catalog: ConnectCatal
     detail = await env.reset(OWNER, primary.id)
     assert detail.guide.is_builtin
     assert detail.panel_state == PanelState.SYNCED
+    expected = to_panel_config(_config(), DEFAULT_CATALOG)
+    assert env.panel.configs[DEFAULT_PANEL_CONFIG_UUID][1]["platforms"] == expected["platforms"]
+
+
+async def test_update_saves_when_panel_refuses_the_write(
+    env: _Env, catalog: ConnectCatalog
+) -> None:
+    primary = await env.repository.get_or_create_primary()
+    env.panel.fail_on = "save_config"
+    env.panel.fail_with = RemnawaveApiError(400, ApiErrorResponse(message="bad"))
+    detail = await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
+    )
+    assert detail.panel_state == PanelState.CHANGED_IN_PANEL
+    assert (await env.repository.get_by_id(primary.id)).catalog == catalog
+
+
+async def test_reset_saves_when_panel_down(env: _Env) -> None:
+    primary = await env.repository.get_or_create_primary()
+    env.panel.unreachable = True
+    detail = await env.reset(OWNER, primary.id)
+    assert detail.guide.is_builtin
+    assert detail.panel_state == PanelState.UNREACHABLE
 
 
 async def test_update_publishes_event(env: _Env, catalog: ConnectCatalog) -> None:

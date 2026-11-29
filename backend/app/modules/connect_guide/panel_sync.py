@@ -39,7 +39,10 @@ class GuidePanelSync:
     async def try_push(self, guide: ConnectGuideDto) -> PanelState:
         try:
             await self.push(guide)
-        except (RemnawavePanelUnavailableError, RemnawaveApiError, NotFoundError) as error:
+        except RemnawavePanelUnavailableError as error:
+            logger.warning(f"Connect guide '{guide.id}' not pushed to the panel: {error}")
+            return PanelState.UNREACHABLE
+        except (RemnawaveApiError, NotFoundError) as error:
             logger.warning(f"Connect guide '{guide.id}' not pushed to the panel: {error}")
             return await self.state(guide)
         return PanelState.SYNCED
