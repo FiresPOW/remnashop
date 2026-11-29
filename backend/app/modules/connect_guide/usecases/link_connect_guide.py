@@ -13,11 +13,15 @@ from app.modules.connect_guide.dto import (
     ConnectGuideDetailDto,
     LinkConnectGuideDto,
     LinkedConnectGuideDto,
+    PanelState,
 )
 from app.modules.connect_guide.events import ConnectGuideChangedEvent
 from app.modules.connect_guide.panel import PanelSubpageConfigs
-from app.modules.connect_guide.panel_format import from_panel_config, platforms_hash
-from app.modules.connect_guide.panel_sync import GuidePanelSync
+from app.modules.connect_guide.panel_format import (
+    from_panel_config,
+    platforms_hash,
+    to_panel_config,
+)
 from app.modules.connect_guide.repository import ConnectGuideRepository
 
 _NAME_MAX_LENGTH: Final[int] = 30
@@ -30,13 +34,11 @@ class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto
         self,
         connect_guide_repository: ConnectGuideRepository,
         panel_subpage_configs: PanelSubpageConfigs,
-        guide_panel_sync: GuidePanelSync,
         event_publisher: EventPublisher,
         uow: UnitOfWork,
     ) -> None:
         self._connect_guide_repository = connect_guide_repository
         self._panel = panel_subpage_configs
-        self._guide_panel_sync = guide_panel_sync
         self._event_publisher = event_publisher
         self._uow = uow
 
@@ -58,7 +60,12 @@ class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto
                 code=ErrorCode.CONNECT_GUIDE_PANEL_CONFIG_MISSING,
             )
         refs = await self._panel.list_configs()
-        name = next(ref.name for ref in refs if ref.uuid == data.panel_config_uuid)
+        name = next((ref.name for ref in refs if ref.uuid == data.panel_config_uuid), None)
+        if name is None:
+            raise NotFoundError(
+                f"Panel config '{data.panel_config_uuid}' not found",
+                code=ErrorCode.CONNECT_GUIDE_PANEL_CONFIG_MISSING,
+            )
         imported = from_panel_config(config)
         async with self._uow:
             name = await self._free_name(name)
@@ -68,7 +75,11 @@ class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto
             await self._event_publisher.publish(
                 ConnectGuideChangedEvent(actor=actor, action="link", guide_id=guide.id)
             )
-        panel_state = await self._guide_panel_sync.state(guide)
+        # the hash just stored is the panel's own, so only a lossy import can differ
+        in_sync = platforms_hash(to_panel_config(config, imported.catalog)) == platforms_hash(
+            config
+        )
+        panel_state = PanelState.SYNCED if in_sync else PanelState.NOT_PUSHED
         logger.info(f"{actor.log} Linked connect guide '{guide.id}'")
         return LinkedConnectGuideDto(
             detail=ConnectGuideDetailDto(guide=guide, panel_state=panel_state),

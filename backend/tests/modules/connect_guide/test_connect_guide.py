@@ -239,12 +239,15 @@ async def test_update_saves_when_panel_refuses_the_write(
     env: _Env, catalog: ConnectCatalog
 ) -> None:
     primary = await env.repository.get_or_create_primary()
+    await env.repository.set_pushed_hash(
+        primary.id, platforms_hash(env.panel.configs[DEFAULT_PANEL_CONFIG_UUID][1])
+    )
     env.panel.fail_on = "save_config"
     env.panel.fail_with = RemnawaveApiError(400, ApiErrorResponse(message="bad"))
     detail = await env.update(
         OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
     )
-    assert detail.panel_state == PanelState.CHANGED_IN_PANEL
+    assert detail.panel_state == PanelState.NOT_PUSHED
     assert (await env.repository.get_by_id(primary.id)).catalog == catalog
 
 

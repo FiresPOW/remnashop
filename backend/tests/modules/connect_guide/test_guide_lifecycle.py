@@ -93,7 +93,7 @@ class _Env:
         self.list = ListConnectGuidesUseCase(repo, uow)
         self.settings = UpdateConnectGuideSettingsUseCase(repo, pub, uow)
         self.create = CreateConnectGuideUseCase(repo, self.panel, sync, pub, uow)
-        self.link = LinkConnectGuideUseCase(repo, self.panel, sync, pub, uow)
+        self.link = LinkConnectGuideUseCase(repo, self.panel, pub, uow)
         self.delete = DeleteConnectGuideUseCase(repo, pub, uow)
         self.configs = ListPanelConfigsUseCase(repo, self.panel, uow)
 

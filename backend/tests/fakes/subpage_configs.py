@@ -55,7 +55,9 @@ class FakePanelSubpageConfigs(PanelSubpageConfigs):
         self.configs[uuid] = (name, config)
 
     async def config_for_squad(self, squad: UUID) -> Optional[UUID]:
-        if self.unreachable or self.fail_with is not None:
+        if self.fail_with is not None and self.fail_on in (None, "config_for_squad"):
             self.fail_with = None
+            return None
+        if self.unreachable:
             return None
         return self.squads.get(squad)
