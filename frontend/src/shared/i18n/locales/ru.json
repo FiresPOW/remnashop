@@ -1903,6 +1903,7 @@
       "fields": {
         "access_token": "Токен доступа",
         "api_key": "API-ключ",
+        "callback_secret": "Секрет колбэка",
         "api_secret": "API-секрет",
         "api_token": "API-токен",
         "currency": "Валюта",

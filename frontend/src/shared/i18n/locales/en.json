@@ -1819,6 +1819,7 @@
       "fields": {
         "access_token": "Access token",
         "api_key": "API key",
+        "callback_secret": "Callback secret",
         "api_secret": "API secret",
         "api_token": "API token",
         "currency": "Currency",
