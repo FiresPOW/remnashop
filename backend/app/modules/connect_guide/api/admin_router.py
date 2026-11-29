@@ -6,7 +6,7 @@ from app.api.dependencies.admin import require_admin
 from app.core.actor import Actor
 from app.core.utils.http import resolve_client_ip
 from app.modules.connect_guide.api.schemas import ConnectGuideRequest, ConnectGuideResponse
-from app.modules.connect_guide.dto import ResetConnectGuideDto, UpdateConnectGuideDto
+from app.modules.connect_guide.dto import ResetPrimaryGuideDto, SavePrimaryGuideDto
 from app.modules.connect_guide.usecases import (
     GetConnectGuideUseCase,
     ResetConnectGuideUseCase,
@@ -35,7 +35,7 @@ async def update_connect_guide(
 ) -> ConnectGuideResponse:
     saved = await use_case(
         actor,
-        UpdateConnectGuideDto(
+        SavePrimaryGuideDto(
             enabled=payload.enabled,
             catalog=payload.catalog,
             client_ip=resolve_client_ip(request),
@@ -51,5 +51,5 @@ async def reset_connect_guide(
     use_case: FromDishka[ResetConnectGuideUseCase],
     actor: Actor = Depends(require_admin),
 ) -> ConnectGuideResponse:
-    settings = await use_case(actor, ResetConnectGuideDto(client_ip=resolve_client_ip(request)))
+    settings = await use_case(actor, ResetPrimaryGuideDto(client_ip=resolve_client_ip(request)))
     return ConnectGuideResponse.model_validate(settings, from_attributes=True)

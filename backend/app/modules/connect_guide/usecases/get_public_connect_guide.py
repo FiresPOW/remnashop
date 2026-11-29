@@ -13,5 +13,6 @@ class GetPublicConnectGuideUseCase:
 
     async def execute(self) -> ConnectCatalog:
         async with self._uow:
-            guide = await self._connect_guide_repository.get()
-        return guide.catalog if guide.enabled else ConnectCatalog()
+            settings = await self._connect_guide_repository.get_settings()
+            primary = await self._connect_guide_repository.get_or_create_primary()
+        return primary.catalog if settings.enabled else ConnectCatalog()

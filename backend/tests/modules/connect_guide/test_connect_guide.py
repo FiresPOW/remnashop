@@ -9,7 +9,7 @@ from app.core.enums import Role
 from app.core.ports import EventPublisher
 from app.modules.connect_guide.catalog import ConnectCatalog, DeepLinkButton
 from app.modules.connect_guide.defaults import DEFAULT_CATALOG
-from app.modules.connect_guide.dto import ResetConnectGuideDto, UpdateConnectGuideDto
+from app.modules.connect_guide.dto import ResetPrimaryGuideDto, SavePrimaryGuideDto
 from app.modules.connect_guide.repository import ConnectGuideRepository
 from app.modules.connect_guide.usecases import (
     GetConnectGuideUseCase,
@@ -110,7 +110,7 @@ async def test_round_trip_reset_and_public_view(
         _catalog({"kind": "copy_link", "label": {"en": "Copy"}})
     )
     saved = await UpdateConnectGuideUseCase(repository, event_publisher, uow)(
-        OWNER, UpdateConnectGuideDto(enabled=False, catalog=catalog, client_ip="127.0.0.1")
+        OWNER, SavePrimaryGuideDto(enabled=False, catalog=catalog, client_ip="127.0.0.1")
     )
     assert (saved.enabled, saved.is_default, saved.catalog) == (False, False, catalog)
     assert (await get(OWNER)).catalog == catalog
@@ -118,7 +118,7 @@ async def test_round_trip_reset_and_public_view(
     assert (await public.execute()).platforms == []
 
     reset = await ResetConnectGuideUseCase(repository, event_publisher, uow)(
-        OWNER, ResetConnectGuideDto(client_ip="127.0.0.1")
+        OWNER, ResetPrimaryGuideDto(client_ip="127.0.0.1")
     )
     assert (reset.enabled, reset.is_default) == (True, True)
     assert await public.execute() == DEFAULT_CATALOG
