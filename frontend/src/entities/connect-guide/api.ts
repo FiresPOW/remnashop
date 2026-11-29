@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from "@shared/api/http";
+import { apiDelete, apiGet, apiPost, apiPut } from "@shared/api/http";
 import type { ApiSchema } from "@shared/api/schemas";
 
 export const PLATFORM_IDS = ["ios", "android", "windows", "macos", "linux", "androidtv", "appletv"] as const;
@@ -40,22 +40,82 @@ export interface ConnectCatalog {
   platforms: ConnectPlatform[];
 }
 
-export interface ConnectGuide {
-  enabled: boolean;
-  catalog: ConnectCatalog;
-  is_default: boolean;
+// the backend's guide name rules: a panel config's name
+const GUIDE_NAME_PATTERN = /^[A-Za-z0-9_\s-]+$/;
+const GUIDE_NAME_MIN_LENGTH = 2;
+export const GUIDE_NAME_MAX_LENGTH = 30;
+
+export function isGuideNameValid(name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed.length >= GUIDE_NAME_MIN_LENGTH && trimmed.length <= GUIDE_NAME_MAX_LENGTH && GUIDE_NAME_PATTERN.test(trimmed);
 }
 
-export type SaveConnectGuideRequest = Omit<ConnectGuide, "is_default">;
+export type ConnectGuideSummary = ApiSchema<"ConnectGuideSummaryResponse">;
+export type ConnectGuideList = ApiSchema<"ConnectGuideListResponse">;
+export type PanelState = ApiSchema<"PanelState">;
+// the editor's narrower catalog types over the generated ones
+export type ConnectGuideDetail = Omit<ApiSchema<"ConnectGuideDetailResponse">, "catalog"> & { catalog: ConnectCatalog };
+export type LinkedConnectGuide = Omit<ApiSchema<"LinkedConnectGuideResponse">, "guide"> & { guide: ConnectGuideDetail };
 
-export function getConnectGuide(signal?: AbortSignal): Promise<ConnectGuide> {
-  return apiGet<ApiSchema<"ConnectGuideResponse">>("/connect-guide", signal);
+export function listConnectGuides(signal?: AbortSignal): Promise<ConnectGuideList> {
+  return apiGet<ApiSchema<"ConnectGuideListResponse">>("/connect-guides", signal);
 }
 
-export function saveConnectGuide(payload: SaveConnectGuideRequest): Promise<ConnectGuide> {
-  return apiPut<ApiSchema<"ConnectGuideResponse">, ApiSchema<"ConnectGuideRequest">>("/connect-guide", payload);
+export function saveConnectGuideSettings(
+  payload: ApiSchema<"ConnectGuideSettingsRequest">,
+): Promise<ApiSchema<"ConnectGuideSettingsResponse">> {
+  return apiPut<ApiSchema<"ConnectGuideSettingsResponse">, ApiSchema<"ConnectGuideSettingsRequest">>(
+    "/connect-guides/settings",
+    payload,
+  );
 }
 
-export function resetConnectGuide(): Promise<ConnectGuide> {
-  return apiPost<ApiSchema<"ConnectGuideResponse">, Record<string, never>>("/connect-guide/actions/reset", {});
+export function listPanelConfigs(signal?: AbortSignal): Promise<ApiSchema<"PanelConfigListResponse">> {
+  return apiGet<ApiSchema<"PanelConfigListResponse">>("/connect-guides/panel-configs", signal);
+}
+
+export function getConnectGuide(id: number, signal?: AbortSignal): Promise<ConnectGuideDetail> {
+  return apiGet<ApiSchema<"ConnectGuideDetailResponse">>(`/connect-guides/${id}`, signal);
+}
+
+export function createConnectGuide(payload: ApiSchema<"CreateConnectGuideRequest">): Promise<ConnectGuideDetail> {
+  return apiPost<ApiSchema<"ConnectGuideDetailResponse">, ApiSchema<"CreateConnectGuideRequest">>(
+    "/connect-guides",
+    payload,
+  );
+}
+
+export function linkConnectGuide(payload: ApiSchema<"LinkConnectGuideRequest">): Promise<LinkedConnectGuide> {
+  return apiPost<ApiSchema<"LinkedConnectGuideResponse">, ApiSchema<"LinkConnectGuideRequest">>(
+    "/connect-guides/actions/link",
+    payload,
+  );
+}
+
+export function saveConnectGuide(
+  id: number,
+  payload: { name: string; catalog: ConnectCatalog },
+): Promise<ConnectGuideDetail> {
+  return apiPut<ApiSchema<"ConnectGuideDetailResponse">, ApiSchema<"UpdateConnectGuideRequest">>(
+    `/connect-guides/${id}`,
+    payload,
+  );
+}
+
+export function pushConnectGuide(id: number): Promise<ConnectGuideDetail> {
+  return apiPost<ApiSchema<"ConnectGuideDetailResponse">, Record<string, never>>(
+    `/connect-guides/${id}/actions/push`,
+    {},
+  );
+}
+
+export function resetConnectGuide(id: number): Promise<ConnectGuideDetail> {
+  return apiPost<ApiSchema<"ConnectGuideDetailResponse">, Record<string, never>>(
+    `/connect-guides/${id}/actions/reset`,
+    {},
+  );
+}
+
+export function deleteConnectGuide(id: number): Promise<void> {
+  return apiDelete<void>(`/connect-guides/${id}`);
 }

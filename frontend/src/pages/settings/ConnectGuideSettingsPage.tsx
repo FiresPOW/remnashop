@@ -1,9 +1,11 @@
 import {
+  AlertTriangle,
   AppWindow,
   ArrowDown,
   ArrowUp,
   Check,
   Copy,
+  BookOpen,
   Download,
   ExternalLink,
   Eye,
@@ -14,6 +16,8 @@ import {
   Plus,
   Power,
   QrCode,
+  RotateCcw,
+  Send,
   Settings,
   Shield,
   Smartphone,
@@ -26,27 +30,38 @@ import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  deleteConnectGuide,
   getConnectGuide,
+  GUIDE_NAME_MAX_LENGTH,
+  isGuideNameValid,
+  listConnectGuides,
   PLATFORM_IDS,
+  pushConnectGuide,
   resetConnectGuide,
   saveConnectGuide,
+  saveConnectGuideSettings,
   STEP_ICONS,
   SUBSCRIPTION_LINK_TOKEN,
   type ConnectApp,
   type ConnectButton,
   type ConnectCatalog,
-  type ConnectGuide,
+  type ConnectGuideDetail,
+  type ConnectGuideSummary,
   type ConnectStep,
   type LocalizedText,
+  type PanelState,
   type PlatformId,
   type StepIcon,
 } from "@entities/connect-guide/api";
+import { CreateGuideDialog } from "@features/connect-guide-create/CreateGuideDialog";
+import { LinkPanelConfigDialog } from "@features/connect-guide-link/LinkPanelConfigDialog";
 import { listActiveLocales } from "@entities/translations/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
 import { randomId } from "@shared/lib/random-string";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { ActionMenu, type ActionMenuItem } from "@shared/ui/ActionMenu";
 import { Button } from "@shared/ui/Button";
 import { GLASS_INNER_CARD_CLASS, GLASS_PLATE_CLASS } from "@shared/ui/classes";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
@@ -436,14 +451,29 @@ function StepEditor({
   );
 }
 
+function toSummary({ id, name, panel_config_uuid, is_primary, is_builtin }: ConnectGuideDetail): ConnectGuideSummary {
+  return { id, name, panel_config_uuid, is_primary, is_builtin };
+}
+
+function GuideStatePill({ state }: { state: PanelState }) {
+  const { t } = useTranslation();
+  return <StatusPill tone={state === "SYNCED" ? "success" : "warning"}>{t(`connectGuide.panelStates.${state}`)}</StatusPill>;
+}
+
 export function ConnectGuideSettingsPage() {
   const { t } = useTranslation();
   const permissions = usePermissions();
   const canManage = permissions.includes("CONNECT_GUIDE_MANAGE");
   const canReset = permissions.includes("CONNECT_GUIDE_RESET");
+  const canToggle = permissions.includes("CONNECT_GUIDE_SETTINGS_MANAGE");
+  const canCreate = permissions.includes("CONNECT_GUIDE_CREATE");
+  const canLink = permissions.includes("CONNECT_GUIDE_LINK") && permissions.includes("CONNECT_GUIDE_PANEL_CONFIGS_VIEW");
+  const canDelete = permissions.includes("CONNECT_GUIDE_DELETE");
+  const canPush = permissions.includes("CONNECT_GUIDE_PUSH");
   const [enabled, setEnabled] = useState(true);
-  const [isDefault, setIsDefault] = useState(true);
-  const [saved, setSaved] = useState<ConnectGuide | null>(null);
+  const [guides, setGuides] = useState<ConnectGuideSummary[]>([]);
+  const [saved, setSaved] = useState<ConnectGuideDetail | null>(null);
+  const [name, setName] = useState("");
   const [draft, setDraft] = useState<Draft>(() => toDraft({ platforms: [] }));
   const [platform, setPlatform] = useState<PlatformId>("ios");
   const [appIndex, setAppIndex] = useState(0);
@@ -451,29 +481,49 @@ export function ConnectGuideSettingsPage() {
   const [locale, setLocale] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [isLinkOpen, setIsLinkOpen] = useState(false);
+  // what to run once the admin agrees to drop unsaved edits
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [pendingImport, setPendingImport] = useState<ConnectCatalog | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const disabled = !canManage || isSaving;
 
-  const apply = (guide: ConnectGuide) => {
-    setEnabled(guide.enabled);
-    setIsDefault(guide.is_default);
+  const apply = (guide: ConnectGuideDetail) => {
     setSaved(guide);
+    setName(guide.name);
     setDraft(toDraft(guide.catalog));
+    setLocales((prev) => [...new Set([...prev, ...catalogLocales(guide.catalog)])]);
+    setGuides((prev) =>
+      prev.some((g) => g.id === guide.id)
+        ? prev.map((g) => (g.id === guide.id ? toSummary(guide) : g))
+        : [...prev, toSummary(guide)],
+    );
+  };
+
+  const open = (guide: ConnectGuideDetail) => {
+    apply(guide);
+    setAppIndex(0);
   };
 
   const load = async (signal?: AbortSignal) => {
-    const guide = await getConnectGuide(signal);
+    const list = await listConnectGuides(signal);
+    const primary = list.items.find((g) => g.is_primary) ?? list.items[0];
+    if (primary === undefined) throw new Error("no connect guides");
+    const guide = await getConnectGuide(primary.id, signal);
     // the shop's languages; without LOCALES_VIEW the catalog's own ones
     const active = await listActiveLocales(signal).then(
       (result) => [result.default, ...result.active.filter((l) => l !== result.default)],
       () => [],
     );
     const all = [...new Set([...active, ...catalogLocales(guide.catalog)])];
-    return { guide, locales: all.length > 0 ? all : ["ru", "en"] };
+    return { list, guide, locales: all.length > 0 ? all : ["ru", "en"] };
   };
   const [state] = useAsyncResource(load, {
     onSuccess: (result) => {
+      setEnabled(result.list.enabled);
+      setGuides(result.list.items);
       apply(result.guide);
       setLocales(result.locales);
       setLocale(result.locales[0] ?? "ru");
@@ -504,15 +554,75 @@ export function ConnectGuideSettingsPage() {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    if (saved === null) return;
     setIsSaving(true);
     try {
-      apply(await saveConnectGuide({ enabled, catalog: toCatalog(draft) }));
-      toast.success(t("connectGuide.saved"));
+      const guide = await saveConnectGuide(saved.id, { name: name.trim(), catalog: toCatalog(draft) });
+      apply(guide);
+      if (guide.panel_state === "SYNCED") toast.success(t("connectGuide.saved"));
+      else toast.warning(t("connectGuide.savedNotPushed"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("connectGuide.error")));
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleToggle = async (next: boolean) => {
+    setEnabled(next);
+    try {
+      setEnabled((await saveConnectGuideSettings({ enabled: next })).enabled);
+      toast.success(t("common.saved"));
+    } catch (err) {
+      setEnabled(!next);
+      toast.error(getErrorMessage(err, t("connectGuide.error")));
+    }
+  };
+
+  const handleOpen = async (id: number) => {
+    setIsSaving(true);
+    try {
+      open(await getConnectGuide(id));
+    } catch (err) {
+      toast.error(getErrorMessage(err, t("common.loadError")));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // the stored catalog goes to the panel; the draft stays as it is
+  const handlePush = async () => {
+    if (saved === null) return;
+    setIsSaving(true);
+    try {
+      const guide = await pushConnectGuide(saved.id);
+      setSaved(guide);
+      if (guide.panel_state === "SYNCED") toast.success(t("connectGuide.pushed"));
+      else toast.error(t("connectGuide.pushError"));
+    } catch (err) {
+      toast.error(getErrorMessage(err, t("connectGuide.pushError")));
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (saved === null) return;
+    setIsDeleteConfirmOpen(false);
+    const deletedId = saved.id;
+    const primary = guides.find((g) => g.is_primary);
+    setIsSaving(true);
+    try {
+      await deleteConnectGuide(deletedId);
+    } catch (err) {
+      toast.error(getErrorMessage(err, t("connectGuide.deleteError")));
+      setIsSaving(false);
+      return;
+    }
+    setGuides((prev) => prev.filter((g) => g.id !== deletedId));
+    toast.success(t("connectGuide.deleted"));
+    if (primary) await handleOpen(primary.id);
+    else setIsSaving(false);
   };
 
   const handleExport = () => {
@@ -546,11 +656,11 @@ export function ConnectGuideSettingsPage() {
   };
 
   const handleReset = async () => {
+    if (saved === null) return;
     setIsResetConfirmOpen(false);
     setIsSaving(true);
     try {
-      apply(await resetConnectGuide());
-      setAppIndex(0);
+      open(await resetConnectGuide(saved.id));
       toast.success(t("connectGuide.resetSuccess"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("connectGuide.resetError")));
@@ -562,22 +672,63 @@ export function ConnectGuideSettingsPage() {
   const title = t("connectGuide.title");
   const description = t("connectGuide.description");
 
-  if (state.kind !== "ready") {
+  if (state.kind !== "ready" || saved === null) {
     return (
       <Section icon={Smartphone} title={title} description={description}>
-        {state.kind === "loading" ? <Spinner size="card" /> : <ErrorState text={t("common.loadError")} />}
+        {state.kind === "error" ? <ErrorState text={t("common.loadError")} /> : <Spinner size="card" />}
       </Section>
     );
   }
 
   const dirty =
-    saved !== null &&
-    (enabled !== saved.enabled || JSON.stringify(toCatalog(draft)) !== JSON.stringify(toCatalog(toDraft(saved.catalog))));
-  const hasInvalid = PLATFORM_IDS.some((id) => draft[id].some(isAppInvalid));
-  const resetButton = canReset && (
-    <Button variant="glassDanger" disabled={isSaving || isDefault} onClick={() => setIsResetConfirmOpen(true)}>
-      {t("common.reset")}
-    </Button>
+    name.trim() !== saved.name ||
+    JSON.stringify(toCatalog(draft)) !== JSON.stringify(toCatalog(toDraft(saved.catalog)));
+  const isNameInvalid = !saved.is_primary && !isGuideNameValid(name);
+  const hasInvalid = isNameInvalid || PLATFORM_IDS.some((id) => draft[id].some(isAppInvalid));
+  const panelState = saved.panel_state;
+  const isChangedInPanel = panelState === "CHANGED_IN_PANEL";
+  const leaveDraft = (action: () => void) => (dirty ? setPendingLeave(() => action) : action());
+
+  const menuItems: ActionMenuItem[] = [
+    { label: t("dialogs.toolbar.export"), icon: Download, onClick: handleExport },
+    ...(canManage
+      ? [{ label: t("connectGuide.importFile"), icon: Upload, onClick: () => fileInputRef.current?.click() }]
+      : []),
+    ...(canReset
+      ? [
+          {
+            label: t("connectGuide.resetToBuiltin"),
+            icon: RotateCcw,
+            disabled: isSaving || saved.is_builtin,
+            onClick: () => setIsResetConfirmOpen(true),
+          },
+        ]
+      : []),
+    ...(canDelete && !saved.is_primary
+      ? [
+          {
+            label: t("common.delete"),
+            icon: Trash2,
+            variant: "danger" as const,
+            separatorBefore: true,
+            disabled: isSaving,
+            onClick: () => setIsDeleteConfirmOpen(true),
+          },
+        ]
+      : []),
+  ];
+
+  const pushButton = (label: string) =>
+    canPush && (
+      <Button variant="glass" icon={Send} disabled={isSaving} onClick={() => void handlePush()}>
+        {label}
+      </Button>
+    );
+  const statePill = (
+    <div className="flex flex-wrap items-center gap-2">
+      <GuideStatePill state={panelState} />
+      {panelState !== "SYNCED" && !isChangedInPanel && pushButton(t("connectGuide.push"))}
+    </div>
   );
 
   return (
@@ -588,14 +739,31 @@ export function ConnectGuideSettingsPage() {
         description={description}
         aside={
           <>
-            <Button variant="glass" icon={Download} onClick={handleExport}>
-              {t("dialogs.toolbar.export")}
-            </Button>
-            {canManage && (
-              <Button variant="glass" icon={Upload} onClick={() => fileInputRef.current?.click()}>
-                {t("dialogs.toolbar.import")}
+            <div className="w-56">
+              <SelectDropdown
+                value={String(saved.id)}
+                onChange={(value) => leaveDraft(() => void handleOpen(Number(value)))}
+                options={guides.map((g) => ({
+                  value: String(g.id),
+                  label: g.is_primary ? `${g.name} · ${t("connectGuide.primary")}` : g.name,
+                }))}
+                placeholder={t("connectGuide.pickGuide")}
+                icon={BookOpen}
+                disabled={isSaving}
+                glassPopover
+              />
+            </div>
+            {canCreate && (
+              <Button variant="glass" icon={Plus} disabled={isSaving} onClick={() => leaveDraft(() => setIsCreateOpen(true))}>
+                {t("common.create")}
               </Button>
             )}
+            {canLink && (
+              <Button variant="glass" icon={Link} disabled={isSaving} onClick={() => leaveDraft(() => setIsLinkOpen(true))}>
+                {t("connectGuide.link")}
+              </Button>
+            )}
+            <ActionMenu items={menuItems} />
             <input
               ref={fileInputRef}
               type="file"
@@ -608,26 +776,48 @@ export function ConnectGuideSettingsPage() {
                 if (file) void handleFileChosen(file);
               }}
             />
-            {saved !== null && (
-              <StatusPill tone={saved.enabled ? "success" : "warning"}>
-                {saved.enabled ? t("connectGuide.status.enabled") : t("connectGuide.status.disabled")}
-              </StatusPill>
-            )}
           </>
         }
-        footer={
-          canManage ? (
-            <SaveFooter dirty={dirty} saving={isSaving} disabled={hasInvalid} beside={resetButton} />
-          ) : (
-            resetButton && <div className="mt-4 flex items-center gap-3">{resetButton}</div>
-          )
-        }
+        footer={canManage && <SaveFooter dirty={dirty} saving={isSaving} disabled={hasInvalid} />}
       >
         <SectionRows>
           <Row icon={Eye} label={t("connectGuide.enabledLabel")} hint={t("connectGuide.enabledHint")}>
-            <Switch checked={enabled} onChange={setEnabled} disabled={disabled} />
+            <Switch checked={enabled} onChange={(next) => void handleToggle(next)} disabled={!canToggle} />
           </Row>
         </SectionRows>
+
+        <div className="mt-4 flex flex-col gap-3">
+          {saved.is_primary ? (
+            <div className="flex flex-wrap items-center gap-3">
+              {statePill}
+              <span className="text-xs text-muted-foreground">{t("connectGuide.primaryHint", { name: saved.name })}</span>
+            </div>
+          ) : (
+            <>
+              <Field label={t("connectGuide.nameLabel")} htmlFor="connect-guide-name" hint={t("connectGuide.nameHint")}>
+                <Input
+                  id="connect-guide-name"
+                  value={name}
+                  disabled={disabled}
+                  aria-invalid={isNameInvalid}
+                  maxLength={GUIDE_NAME_MAX_LENGTH}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="text-xs text-muted-foreground">{t("connectGuide.audienceHint")}</span>
+                {statePill}
+              </div>
+            </>
+          )}
+          {isChangedInPanel && (
+            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-warning/10 px-3.5 py-2.5">
+              <AlertTriangle className="size-4 shrink-0 text-warning" />
+              <p className="min-w-0 flex-1 text-sm text-warning">{t("connectGuide.changedInPanelWarning")}</p>
+              {pushButton(t("connectGuide.overwritePanel"))}
+            </div>
+          )}
+        </div>
 
         <div className={`mt-4 flex flex-col gap-3 transition-opacity ${enabled ? "" : "opacity-45"}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -771,6 +961,36 @@ export function ConnectGuideSettingsPage() {
           onCancel={() => setIsResetConfirmOpen(false)}
         />
       )}
+
+      {isDeleteConfirmOpen && (
+        <ConfirmDialog
+          title={t("connectGuide.deleteConfirmTitle")}
+          message={t("connectGuide.deleteConfirmText")}
+          confirmLabel={t("common.delete")}
+          cancelLabel={t("common.cancel")}
+          danger
+          onConfirm={() => void handleDelete()}
+          onCancel={() => setIsDeleteConfirmOpen(false)}
+        />
+      )}
+
+      {pendingLeave && (
+        <ConfirmDialog
+          title={t("connectGuide.leaveConfirmTitle")}
+          message={t("connectGuide.leaveConfirmText")}
+          confirmLabel={t("connectGuide.leaveConfirmButton")}
+          cancelLabel={t("common.cancel")}
+          onConfirm={() => {
+            pendingLeave();
+            setPendingLeave(null);
+          }}
+          onCancel={() => setPendingLeave(null)}
+        />
+      )}
+
+      {isCreateOpen && <CreateGuideDialog onCreated={open} onClose={() => setIsCreateOpen(false)} />}
+
+      {isLinkOpen && <LinkPanelConfigDialog guides={guides} onLinked={open} onClose={() => setIsLinkOpen(false)} />}
     </form>
   );
 }
