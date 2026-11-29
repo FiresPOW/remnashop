@@ -1,7 +1,21 @@
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated, Optional
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.dto import ResponseModel
-from app.modules.connect_guide.catalog import ConnectPlatform
+from app.modules.connect_guide.catalog import ConnectCatalog, ConnectPlatform
+from app.modules.connect_guide.dto import (
+    GUIDE_NAME_PATTERN,
+    ConnectGuideDetailDto,
+    ImportSkipReason,
+    LinkedConnectGuideDto,
+    PanelState,
+)
+
+GuideName = Annotated[
+    str, StringConstraints(pattern=GUIDE_NAME_PATTERN, min_length=2, max_length=30)
+]
 
 
 class PublicConnectGuideResponse(ResponseModel):
@@ -19,3 +33,92 @@ class ConnectHandoffVerifyRequest(BaseModel):
 
 class ConnectHandoffVerifyResponse(ResponseModel):
     valid: bool
+
+
+class ConnectGuideSummaryResponse(ResponseModel):
+    id: int
+    name: str
+    panel_config_uuid: UUID
+    is_primary: bool
+    is_builtin: bool
+
+
+class ConnectGuideListResponse(ResponseModel):
+    items: list[ConnectGuideSummaryResponse]
+    total: int
+    enabled: bool
+
+
+class ConnectGuideSettingsRequest(BaseModel):
+    enabled: bool
+
+
+class ConnectGuideSettingsResponse(ResponseModel):
+    enabled: bool
+
+
+class ConnectGuideDetailResponse(ResponseModel):
+    id: int
+    name: str
+    panel_config_uuid: UUID
+    is_primary: bool
+    is_builtin: bool
+    catalog: ConnectCatalog
+    panel_state: PanelState
+
+    @classmethod
+    def from_dto(cls, detail: ConnectGuideDetailDto) -> "ConnectGuideDetailResponse":
+        guide = detail.guide
+        return cls(
+            id=guide.id,
+            name=guide.name,
+            panel_config_uuid=guide.panel_config_uuid,
+            is_primary=guide.is_primary,
+            is_builtin=guide.is_builtin,
+            catalog=guide.catalog,
+            panel_state=detail.panel_state,
+        )
+
+
+class CreateConnectGuideRequest(BaseModel):
+    name: GuideName
+
+
+class UpdateConnectGuideRequest(BaseModel):
+    name: GuideName
+    catalog: ConnectCatalog
+
+
+class LinkConnectGuideRequest(BaseModel):
+    panel_config_uuid: UUID
+
+
+class SkippedItemResponse(ResponseModel):
+    path: str
+    reason: ImportSkipReason
+
+
+class LinkedConnectGuideResponse(ResponseModel):
+    guide: ConnectGuideDetailResponse
+    skipped: list[SkippedItemResponse]
+
+    @classmethod
+    def from_dto(cls, linked: LinkedConnectGuideDto) -> "LinkedConnectGuideResponse":
+        return cls(
+            guide=ConnectGuideDetailResponse.from_dto(linked.detail),
+            skipped=[
+                SkippedItemResponse.model_validate(item, from_attributes=True)
+                for item in linked.skipped
+            ],
+        )
+
+
+class PanelConfigResponse(ResponseModel):
+    uuid: UUID
+    name: str
+    linked_guide_id: Optional[int] = None
+
+
+class PanelConfigListResponse(ResponseModel):
+    items: list[PanelConfigResponse]
+    total: int

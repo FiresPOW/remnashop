@@ -1425,7 +1425,21 @@ export interface components {
             total: number;
         };
         /** ConnectApp */
-        ConnectApp: {
+        "ConnectApp-Input": {
+            /**
+             * Featured
+             * @default false
+             */
+            featured?: boolean;
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Steps */
+            steps: components["schemas"]["ConnectStep-Input"][];
+        };
+        /** ConnectApp */
+        "ConnectApp-Output": {
             /**
              * Featured
              * @default false
@@ -1436,7 +1450,76 @@ export interface components {
             /** Name */
             name: string;
             /** Steps */
-            steps: components["schemas"]["ConnectStep"][];
+            steps: components["schemas"]["ConnectStep-Output"][];
+        };
+        /** ConnectCatalog */
+        "ConnectCatalog-Input": {
+            /**
+             * Platforms
+             * @default []
+             */
+            platforms?: components["schemas"]["ConnectPlatform-Input"][];
+        };
+        /** ConnectCatalog */
+        "ConnectCatalog-Output": {
+            /**
+             * Platforms
+             * @default []
+             */
+            platforms: components["schemas"]["ConnectPlatform-Output"][];
+        };
+        /** ConnectGuideDetailResponse */
+        ConnectGuideDetailResponse: {
+            catalog: components["schemas"]["ConnectCatalog-Output"];
+            /** Id */
+            id: number;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Panel Config Uuid
+             * Format: uuid
+             */
+            panel_config_uuid: string;
+            panel_state: components["schemas"]["PanelState"];
+        };
+        /** ConnectGuideListResponse */
+        ConnectGuideListResponse: {
+            /** Enabled */
+            enabled: boolean;
+            /** Items */
+            items: components["schemas"]["ConnectGuideSummaryResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** ConnectGuideSettingsRequest */
+        ConnectGuideSettingsRequest: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** ConnectGuideSettingsResponse */
+        ConnectGuideSettingsResponse: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** ConnectGuideSummaryResponse */
+        ConnectGuideSummaryResponse: {
+            /** Id */
+            id: number;
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Is Primary */
+            is_primary: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Panel Config Uuid
+             * Format: uuid
+             */
+            panel_config_uuid: string;
         };
         /** ConnectHandoffVerifyRequest */
         ConnectHandoffVerifyRequest: {
@@ -1451,9 +1534,19 @@ export interface components {
             valid: boolean;
         };
         /** ConnectPlatform */
-        ConnectPlatform: {
+        "ConnectPlatform-Input": {
             /** Apps */
-            apps: components["schemas"]["ConnectApp"][];
+            apps: components["schemas"]["ConnectApp-Input"][];
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "ios" | "android" | "windows" | "macos" | "linux" | "androidtv" | "appletv";
+        };
+        /** ConnectPlatform */
+        "ConnectPlatform-Output": {
+            /** Apps */
+            apps: components["schemas"]["ConnectApp-Output"][];
             /**
              * Id
              * @enum {string}
@@ -1461,7 +1554,28 @@ export interface components {
             id: "ios" | "android" | "windows" | "macos" | "linux" | "androidtv" | "appletv";
         };
         /** ConnectStep */
-        ConnectStep: {
+        "ConnectStep-Input": {
+            /** Body */
+            body?: {
+                [key: string]: string;
+            } | null;
+            /**
+             * Buttons
+             * @default []
+             */
+            buttons?: (components["schemas"]["ExternalButton"] | components["schemas"]["DeepLinkButton-Input"] | components["schemas"]["CopyLinkButton"])[];
+            /**
+             * Icon
+             * @enum {string}
+             */
+            icon: "download" | "plus" | "power" | "settings" | "check" | "link" | "qr" | "info" | "shield" | "globe";
+            /** Title */
+            title: {
+                [key: string]: string;
+            };
+        };
+        /** ConnectStep */
+        "ConnectStep-Output": {
             /** Body */
             body: {
                 [key: string]: string;
@@ -1470,7 +1584,7 @@ export interface components {
              * Buttons
              * @default []
              */
-            buttons: (components["schemas"]["ExternalButton"] | components["schemas"]["DeepLinkButton"] | components["schemas"]["CopyLinkButton"])[];
+            buttons: (components["schemas"]["ExternalButton"] | components["schemas"]["DeepLinkButton-Output"] | components["schemas"]["CopyLinkButton"])[];
             /**
              * Icon
              * @enum {string}
@@ -1594,6 +1708,11 @@ export interface components {
             replaces_order_id?: number | null;
             /** Target Subscription Id */
             target_subscription_id?: number | null;
+        };
+        /** CreateConnectGuideRequest */
+        CreateConnectGuideRequest: {
+            /** Name */
+            name: string;
         };
         /** CreateCustomWindowRequest */
         CreateCustomWindowRequest: {
@@ -1843,7 +1962,27 @@ export interface components {
             day: string;
         };
         /** DeepLinkButton */
-        DeepLinkButton: {
+        "DeepLinkButton-Input": {
+            /**
+             * Encode
+             * @default raw
+             * @enum {string}
+             */
+            encode?: "raw" | "component";
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "deep_link";
+            /** Label */
+            label: {
+                [key: string]: string;
+            };
+            /** Template */
+            template: string;
+        };
+        /** DeepLinkButton */
+        "DeepLinkButton-Output": {
             /**
              * Encode
              * @default raw
@@ -2587,6 +2726,11 @@ export interface components {
             /** Link */
             link: string;
         };
+        /**
+         * ImportSkipReason
+         * @enum {string}
+         */
+        ImportSkipReason: "EMPTY_TEXT" | "EMPTY_APP" | "NOT_HTTPS" | "UNSUPPORTED_TEMPLATE" | "FORBIDDEN_SCHEME" | "OVER_LIMIT";
         /** InviteCodesRequest */
         InviteCodesRequest: {
             /** Ad */
@@ -2731,6 +2875,14 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** LinkConnectGuideRequest */
+        LinkConnectGuideRequest: {
+            /**
+             * Panel Config Uuid
+             * Format: uuid
+             */
+            panel_config_uuid: string;
+        };
         /** LinkDeeplinkResponse */
         LinkDeeplinkResponse: {
             /** Bot Url */
@@ -2781,6 +2933,12 @@ export interface components {
         LinkTelegramSignInRequest: {
             /** Token */
             token: string;
+        };
+        /** LinkedConnectGuideResponse */
+        LinkedConnectGuideResponse: {
+            guide: components["schemas"]["ConnectGuideDetailResponse"];
+            /** Skipped */
+            skipped: components["schemas"]["SkippedItemResponse"][];
         };
         /**
          * Locale
@@ -3288,6 +3446,8 @@ export interface components {
              * Format: date-time
              */
             expire_at: string;
+            /** External Squad */
+            external_squad: string | null;
             /** Grace Until */
             grace_until: string | null;
             /** Id */
@@ -3365,6 +3525,25 @@ export interface components {
             /** Target Subscription Id */
             target_subscription_id: number | null;
         };
+        /** PanelConfigListResponse */
+        PanelConfigListResponse: {
+            /** Items */
+            items: components["schemas"]["PanelConfigResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** PanelConfigResponse */
+        PanelConfigResponse: {
+            /** Linked Guide Id */
+            linked_guide_id: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+        };
         /** PanelFieldDiffResponse */
         PanelFieldDiffResponse: {
             /** Field */
@@ -3396,6 +3575,11 @@ export interface components {
              */
             uuid: string;
         };
+        /**
+         * PanelState
+         * @enum {string}
+         */
+        PanelState: "SYNCED" | "NOT_PUSHED" | "CHANGED_IN_PANEL" | "MISSING" | "UNREACHABLE";
         /**
          * PanelSyncDirection
          * @enum {string}
@@ -4085,7 +4269,7 @@ export interface components {
         /** PublicConnectGuideResponse */
         PublicConnectGuideResponse: {
             /** Platforms */
-            platforms: components["schemas"]["ConnectPlatform"][];
+            platforms: components["schemas"]["ConnectPlatform-Output"][];
         };
         /** PublicLegalDocumentResponse */
         PublicLegalDocumentResponse: {
@@ -4916,6 +5100,12 @@ export interface components {
             /** Timezone */
             timezone: string;
         };
+        /** SkippedItemResponse */
+        SkippedItemResponse: {
+            /** Path */
+            path: string;
+            reason: components["schemas"]["ImportSkipReason"];
+        };
         /** SlideResponse */
         SlideResponse: {
             /** Image Url */
@@ -5709,6 +5899,12 @@ export interface components {
             telegram_oauth_enabled?: boolean | null;
             /** Yandex Enabled */
             yandex_enabled?: boolean | null;
+        };
+        /** UpdateConnectGuideRequest */
+        UpdateConnectGuideRequest: {
+            catalog: components["schemas"]["ConnectCatalog-Input"];
+            /** Name */
+            name: string;
         };
         /** UpdateCurrencyRateRequest */
         UpdateCurrencyRateRequest: {

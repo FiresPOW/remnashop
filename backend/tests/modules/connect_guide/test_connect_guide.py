@@ -270,10 +270,10 @@ async def test_update_publishes_event(env: _Env, catalog: ConnectCatalog) -> Non
 
 async def test_public_view_follows_the_switch(session: AsyncSession, uow: UnitOfWork) -> None:
     repository = ConnectGuideRepository(session)
-    public = GetPublicConnectGuideUseCase(repository, uow)
-    assert await public.execute() == DEFAULT_CATALOG
+    public = GetPublicConnectGuideUseCase(repository, FakePanelSubpageConfigs(), uow)
+    assert await public.execute(None) == DEFAULT_CATALOG
     await repository.save_settings(False)
-    assert (await public.execute()).platforms == []
+    assert (await public.execute(None)).platforms == []
 
 
 @pytest.mark.parametrize(

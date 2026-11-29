@@ -1,3 +1,6 @@
+from typing import Optional
+from uuid import UUID
+
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Depends, Response
@@ -25,8 +28,9 @@ router = APIRouter(prefix="/shop", tags=["connect-guide"])
 @inject
 async def get_public_connect_guide(
     use_case: FromDishka[GetPublicConnectGuideUseCase],
+    external_squad: Optional[UUID] = None,
 ) -> PublicConnectGuideResponse:
-    catalog = await use_case.execute()
+    catalog = await use_case.execute(external_squad)
     return PublicConnectGuideResponse(platforms=catalog.platforms)
 
 

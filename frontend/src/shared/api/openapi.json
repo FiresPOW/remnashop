@@ -4486,7 +4486,7 @@
         "title": "CohortsResponse",
         "type": "object"
       },
-      "ConnectApp": {
+      "ConnectApp-Input": {
         "properties": {
           "featured": {
             "default": false,
@@ -4506,7 +4506,43 @@
           },
           "steps": {
             "items": {
-              "$ref": "#/components/schemas/ConnectStep"
+              "$ref": "#/components/schemas/ConnectStep-Input"
+            },
+            "maxItems": 10,
+            "minItems": 1,
+            "title": "Steps",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "steps"
+        ],
+        "title": "ConnectApp",
+        "type": "object"
+      },
+      "ConnectApp-Output": {
+        "properties": {
+          "featured": {
+            "default": false,
+            "title": "Featured",
+            "type": "boolean"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectStep-Output"
             },
             "maxItems": 10,
             "minItems": 1,
@@ -4521,6 +4557,167 @@
           "steps"
         ],
         "title": "ConnectApp",
+        "type": "object"
+      },
+      "ConnectCatalog-Input": {
+        "properties": {
+          "platforms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConnectPlatform-Input"
+            },
+            "maxItems": 7,
+            "title": "Platforms",
+            "type": "array"
+          }
+        },
+        "title": "ConnectCatalog",
+        "type": "object"
+      },
+      "ConnectCatalog-Output": {
+        "properties": {
+          "platforms": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ConnectPlatform-Output"
+            },
+            "maxItems": 7,
+            "title": "Platforms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "platforms"
+        ],
+        "title": "ConnectCatalog",
+        "type": "object"
+      },
+      "ConnectGuideDetailResponse": {
+        "properties": {
+          "catalog": {
+            "$ref": "#/components/schemas/ConnectCatalog-Output"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "panel_config_uuid": {
+            "format": "uuid",
+            "title": "Panel Config Uuid",
+            "type": "string"
+          },
+          "panel_state": {
+            "$ref": "#/components/schemas/PanelState"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "panel_config_uuid",
+          "is_primary",
+          "is_builtin",
+          "catalog",
+          "panel_state"
+        ],
+        "title": "ConnectGuideDetailResponse",
+        "type": "object"
+      },
+      "ConnectGuideListResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectGuideSummaryResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "enabled"
+        ],
+        "title": "ConnectGuideListResponse",
+        "type": "object"
+      },
+      "ConnectGuideSettingsRequest": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ConnectGuideSettingsRequest",
+        "type": "object"
+      },
+      "ConnectGuideSettingsResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ConnectGuideSettingsResponse",
+        "type": "object"
+      },
+      "ConnectGuideSummaryResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "panel_config_uuid": {
+            "format": "uuid",
+            "title": "Panel Config Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "panel_config_uuid",
+          "is_primary",
+          "is_builtin"
+        ],
+        "title": "ConnectGuideSummaryResponse",
         "type": "object"
       },
       "ConnectHandoffVerifyRequest": {
@@ -4559,11 +4756,11 @@
         "title": "ConnectHandoffVerifyResponse",
         "type": "object"
       },
-      "ConnectPlatform": {
+      "ConnectPlatform-Input": {
         "properties": {
           "apps": {
             "items": {
-              "$ref": "#/components/schemas/ConnectApp"
+              "$ref": "#/components/schemas/ConnectApp-Input"
             },
             "maxItems": 12,
             "minItems": 1,
@@ -4591,7 +4788,39 @@
         "title": "ConnectPlatform",
         "type": "object"
       },
-      "ConnectStep": {
+      "ConnectPlatform-Output": {
+        "properties": {
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectApp-Output"
+            },
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Apps",
+            "type": "array"
+          },
+          "id": {
+            "enum": [
+              "ios",
+              "android",
+              "windows",
+              "macos",
+              "linux",
+              "androidtv",
+              "appletv"
+            ],
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "apps"
+        ],
+        "title": "ConnectPlatform",
+        "type": "object"
+      },
+      "ConnectStep-Input": {
         "properties": {
           "body": {
             "anyOf": [
@@ -4618,7 +4847,7 @@
               "discriminator": {
                 "mapping": {
                   "copy_link": "#/components/schemas/CopyLinkButton",
-                  "deep_link": "#/components/schemas/DeepLinkButton",
+                  "deep_link": "#/components/schemas/DeepLinkButton-Input",
                   "external": "#/components/schemas/ExternalButton"
                 },
                 "propertyName": "kind"
@@ -4628,7 +4857,91 @@
                   "$ref": "#/components/schemas/ExternalButton"
                 },
                 {
-                  "$ref": "#/components/schemas/DeepLinkButton"
+                  "$ref": "#/components/schemas/DeepLinkButton-Input"
+                },
+                {
+                  "$ref": "#/components/schemas/CopyLinkButton"
+                }
+              ]
+            },
+            "maxItems": 4,
+            "title": "Buttons",
+            "type": "array"
+          },
+          "icon": {
+            "enum": [
+              "download",
+              "plus",
+              "power",
+              "settings",
+              "check",
+              "link",
+              "qr",
+              "info",
+              "shield",
+              "globe"
+            ],
+            "title": "Icon",
+            "type": "string"
+          },
+          "title": {
+            "additionalProperties": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Locale"
+            },
+            "title": "Title",
+            "type": "object"
+          }
+        },
+        "required": [
+          "title",
+          "icon"
+        ],
+        "title": "ConnectStep",
+        "type": "object"
+      },
+      "ConnectStep-Output": {
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "maxLength": 1000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "propertyNames": {
+                  "$ref": "#/components/schemas/Locale"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "buttons": {
+            "default": [],
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "copy_link": "#/components/schemas/CopyLinkButton",
+                  "deep_link": "#/components/schemas/DeepLinkButton-Output",
+                  "external": "#/components/schemas/ExternalButton"
+                },
+                "propertyName": "kind"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ExternalButton"
+                },
+                {
+                  "$ref": "#/components/schemas/DeepLinkButton-Output"
                 },
                 {
                   "$ref": "#/components/schemas/CopyLinkButton"
@@ -5042,6 +5355,22 @@
           "purchase_type"
         ],
         "title": "CreateCheckoutRequest",
+        "type": "object"
+      },
+      "CreateConnectGuideRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 30,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_\\s-]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateConnectGuideRequest",
         "type": "object"
       },
       "CreateCustomWindowRequest": {
@@ -5750,7 +6079,50 @@
         "title": "DailyCountResponse",
         "type": "object"
       },
-      "DeepLinkButton": {
+      "DeepLinkButton-Input": {
+        "properties": {
+          "encode": {
+            "default": "raw",
+            "enum": [
+              "raw",
+              "component"
+            ],
+            "title": "Encode",
+            "type": "string"
+          },
+          "kind": {
+            "const": "deep_link",
+            "title": "Kind",
+            "type": "string"
+          },
+          "label": {
+            "additionalProperties": {
+              "maxLength": 120,
+              "minLength": 1,
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Locale"
+            },
+            "title": "Label",
+            "type": "object"
+          },
+          "template": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Template",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "label",
+          "template"
+        ],
+        "title": "DeepLinkButton",
+        "type": "object"
+      },
+      "DeepLinkButton-Output": {
         "properties": {
           "encode": {
             "default": "raw",
@@ -8490,6 +8862,18 @@
         "title": "ImportEmojiPackRequest",
         "type": "object"
       },
+      "ImportSkipReason": {
+        "enum": [
+          "EMPTY_TEXT",
+          "EMPTY_APP",
+          "NOT_HTTPS",
+          "UNSUPPORTED_TEMPLATE",
+          "FORBIDDEN_SCHEME",
+          "OVER_LIMIT"
+        ],
+        "title": "ImportSkipReason",
+        "type": "string"
+      },
       "InviteCodesRequest": {
         "properties": {
           "ad": {
@@ -8915,6 +9299,20 @@
         "title": "LegalTextResponse",
         "type": "object"
       },
+      "LinkConnectGuideRequest": {
+        "properties": {
+          "panel_config_uuid": {
+            "format": "uuid",
+            "title": "Panel Config Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "panel_config_uuid"
+        ],
+        "title": "LinkConnectGuideRequest",
+        "type": "object"
+      },
       "LinkDeeplinkResponse": {
         "properties": {
           "bot_url": {
@@ -9071,6 +9469,26 @@
           "token"
         ],
         "title": "LinkTelegramSignInRequest",
+        "type": "object"
+      },
+      "LinkedConnectGuideResponse": {
+        "properties": {
+          "guide": {
+            "$ref": "#/components/schemas/ConnectGuideDetailResponse"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedItemResponse"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "guide",
+          "skipped"
+        ],
+        "title": "LinkedConnectGuideResponse",
         "type": "object"
       },
       "Locale": {
@@ -10709,6 +11127,18 @@
             "title": "Expire At",
             "type": "string"
           },
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
           "grace_until": {
             "anyOf": [
               {
@@ -10834,6 +11264,7 @@
           "link_reset_at",
           "used_traffic",
           "paused_by_channel_leave",
+          "external_squad",
           "connect_signature"
         ],
         "title": "OwnSubscriptionResponse",
@@ -10999,6 +11430,58 @@
         "title": "OwnTransactionResponse",
         "type": "object"
       },
+      "PanelConfigListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PanelConfigResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "PanelConfigListResponse",
+        "type": "object"
+      },
+      "PanelConfigResponse": {
+        "properties": {
+          "linked_guide_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Guide Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "linked_guide_id"
+        ],
+        "title": "PanelConfigResponse",
+        "type": "object"
+      },
       "PanelFieldDiffResponse": {
         "properties": {
           "field": {
@@ -11070,6 +11553,17 @@
         ],
         "title": "PanelSquadResponse",
         "type": "object"
+      },
+      "PanelState": {
+        "enum": [
+          "SYNCED",
+          "NOT_PUSHED",
+          "CHANGED_IN_PANEL",
+          "MISSING",
+          "UNREACHABLE"
+        ],
+        "title": "PanelState",
+        "type": "string"
       },
       "PanelSyncDirection": {
         "enum": [
@@ -13417,7 +13911,7 @@
         "properties": {
           "platforms": {
             "items": {
-              "$ref": "#/components/schemas/ConnectPlatform"
+              "$ref": "#/components/schemas/ConnectPlatform-Output"
             },
             "title": "Platforms",
             "type": "array"
@@ -16024,6 +16518,23 @@
           "timezone"
         ],
         "title": "ShopTimezoneResponse",
+        "type": "object"
+      },
+      "SkippedItemResponse": {
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ImportSkipReason"
+          }
+        },
+        "required": [
+          "path",
+          "reason"
+        ],
+        "title": "SkippedItemResponse",
         "type": "object"
       },
       "SlideResponse": {
@@ -18838,6 +19349,26 @@
           }
         },
         "title": "UpdateCabinetAuthSettingsRequest",
+        "type": "object"
+      },
+      "UpdateConnectGuideRequest": {
+        "properties": {
+          "catalog": {
+            "$ref": "#/components/schemas/ConnectCatalog-Input"
+          },
+          "name": {
+            "maxLength": 30,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_\\s-]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "catalog"
+        ],
+        "title": "UpdateConnectGuideRequest",
         "type": "object"
       },
       "UpdateCurrencyRateRequest": {
