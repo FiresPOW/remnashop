@@ -35,7 +35,7 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `broadcasts` | Supporting | Customer broadcasts: audience filters, Telegram/email delivery, per-locale content, paced sending from `worker`, recall |
 | `loyalty` | Supporting | Automatic loyalty discount tiers, per-user exclusion, recalculated from `worker` |
 | `announcements` | Supporting | Maintainer announcements synced from the public GitHub feed |
-| `connect_guide` | Supporting | Dashboard-edited connection guide the cabinet reads through a zero-session route |
+| `connect_guide` | Supporting | Several dashboard-edited connection guides, each linked to a Remnawave subpage config: pushed to the panel on save, imported once on link; the cabinet gets the one its external squad maps to |
 | `analytics` | Supporting | Reporting — KPI (revenue, MRR, ARPU, conversion), churn/retention, funnel, cohorts, LTV distribution |
 | `overview` | Supporting | Dashboard home — one aggregate read over users/subscriptions/transactions/online/runtime, each section gated by the actor's own permissions |
 | `dialogs` | Supporting | Bot dialog windows and buttons editable from the dashboard, custom windows, export/import — rendered by `app/telegram/dialogs/` |
