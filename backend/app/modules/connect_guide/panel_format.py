@@ -157,51 +157,42 @@ def _slug(name: str, taken: set[str]) -> str:
     return slug
 
 
-def _foreign_template(link: str) -> bool:
-    return any(t != SUBSCRIPTION_LINK_TOKEN for t in _TEMPLATE.findall(link))
-
-
-def _too_long(kind: Any, link: str) -> bool:
-    return kind in ("external", "subscriptionLink") and len(link.strip()) > _ADDRESS_MAX
+def _refusal(kind: Any, link: Any) -> Optional[ImportSkipReason]:
+    if not isinstance(link, str):
+        return ImportSkipReason.UNSUPPORTED_TEMPLATE
+    if kind in ("external", "subscriptionLink") and len(link.strip()) > _ADDRESS_MAX:
+        return ImportSkipReason.OVER_LIMIT
+    if kind == "copyButton" and link != SUBSCRIPTION_LINK_TOKEN:
+        return ImportSkipReason.UNSUPPORTED_TEMPLATE
+    if kind == "subscriptionLink" and any(
+        t != SUBSCRIPTION_LINK_TOKEN for t in _TEMPLATE.findall(link)
+    ):
+        return ImportSkipReason.UNSUPPORTED_TEMPLATE
+    return None
 
 
 def _import_button(
     raw: Any, path: str, skipped: list[SkippedItemDto]
 ) -> Optional[Union[ExternalButton, DeepLinkButton, CopyLinkButton]]:
-    def skip(reason: ImportSkipReason) -> None:
-        skipped.append(SkippedItemDto(path=path, reason=reason))
-
     label = _text(raw.get("text"), _LINE_MAX)
-    link = raw.get("link")
-    if not label:
-        skip(ImportSkipReason.EMPTY_TEXT)
-        return None
-    if not isinstance(link, str):
-        skip(ImportSkipReason.UNSUPPORTED_TEMPLATE)
-        return None
-    kind = raw.get("type")
-    if _too_long(kind, link):
-        skip(ImportSkipReason.OVER_LIMIT)
-        return None
-    try:
-        if kind == "external":
-            return ExternalButton(kind="external", label=label, url=link)
-        if kind == "subscriptionLink":
-            if _foreign_template(link):
-                skip(ImportSkipReason.UNSUPPORTED_TEMPLATE)
-                return None
-            return DeepLinkButton(kind="deep_link", label=label, template=link)
-        if kind == "copyButton":
-            if link != SUBSCRIPTION_LINK_TOKEN:
-                skip(ImportSkipReason.UNSUPPORTED_TEMPLATE)
-                return None
-            return CopyLinkButton(kind="copy_link", label=label)
-    except ValidationError:
-        skip(
-            ImportSkipReason.NOT_HTTPS if kind == "external" else ImportSkipReason.FORBIDDEN_SCHEME
-        )
-        return None
-    skip(ImportSkipReason.UNSUPPORTED_TEMPLATE)
+    link, kind = raw.get("link"), raw.get("type")
+    reason = ImportSkipReason.EMPTY_TEXT if not label else _refusal(kind, link)
+    if reason is None:
+        try:
+            if kind == "external":
+                return ExternalButton(kind="external", label=label, url=link)
+            if kind == "subscriptionLink":
+                return DeepLinkButton(kind="deep_link", label=label, template=link)
+            if kind == "copyButton":
+                return CopyLinkButton(kind="copy_link", label=label)
+            reason = ImportSkipReason.UNSUPPORTED_TEMPLATE
+        except ValidationError:
+            reason = (
+                ImportSkipReason.NOT_HTTPS
+                if kind == "external"
+                else ImportSkipReason.FORBIDDEN_SCHEME
+            )
+    skipped.append(SkippedItemDto(path=path, reason=reason))
     return None
 
 
