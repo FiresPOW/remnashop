@@ -157,6 +157,10 @@ def _slug(name: str, taken: set[str]) -> str:
     return slug
 
 
+def _foreign_template(link: str) -> bool:
+    return any(t != SUBSCRIPTION_LINK_TOKEN for t in _TEMPLATE.findall(link))
+
+
 def _too_long(kind: Any, link: str) -> bool:
     return kind in ("external", "subscriptionLink") and len(link.strip()) > _ADDRESS_MAX
 
@@ -183,7 +187,7 @@ def _import_button(
         if kind == "external":
             return ExternalButton(kind="external", label=label, url=link)
         if kind == "subscriptionLink":
-            if any(t != SUBSCRIPTION_LINK_TOKEN for t in _TEMPLATE.findall(link)):
+            if _foreign_template(link):
                 skip(ImportSkipReason.UNSUPPORTED_TEMPLATE)
                 return None
             return DeepLinkButton(kind="deep_link", label=label, template=link)
