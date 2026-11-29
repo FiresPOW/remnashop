@@ -13,7 +13,11 @@ from remnapy.models import (
 )
 
 from app.core.constants import REDIS_KEY_PREFIX
-from app.modules.connect_guide.dto import DEFAULT_PANEL_CONFIG_UUID, PanelConfigRefDto
+from app.modules.connect_guide.dto import (
+    DEFAULT_PANEL_CONFIG_UUID,
+    PanelConfigRefDto,
+    PanelSubpageConfigDto,
+)
 
 _SQUAD_CONFIGS_KEY: Final[str] = f"{REDIS_KEY_PREFIX}connect_guide:squad_configs"
 # the cabinet resolves a customer's guide on every open; a re-pointed squad shows within a minute
@@ -31,12 +35,15 @@ class PanelSubpageConfigs:
         response = await self._remnawave_sdk.subscription_page_config.get_all_configs()
         return [PanelConfigRefDto(uuid=item.uuid, name=item.name) for item in response.configs]
 
-    async def get_config(self, uuid: UUID) -> Optional[dict[str, Any]]:
+    async def get_config(self, uuid: UUID) -> Optional[PanelSubpageConfigDto]:
+        """None when the config is gone or holds no object."""
         try:
             response = await self._remnawave_sdk.subscription_page_config.get_config_by_uuid(uuid)
         except NotFoundError:
             return None
-        return response.config  # type: ignore[no-any-return]
+        if not isinstance(response.config, dict):
+            return None
+        return PanelSubpageConfigDto(uuid=response.uuid, name=response.name, config=response.config)
 
     async def clone_default(self, name: str) -> UUID:
         api = self._remnawave_sdk.subscription_page_config

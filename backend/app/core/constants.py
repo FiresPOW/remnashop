@@ -221,5 +221,8 @@ DEFAULT_UNLIMITED_REWARD_DAYS: Final[int] = 365
 # an unlimited (0-day) order's paid coverage, long enough to outlast any report
 UNLIMITED_COVERAGE_DAYS: Final[int] = 36500
 
+# a connect guide's name, also its column width
+CONNECT_GUIDE_NAME_MAX_LENGTH: Final[int] = 30
+
 # a customer's hidden price markup, in percent of the plan price
 MAX_MARKUP_PERCENT: Final[int] = 500

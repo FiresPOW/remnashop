@@ -44,6 +44,12 @@ class CreateConnectGuideUseCase(UseCase[CreateConnectGuideDto, ConnectGuideDetai
                 f"Connect guide name '{data.name}' is taken",
                 code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
             )
+        # a clone is only ever created for a free name, so a failed save can't strand a duplicate
+        if any(ref.name == data.name for ref in await self._panel.list_configs()):
+            raise ConflictError(
+                f"Panel config name '{data.name}' is taken",
+                code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
+            )
         uuid = await self._panel.clone_default(data.name)
         try:
             async with self._uow:

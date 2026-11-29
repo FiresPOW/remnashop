@@ -1,18 +1,25 @@
 import datetime
+import json
 from datetime import timedelta, timezone
 from typing import AsyncIterator, Optional
+from uuid import uuid4
 
 import httpx
 import pytest
 from dishka import AsyncContainer
 from fastapi import FastAPI
+from redis.asyncio import Redis
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppConfig
+from app.core.constants import REDIS_KEY_PREFIX
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, Role, SessionAudience
 from app.core.security import create_access_token, hash_password, hash_refresh_token
 from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
+from app.modules.connect_guide.defaults import DEFAULT_CATALOG
+from app.modules.connect_guide.repository import ConnectGuideRepository
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 
@@ -129,3 +136,23 @@ async def test_detail_needs_its_own_permission(
     }
     response = await client.get("/api/v1/connect-guides/1", headers=headers)
     assert response.status_code == 403
+
+
+async def test_public_guide_follows_the_squad(
+    client: httpx.AsyncClient, redis: Redis, session: AsyncSession, uow: UnitOfWork
+) -> None:
+    squad, config = uuid4(), uuid4()
+    # the squad map is read from this cache before the panel is asked
+    await redis.set(
+        f"{REDIS_KEY_PREFIX}connect_guide:squad_configs", json.dumps({str(squad): str(config)})
+    )
+    linked = DEFAULT_CATALOG.model_copy(update={"platforms": DEFAULT_CATALOG.platforms[:1]})
+    async with uow:
+        await ConnectGuideRepository(session).create("Linked", config, linked, None)
+        await uow.commit()
+    picked = await client.get("/api/v1/shop/connect-guide", params={"external_squad": str(squad)})
+    assert [p["id"] for p in picked.json()["platforms"]] == [linked.platforms[0].id]
+    primary = await client.get("/api/v1/shop/connect-guide")
+    assert len(primary.json()["platforms"]) == len(DEFAULT_CATALOG.platforms)
+    invalid = await client.get("/api/v1/shop/connect-guide", params={"external_squad": "nope"})
+    assert invalid.status_code == 422

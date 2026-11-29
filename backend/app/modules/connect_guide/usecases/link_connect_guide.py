@@ -1,8 +1,7 @@
-from typing import Final
-
 from loguru import logger
 
 from app.core.actor import Actor
+from app.core.constants import CONNECT_GUIDE_NAME_MAX_LENGTH
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError
@@ -23,8 +22,6 @@ from app.modules.connect_guide.panel_format import (
     to_panel_config,
 )
 from app.modules.connect_guide.repository import ConnectGuideRepository
-
-_NAME_MAX_LENGTH: Final[int] = 30
 
 
 class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto]):
@@ -53,22 +50,16 @@ class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto
                 f"Panel config '{data.panel_config_uuid}' is already linked",
                 code=ErrorCode.CONNECT_GUIDE_ALREADY_LINKED,
             )
-        config = await self._panel.get_config(data.panel_config_uuid)
-        if config is None:
+        panel_config = await self._panel.get_config(data.panel_config_uuid)
+        if panel_config is None:
             raise NotFoundError(
                 f"Panel config '{data.panel_config_uuid}' not found",
                 code=ErrorCode.CONNECT_GUIDE_PANEL_CONFIG_MISSING,
             )
-        refs = await self._panel.list_configs()
-        name = next((ref.name for ref in refs if ref.uuid == data.panel_config_uuid), None)
-        if name is None:
-            raise NotFoundError(
-                f"Panel config '{data.panel_config_uuid}' not found",
-                code=ErrorCode.CONNECT_GUIDE_PANEL_CONFIG_MISSING,
-            )
+        config = panel_config.config
         imported = from_panel_config(config)
         async with self._uow:
-            name = await self._free_name(name)
+            name = await self._free_name(panel_config.name)
             guide = await repository.create(
                 name, data.panel_config_uuid, imported.catalog, platforms_hash(config)
             )
@@ -87,10 +78,10 @@ class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto
         )
 
     async def _free_name(self, name: str) -> str:
-        base = name[:_NAME_MAX_LENGTH]
+        base = name[:CONNECT_GUIDE_NAME_MAX_LENGTH]
         candidate, number = base, 1
         while await self._connect_guide_repository.find_by_name(candidate) is not None:
             number += 1
             suffix = f" {number}"
-            candidate = base[: _NAME_MAX_LENGTH - len(suffix)] + suffix
+            candidate = base[: CONNECT_GUIDE_NAME_MAX_LENGTH - len(suffix)] + suffix
         return candidate

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Final, Optional
+from typing import Any, Final, Optional
 from uuid import UUID
 
 from app.modules.connect_guide.catalog import ConnectCatalog
@@ -8,6 +8,7 @@ from app.modules.connect_guide.catalog import ConnectCatalog
 DEFAULT_PANEL_CONFIG_UUID: Final[UUID] = UUID(int=0)
 PRIMARY_GUIDE_NAME: Final[str] = "Default"
 GUIDE_NAME_PATTERN: Final[str] = r"^[A-Za-z0-9_\s-]+$"
+GUIDE_NAME_MIN_LENGTH: Final[int] = 2
 
 
 class PanelState(StrEnum):
@@ -64,6 +65,13 @@ class ConnectGuideSettingsDto:
 class PanelConfigRefDto:
     uuid: UUID
     name: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class PanelSubpageConfigDto:
+    uuid: UUID
+    name: str
+    config: dict[str, Any]
 
 
 @dataclass(frozen=True, kw_only=True)

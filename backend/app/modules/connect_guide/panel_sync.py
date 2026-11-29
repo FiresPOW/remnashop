@@ -25,13 +25,13 @@ class GuidePanelSync:
         self._uow = uow
 
     async def push(self, guide: ConnectGuideDto) -> None:
-        config = await self._panel.get_config(guide.panel_config_uuid)
-        if config is None:
+        panel_config = await self._panel.get_config(guide.panel_config_uuid)
+        if panel_config is None:
             raise NotFoundError(
                 f"Panel config '{guide.panel_config_uuid}' not found",
                 code=ErrorCode.CONNECT_GUIDE_PANEL_CONFIG_MISSING,
             )
-        new = to_panel_config(config, guide.catalog)
+        new = to_panel_config(panel_config.config, guide.catalog)
         await self._panel.save_config(guide.panel_config_uuid, guide.name, new)
         async with self._uow:
             await self._connect_guide_repository.set_pushed_hash(guide.id, platforms_hash(new))
@@ -42,19 +42,23 @@ class GuidePanelSync:
         except RemnawavePanelUnavailableError as error:
             logger.warning(f"Connect guide '{guide.id}' not pushed to the panel: {error}")
             return PanelState.UNREACHABLE
-        except (RemnawaveApiError, NotFoundError) as error:
+        except NotFoundError:
+            logger.warning(f"Connect guide '{guide.id}' not pushed: panel config missing")
+            return PanelState.MISSING
+        except RemnawaveApiError as error:
             logger.warning(f"Connect guide '{guide.id}' not pushed to the panel: {error}")
             return await self.state(guide)
         return PanelState.SYNCED
 
     async def state(self, guide: ConnectGuideDto) -> PanelState:
         try:
-            config = await self._panel.get_config(guide.panel_config_uuid)
+            panel_config = await self._panel.get_config(guide.panel_config_uuid)
         except (RemnawavePanelUnavailableError, RemnawaveApiError) as error:
             logger.warning(f"Panel config of connect guide '{guide.id}' unreadable: {error}")
             return PanelState.UNREACHABLE
-        if config is None:
+        if panel_config is None:
             return PanelState.MISSING
+        config = panel_config.config
         expected = platforms_hash(to_panel_config(config, guide.catalog))
         actual = platforms_hash(config)
         if actual == expected:

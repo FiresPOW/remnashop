@@ -37,6 +37,13 @@ async def test_get_missing_config_is_none(redis: Redis) -> None:
     assert await _panel(redis, {}).get_config(uuid4()) is None
 
 
+async def test_config_without_an_object_is_missing(redis: Redis) -> None:
+    uuid = uuid4()
+    assert (
+        await _panel(redis, {str(uuid): {"name": "Odd", "config": None}}).get_config(uuid) is None
+    )
+
+
 async def test_clone_default_renames(redis: Redis) -> None:
     configs = {_DEFAULT: {"name": "Default", "config": {"a": 1}}}
     uuid = await _panel(redis, configs).clone_default("Premium")
@@ -49,7 +56,9 @@ async def test_save_config_replaces_config(redis: Redis) -> None:
     panel = _panel(redis, configs)
     await panel.save_config(uuid, "New", {"b": 2})
     assert configs[str(uuid)] == {"name": "New", "config": {"b": 2}}
-    assert await panel.get_config(uuid) == {"b": 2}
+    fetched = await panel.get_config(uuid)
+    assert fetched is not None
+    assert (fetched.name, fetched.config) == ("New", {"b": 2})
     assert [ref.name for ref in await panel.list_configs()] == ["New"]
 
 

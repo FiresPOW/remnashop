@@ -605,8 +605,7 @@ export function ConnectGuideSettingsPage() {
     try {
       const guide = await pushConnectGuide(saved.id);
       setSaved(guide);
-      if (guide.panel_state === "SYNCED") toast.success(t("connectGuide.pushed"));
-      else toast.error(t("connectGuide.pushError"));
+      toast.success(t("connectGuide.pushed"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("connectGuide.pushError")));
     } finally {

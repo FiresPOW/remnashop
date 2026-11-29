@@ -13,6 +13,13 @@ from pydantic import ValidationError
 
 from app.core.enums import Locale
 from app.modules.connect_guide.catalog import (
+    ADDRESS_MAX_LENGTH,
+    APP_NAME_MAX_LENGTH,
+    LINE_MAX_LENGTH,
+    MAX_APPS,
+    MAX_BUTTONS,
+    MAX_STEPS,
+    PARAGRAPH_MAX_LENGTH,
     SUBSCRIPTION_LINK_TOKEN,
     ConnectApp,
     ConnectCatalog,
@@ -57,13 +64,6 @@ _PLATFORM_BY_PANEL_KEY: Final[dict[str, PlatformId]] = {
 }
 _ICON_BY_KEY: Final[dict[str, StepIcon]] = {key: icon for icon, key in STEP_ICON_KEYS.items()}
 _STEP_ICON_COLOR: Final[str] = "cyan"
-_LINE_MAX: Final[int] = 120
-_PARAGRAPH_MAX: Final[int] = 1000
-_APP_ID_MAX: Final[int] = 40
-_ADDRESS_MAX: Final[int] = 2000
-_MAX_BUTTONS: Final[int] = 4
-_MAX_STEPS: Final[int] = 10
-_MAX_APPS: Final[int] = 12
 _TEMPLATE: Final[re.Pattern[str]] = re.compile(r"\{\{[^}]*\}\}")
 _NOT_SLUG: Final[re.Pattern[str]] = re.compile(r"[^a-z0-9]+")
 
@@ -147,12 +147,12 @@ def _text(value: Any, limit: int) -> dict[Locale, str]:
 
 
 def _slug(name: str, taken: set[str]) -> str:
-    base = _NOT_SLUG.sub("-", name.lower()).strip("-")[:_APP_ID_MAX] or "app"
+    base = _NOT_SLUG.sub("-", name.lower()).strip("-")[:APP_NAME_MAX_LENGTH] or "app"
     slug, n = base, 1
     while slug in taken:
         n += 1
         suffix = f"-{n}"
-        slug = base[: _APP_ID_MAX - len(suffix)].rstrip("-") + suffix
+        slug = base[: APP_NAME_MAX_LENGTH - len(suffix)].rstrip("-") + suffix
     taken.add(slug)
     return slug
 
@@ -160,7 +160,7 @@ def _slug(name: str, taken: set[str]) -> str:
 def _refusal(kind: Any, link: Any) -> Optional[ImportSkipReason]:
     if not isinstance(link, str):
         return ImportSkipReason.UNSUPPORTED_TEMPLATE
-    if kind in ("external", "subscriptionLink") and len(link.strip()) > _ADDRESS_MAX:
+    if kind in ("external", "subscriptionLink") and len(link.strip()) > ADDRESS_MAX_LENGTH:
         return ImportSkipReason.OVER_LIMIT
     if kind == "copyButton" and link != SUBSCRIPTION_LINK_TOKEN:
         return ImportSkipReason.UNSUPPORTED_TEMPLATE
@@ -174,7 +174,7 @@ def _refusal(kind: Any, link: Any) -> Optional[ImportSkipReason]:
 def _import_button(
     raw: Any, path: str, skipped: list[SkippedItemDto]
 ) -> Optional[Union[ExternalButton, DeepLinkButton, CopyLinkButton]]:
-    label = _text(raw.get("text"), _LINE_MAX)
+    label = _text(raw.get("text"), LINE_MAX_LENGTH)
     link, kind = raw.get("link"), raw.get("type")
     reason = ImportSkipReason.EMPTY_TEXT if not label else _refusal(kind, link)
     if reason is None:
@@ -197,15 +197,15 @@ def _import_button(
 
 
 def _import_step(block: Any, path: str, skipped: list[SkippedItemDto]) -> Optional[ConnectStep]:
-    title = _text(block.get("title"), _LINE_MAX)
+    title = _text(block.get("title"), LINE_MAX_LENGTH)
     if not title:
         skipped.append(SkippedItemDto(path=path, reason=ImportSkipReason.EMPTY_TEXT))
         return None
-    description = _text(block.get("description"), _PARAGRAPH_MAX)
+    description = _text(block.get("description"), PARAGRAPH_MAX_LENGTH)
     buttons: list[Union[ExternalButton, DeepLinkButton, CopyLinkButton]] = []
     for i, raw in enumerate(block.get("buttons") or [], 1):
         button_path = f"{path} / кнопка {i}"
-        if len(buttons) >= _MAX_BUTTONS:
+        if len(buttons) >= MAX_BUTTONS:
             skipped.append(SkippedItemDto(path=button_path, reason=ImportSkipReason.OVER_LIMIT))
             continue
         button = _import_button(raw, button_path, skipped)
@@ -222,12 +222,12 @@ def _import_step(block: Any, path: str, skipped: list[SkippedItemDto]) -> Option
 def _import_app(
     raw: Any, platform_id: PlatformId, taken: set[str], skipped: list[SkippedItemDto]
 ) -> Optional[ConnectApp]:
-    name = str(raw.get("name") or "").strip()[:_APP_ID_MAX]
+    name = str(raw.get("name") or "").strip()[:APP_NAME_MAX_LENGTH]
     path = f"{platform_id} / {name}"
     steps: list[ConnectStep] = []
     for i, block in enumerate(raw.get("blocks") or [], 1):
         step_path = f"{path} / шаг {i}"
-        if len(steps) >= _MAX_STEPS:
+        if len(steps) >= MAX_STEPS:
             skipped.append(SkippedItemDto(path=step_path, reason=ImportSkipReason.OVER_LIMIT))
             continue
         step = _import_step(block, step_path, skipped)
@@ -251,7 +251,7 @@ def from_panel_config(config: dict[str, Any]) -> ImportedCatalogDto:
         taken: set[str] = set()
         apps: list[ConnectApp] = []
         for i, raw_app in enumerate(raw.get("apps") or []):
-            if len(apps) >= _MAX_APPS:
+            if len(apps) >= MAX_APPS:
                 skipped.append(
                     SkippedItemDto(
                         path=f"{platform_id} / {raw_app.get('name', i + 1)}",

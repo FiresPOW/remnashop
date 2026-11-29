@@ -55,4 +55,3 @@ def downgrade() -> None:
         "WHERE panel_config_uuid = '00000000-0000-0000-0000-000000000000')"
     )
     op.drop_table("connect_guides")
-    # ### end Alembic commands ###

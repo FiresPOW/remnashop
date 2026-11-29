@@ -3,7 +3,11 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from app.core.exceptions import RemnawavePanelUnavailableError
-from app.modules.connect_guide.dto import DEFAULT_PANEL_CONFIG_UUID, PanelConfigRefDto
+from app.modules.connect_guide.dto import (
+    DEFAULT_PANEL_CONFIG_UUID,
+    PanelConfigRefDto,
+    PanelSubpageConfigDto,
+)
 from app.modules.connect_guide.panel import PanelSubpageConfigs
 
 
@@ -38,10 +42,12 @@ class FakePanelSubpageConfigs(PanelSubpageConfigs):
         self._check("list_configs")
         return [PanelConfigRefDto(uuid=uuid, name=name) for uuid, (name, _) in self.configs.items()]
 
-    async def get_config(self, uuid: UUID) -> Optional[dict[str, Any]]:
+    async def get_config(self, uuid: UUID) -> Optional[PanelSubpageConfigDto]:
         self._check("get_config")
         row = self.configs.get(uuid)
-        return None if row is None else deepcopy(row[1])
+        if row is None:
+            return None
+        return PanelSubpageConfigDto(uuid=uuid, name=row[0], config=deepcopy(row[1]))
 
     async def clone_default(self, name: str) -> UUID:
         self._check("clone_default")

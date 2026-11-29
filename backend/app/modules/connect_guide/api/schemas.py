@@ -3,9 +3,11 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from app.core.constants import CONNECT_GUIDE_NAME_MAX_LENGTH
 from app.core.dto import ResponseModel
 from app.modules.connect_guide.catalog import ConnectCatalog, ConnectPlatform
 from app.modules.connect_guide.dto import (
+    GUIDE_NAME_MIN_LENGTH,
     GUIDE_NAME_PATTERN,
     ConnectGuideDetailDto,
     ImportSkipReason,
@@ -14,7 +16,13 @@ from app.modules.connect_guide.dto import (
 )
 
 GuideName = Annotated[
-    str, StringConstraints(pattern=GUIDE_NAME_PATTERN, min_length=2, max_length=30)
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        pattern=GUIDE_NAME_PATTERN,
+        min_length=GUIDE_NAME_MIN_LENGTH,
+        max_length=CONNECT_GUIDE_NAME_MAX_LENGTH,
+    ),
 ]
 
 

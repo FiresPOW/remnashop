@@ -125,6 +125,15 @@ async def test_create_clones_default_and_pushes(env: _Env) -> None:
     assert env.publisher.events[0].action == "create"
 
 
+async def test_create_refuses_a_name_the_panel_already_has(env: _Env) -> None:
+    env.panel.configs[uuid4()] = ("Premium", {})
+    before = len(env.panel.configs)
+    with pytest.raises(ConflictError) as raised:
+        await env.create(OWNER, CreateConnectGuideDto(name="Premium"))
+    assert raised.value.code == ErrorCode.CONNECT_GUIDE_NAME_TAKEN
+    assert len(env.panel.configs) == before
+
+
 @pytest.mark.parametrize("name", ["Default", "Taken"])
 async def test_create_name_taken_does_not_touch_panel(env: _Env, name: str) -> None:
     await env.repository.create("Taken", uuid4(), None, None)
