@@ -11615,7 +11615,8 @@
           "CLOUDPAYMENTS",
           "PAYPEAR",
           "CISPAY",
-          "PAY_2328"
+          "PAY_2328",
+          "RECRYPTO"
         ],
         "title": "PaymentGatewayType",
         "type": "string"
