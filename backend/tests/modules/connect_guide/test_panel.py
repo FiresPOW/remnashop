@@ -73,3 +73,27 @@ async def test_squad_map_panel_down_is_none(redis: Redis) -> None:
     panel = PanelSubpageConfigs(RemnawaveSDK(client=client), redis)
     assert await panel.config_for_squad(UUID(int=1)) is None
     assert await redis.get(key) is None
+
+
+async def test_squad_without_config_is_none(redis: Redis) -> None:
+    squad = uuid4()
+    await redis.delete(f"{REDIS_KEY_PREFIX}connect_guide:squad_configs")
+    panel = _panel(redis, {}, [{"uuid": str(squad), "subpageConfigUuid": None}])
+    assert await panel.config_for_squad(squad) is None
+
+
+async def test_corrupt_cache_counts_as_miss(redis: Redis) -> None:
+    squad, config = uuid4(), uuid4()
+    await redis.set(f"{REDIS_KEY_PREFIX}connect_guide:squad_configs", "not json")
+    panel = _panel(redis, {}, [{"uuid": str(squad), "subpageConfigUuid": str(config)}])
+    assert await panel.config_for_squad(squad) == config
+
+
+async def test_corrupt_cache_with_panel_down_is_none(redis: Redis) -> None:
+    await redis.set(f"{REDIS_KEY_PREFIX}connect_guide:squad_configs", "not json")
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(500)),
+        base_url="http://fake-panel.test/api",
+    )
+    panel = PanelSubpageConfigs(RemnawaveSDK(client=client), redis)
+    assert await panel.config_for_squad(uuid4()) is None

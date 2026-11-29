@@ -4,6 +4,7 @@ from uuid import UUID
 
 from loguru import logger
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from remnapy import RemnawaveSDK
 from remnapy.exceptions import NotFoundError
 from remnapy.models import (
@@ -52,8 +53,8 @@ class PanelSubpageConfigs:
 
     async def config_for_squad(self, squad: UUID) -> Optional[UUID]:
         """None when the squad has no config of its own or the panel can't be read."""
-        cached = await self._redis.get(_SQUAD_CONFIGS_KEY)
-        if cached is None:
+        mapping = await self._cached_mapping()
+        if mapping is None:
             try:
                 response = await self._remnawave_sdk.external_squads.get_external_squads()
             except Exception as error:
@@ -63,8 +64,19 @@ class PanelSubpageConfigs:
                 str(item.uuid): str(item.subpage_config_uuid) if item.subpage_config_uuid else None
                 for item in response.external_squads
             }
-            await self._redis.set(_SQUAD_CONFIGS_KEY, json.dumps(mapping), ex=_SQUAD_CONFIGS_TTL_S)
-        else:
-            mapping = json.loads(cached)
+            try:
+                await self._redis.set(
+                    _SQUAD_CONFIGS_KEY, json.dumps(mapping), ex=_SQUAD_CONFIGS_TTL_S
+                )
+            except RedisError as error:
+                logger.warning(f"Squad config cache not written: {error}")
         config = mapping.get(str(squad))
         return UUID(config) if config else None
+
+    async def _cached_mapping(self) -> Optional[dict[str, Optional[str]]]:
+        try:
+            cached = await self._redis.get(_SQUAD_CONFIGS_KEY)
+            return None if cached is None else dict(json.loads(cached))
+        except (RedisError, ValueError, TypeError) as error:
+            logger.warning(f"Squad config cache unreadable: {error}")
+            return None
