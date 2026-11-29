@@ -3,9 +3,9 @@ import {
   AppWindow,
   ArrowDown,
   ArrowUp,
+  BookOpen,
   Check,
   Copy,
-  BookOpen,
   Download,
   ExternalLink,
   Eye,
@@ -53,10 +53,10 @@ import {
   type PlatformId,
   type StepIcon,
 } from "@entities/connect-guide/api";
-import { CreateGuideDialog } from "@features/connect-guide-create/CreateGuideDialog";
-import { LinkPanelConfigDialog } from "@features/connect-guide-link/LinkPanelConfigDialog";
 import { listActiveLocales } from "@entities/translations/api";
 import { usePermissions } from "@entities/user/use-current-user";
+import { CreateGuideDialog } from "@features/connect-guide-create/CreateGuideDialog";
+import { LinkPanelConfigDialog } from "@features/connect-guide-link/LinkPanelConfigDialog";
 import { getErrorMessage } from "@shared/api/http";
 import { randomId } from "@shared/lib/random-string";
 import { toast } from "@shared/lib/toast";
@@ -470,6 +470,7 @@ export function ConnectGuideSettingsPage() {
   const canLink = permissions.includes("CONNECT_GUIDE_LINK") && permissions.includes("CONNECT_GUIDE_PANEL_CONFIGS_VIEW");
   const canDelete = permissions.includes("CONNECT_GUIDE_DELETE");
   const canPush = permissions.includes("CONNECT_GUIDE_PUSH");
+  const canDetail = permissions.includes("CONNECT_GUIDE_DETAIL_VIEW");
   const [enabled, setEnabled] = useState(true);
   const [guides, setGuides] = useState<ConnectGuideSummary[]>([]);
   const [saved, setSaved] = useState<ConnectGuideDetail | null>(null);
@@ -480,6 +481,7 @@ export function ConnectGuideSettingsPage() {
   const [locales, setLocales] = useState<string[]>([]);
   const [locale, setLocale] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isToggling, setIsToggling] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -511,20 +513,21 @@ export function ConnectGuideSettingsPage() {
     const list = await listConnectGuides(signal);
     const primary = list.items.find((g) => g.is_primary) ?? list.items[0];
     if (primary === undefined) throw new Error("no connect guides");
-    const guide = await getConnectGuide(primary.id, signal);
+    // without DETAIL_VIEW: the list and the switch only
+    const guide = canDetail ? await getConnectGuide(primary.id, signal) : null;
     // the shop's languages; without LOCALES_VIEW the catalog's own ones
     const active = await listActiveLocales(signal).then(
       (result) => [result.default, ...result.active.filter((l) => l !== result.default)],
       () => [],
     );
-    const all = [...new Set([...active, ...catalogLocales(guide.catalog)])];
+    const all = [...new Set([...active, ...(guide ? catalogLocales(guide.catalog) : [])])];
     return { list, guide, locales: all.length > 0 ? all : ["ru", "en"] };
   };
   const [state] = useAsyncResource(load, {
     onSuccess: (result) => {
       setEnabled(result.list.enabled);
       setGuides(result.list.items);
-      apply(result.guide);
+      if (result.guide) apply(result.guide);
       setLocales(result.locales);
       setLocale(result.locales[0] ?? "ru");
     },
@@ -570,21 +573,26 @@ export function ConnectGuideSettingsPage() {
 
   const handleToggle = async (next: boolean) => {
     setEnabled(next);
+    setIsToggling(true);
     try {
       setEnabled((await saveConnectGuideSettings({ enabled: next })).enabled);
       toast.success(t("common.saved"));
     } catch (err) {
       setEnabled(!next);
       toast.error(getErrorMessage(err, t("connectGuide.error")));
+    } finally {
+      setIsToggling(false);
     }
   };
 
-  const handleOpen = async (id: number) => {
+  const handleOpen = async (id: number): Promise<boolean> => {
     setIsSaving(true);
     try {
       open(await getConnectGuide(id));
+      return true;
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.loadError")));
+      return false;
     } finally {
       setIsSaving(false);
     }
@@ -621,8 +629,11 @@ export function ConnectGuideSettingsPage() {
     }
     setGuides((prev) => prev.filter((g) => g.id !== deletedId));
     toast.success(t("connectGuide.deleted"));
-    if (primary) await handleOpen(primary.id);
-    else setIsSaving(false);
+    // the deleted guide never stays selected; the picker opens the primary again
+    if (!primary || !(await handleOpen(primary.id))) {
+      setSaved(null);
+      setIsSaving(false);
+    }
   };
 
   const handleExport = () => {
@@ -672,10 +683,47 @@ export function ConnectGuideSettingsPage() {
   const title = t("connectGuide.title");
   const description = t("connectGuide.description");
 
-  if (state.kind !== "ready" || saved === null) {
+  if (state.kind !== "ready") {
     return (
       <Section icon={Smartphone} title={title} description={description}>
         {state.kind === "error" ? <ErrorState text={t("common.loadError")} /> : <Spinner size="card" />}
+      </Section>
+    );
+  }
+
+  const guidePicker = (value: number | undefined, onChange: (id: number) => void, isDisabled: boolean) => (
+    <div className="w-56">
+      <SelectDropdown
+        value={value === undefined ? "" : String(value)}
+        onChange={(next) => onChange(Number(next))}
+        options={guides.map((g) => ({
+          value: String(g.id),
+          label: g.is_primary ? `${g.name} · ${t("connectGuide.primary")}` : g.name,
+        }))}
+        placeholder={t("connectGuide.pickGuide")}
+        icon={BookOpen}
+        disabled={isDisabled}
+        glassPopover
+      />
+    </div>
+  );
+  const switchRows = (
+    <SectionRows>
+      <Row icon={Eye} label={t("connectGuide.enabledLabel")} hint={t("connectGuide.enabledHint")}>
+        <Switch checked={enabled} onChange={(next) => void handleToggle(next)} disabled={!canToggle || isToggling} />
+      </Row>
+    </SectionRows>
+  );
+
+  if (saved === null) {
+    return (
+      <Section
+        icon={Smartphone}
+        title={title}
+        description={description}
+        aside={guidePicker(guides.find((g) => g.is_primary)?.id, (id) => void handleOpen(id), !canDetail || isSaving)}
+      >
+        {switchRows}
       </Section>
     );
   }
@@ -732,212 +780,198 @@ export function ConnectGuideSettingsPage() {
   );
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)}>
-      <Section
-        icon={Smartphone}
-        title={title}
-        description={description}
-        aside={
-          <>
-            <div className="w-56">
-              <SelectDropdown
-                value={String(saved.id)}
-                onChange={(value) => leaveDraft(() => void handleOpen(Number(value)))}
-                options={guides.map((g) => ({
-                  value: String(g.id),
-                  label: g.is_primary ? `${g.name} · ${t("connectGuide.primary")}` : g.name,
-                }))}
-                placeholder={t("connectGuide.pickGuide")}
-                icon={BookOpen}
-                disabled={isSaving}
-                glassPopover
-              />
-            </div>
-            {canCreate && (
-              <Button variant="glass" icon={Plus} disabled={isSaving} onClick={() => leaveDraft(() => setIsCreateOpen(true))}>
-                {t("common.create")}
-              </Button>
-            )}
-            {canLink && (
-              <Button variant="glass" icon={Link} disabled={isSaving} onClick={() => leaveDraft(() => setIsLinkOpen(true))}>
-                {t("connectGuide.link")}
-              </Button>
-            )}
-            <ActionMenu items={menuItems} />
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                // cleared so picking the same file twice in a row still fires
-                event.target.value = "";
-                if (file) void handleFileChosen(file);
-              }}
-            />
-          </>
-        }
-        footer={canManage && <SaveFooter dirty={dirty} saving={isSaving} disabled={hasInvalid} />}
-      >
-        <SectionRows>
-          <Row icon={Eye} label={t("connectGuide.enabledLabel")} hint={t("connectGuide.enabledHint")}>
-            <Switch checked={enabled} onChange={(next) => void handleToggle(next)} disabled={!canToggle} />
-          </Row>
-        </SectionRows>
-
-        <div className="mt-4 flex flex-col gap-3">
-          {saved.is_primary ? (
-            <div className="flex flex-wrap items-center gap-3">
-              {statePill}
-              <span className="text-xs text-muted-foreground">{t("connectGuide.primaryHint", { name: saved.name })}</span>
-            </div>
-          ) : (
+    <>
+      <form onSubmit={(event) => void handleSubmit(event)}>
+        <Section
+          icon={Smartphone}
+          title={title}
+          description={description}
+          aside={
             <>
-              <Field label={t("connectGuide.nameLabel")} htmlFor="connect-guide-name" hint={t("connectGuide.nameHint")}>
-                <Input
-                  id="connect-guide-name"
-                  value={name}
-                  disabled={disabled}
-                  aria-invalid={isNameInvalid}
-                  maxLength={GUIDE_NAME_MAX_LENGTH}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </Field>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <span className="text-xs text-muted-foreground">{t("connectGuide.audienceHint")}</span>
-                {statePill}
-              </div>
-            </>
-          )}
-          {isChangedInPanel && (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-warning/10 px-3.5 py-2.5">
-              <AlertTriangle className="size-4 shrink-0 text-warning" />
-              <p className="min-w-0 flex-1 text-sm text-warning">{t("connectGuide.changedInPanelWarning")}</p>
-              {pushButton(t("connectGuide.overwritePanel"))}
-            </div>
-          )}
-        </div>
-
-        <div className={`mt-4 flex flex-col gap-3 transition-opacity ${enabled ? "" : "opacity-45"}`}>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <PillTabs
-              items={PLATFORM_IDS.map((id) => ({
-                key: id,
-                label: (
-                  <span className="flex items-center gap-1.5">
-                    {t(`connectGuide.platforms.${id}`)}
-                    {draft[id].length ? ` · ${draft[id].length}` : ""}
-                    {draft[id].some(isAppInvalid) && <InvalidDot />}
-                  </span>
-                ),
-              }))}
-              activeKey={platform}
-              onSelect={(id) => {
-                setPlatform(id);
-                setAppIndex(0);
-              }}
-            />
-            {locales.length > 1 && (
-              <PillTabs
-                items={locales.map((l) => ({ key: l, label: l.toUpperCase() }))}
-                activeKey={locale}
-                onSelect={setLocale}
+              {guidePicker(saved.id, (id) => leaveDraft(() => void handleOpen(id)), isSaving)}
+              {canCreate && (
+                <Button variant="glass" icon={Plus} disabled={isSaving} onClick={() => leaveDraft(() => setIsCreateOpen(true))}>
+                  {t("common.create")}
+                </Button>
+              )}
+              {canLink && (
+                <Button variant="glass" icon={Link} disabled={isSaving} onClick={() => leaveDraft(() => setIsLinkOpen(true))}>
+                  {t("connectGuide.link")}
+                </Button>
+              )}
+              <ActionMenu items={menuItems} />
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  // cleared so picking the same file twice in a row still fires
+                  event.target.value = "";
+                  if (file) void handleFileChosen(file);
+                }}
               />
-            )}
-          </div>
+            </>
+          }
+          footer={canManage && <SaveFooter dirty={dirty} saving={isSaving} disabled={hasInvalid} />}
+        >
+          {switchRows}
 
-          <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
-            <div className="flex flex-col gap-1">
-              <span className="px-3 pb-1 text-sm font-medium text-foreground">{t("connectGuide.apps")}</span>
-              {apps.map((candidate, index) => (
-                <Pressable
-                  key={candidate.id}
-                  type="button"
-                  onClick={() => setAppIndex(index)}
-                  className={`flex h-10 items-center gap-2 rounded-full px-3 text-left text-sm font-medium transition-colors ${
-                    index === appIndex ? "bg-accent text-primary" : "text-foreground/90 hover:bg-white/[0.04]"
-                  } ${isAppInvalid(candidate) ? "ring-1 ring-inset ring-error" : ""}`}
-                >
-                  <span className="min-w-0 flex-1 truncate">{candidate.name}</span>
-                  {candidate.featured && <Star className="size-3.5 shrink-0 fill-primary text-primary" />}
-                </Pressable>
-              ))}
-              {apps.length === 0 && <p className="px-3 text-xs text-muted-foreground">{t("connectGuide.noApps")}</p>}
-              {apps.length < MAX_APPS && <AddRow label={t("connectGuide.addApp")} disabled={disabled} onClick={addApp} />}
-            </div>
-
-            {app && (
-              <div className="flex flex-col gap-3">
-                <div className={BLOCK_CLASS}>
-                  <div className="flex flex-wrap items-end gap-3">
-                    <div className="min-w-48 flex-1">
-                    <Field label={t("connectGuide.appName")} required>
-                      <Input
-                        value={app.name}
-                        disabled={disabled}
-                        aria-invalid={app.name.trim() === ""}
-                        maxLength={APP_NAME_MAX_LENGTH}
-                        onChange={(event) => setApp({ ...app, name: event.target.value })}
-                      />
-                    </Field>
-                    </div>
-                    <IconButton
-                      size="9"
-                      className="group relative"
-                      disabled={disabled}
-                      // one recommended app per platform
-                      onClick={() => setFeatured(!app.featured)}
-                    >
-                      <Star className={`size-4 ${app.featured ? "fill-primary text-primary" : "text-muted-foreground"}`} />
-                      <Tooltip text={t("connectGuide.featured")} side="top" />
-                    </IconButton>
-                    <OrderControls
-                      index={appIndex}
-                      count={apps.length}
-                      disabled={disabled}
-                      onMove={(to) => {
-                        setApps(move(apps, appIndex, to));
-                        setAppIndex(to);
-                      }}
-                      onRemove={() => {
-                        setApps(apps.filter((_, i) => i !== appIndex));
-                        setAppIndex(Math.max(0, appIndex - 1));
-                      }}
-                    />
-                  </div>
+          <div className="mt-4 flex flex-col gap-3">
+            {saved.is_primary ? (
+              <div className="flex flex-wrap items-center gap-3">
+                {statePill}
+                <span className="text-xs text-muted-foreground">{t("connectGuide.primaryHint", { name: saved.name })}</span>
+              </div>
+            ) : (
+              <>
+                <Field label={t("connectGuide.nameLabel")} htmlFor="connect-guide-name" hint={t("connectGuide.nameHint")}>
+                  <Input
+                    id="connect-guide-name"
+                    value={name}
+                    disabled={disabled}
+                    aria-invalid={isNameInvalid}
+                    maxLength={GUIDE_NAME_MAX_LENGTH}
+                    onChange={(event) => setName(event.target.value)}
+                  />
+                </Field>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-muted-foreground">{t("connectGuide.audienceHint")}</span>
+                  {statePill}
                 </div>
-
-                <span className="px-1 text-sm font-medium text-foreground">{t("connectGuide.steps")}</span>
-                {app.steps.map((step, index) => (
-                  <StepEditor
-                    key={step.key}
-                    step={step}
-                    index={index}
-                    count={app.steps.length}
-                    locale={locale}
-                    disabled={disabled}
-                    onChange={(next) => setApp({ ...app, steps: app.steps.map((s, i) => (i === index ? next : s)) })}
-                    onMove={(to) => setApp({ ...app, steps: move(app.steps, index, to) })}
-                    onRemove={() => setApp({ ...app, steps: app.steps.filter((_, i) => i !== index) })}
-                  />
-                ))}
-                {app.steps.length < MAX_STEPS && (
-                  <AddRow
-                    label={t("connectGuide.addStep")}
-                    disabled={disabled}
-                    onClick={() =>
-                      setApp({ ...app, steps: [...app.steps, newStep({}, "check")] })
-                    }
-                  />
-                )}
+              </>
+            )}
+            {isChangedInPanel && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-warning/10 px-3.5 py-2.5">
+                <AlertTriangle className="size-4 shrink-0 text-warning" />
+                <p className="min-w-0 flex-1 text-sm text-warning">{t("connectGuide.changedInPanelWarning")}</p>
+                {pushButton(t("connectGuide.overwritePanel"))}
               </div>
             )}
           </div>
-        </div>
 
-      </Section>
+          <div className={`mt-4 flex flex-col gap-3 transition-opacity ${enabled ? "" : "opacity-45"}`}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <PillTabs
+                items={PLATFORM_IDS.map((id) => ({
+                  key: id,
+                  label: (
+                    <span className="flex items-center gap-1.5">
+                      {t(`connectGuide.platforms.${id}`)}
+                      {draft[id].length ? ` · ${draft[id].length}` : ""}
+                      {draft[id].some(isAppInvalid) && <InvalidDot />}
+                    </span>
+                  ),
+                }))}
+                activeKey={platform}
+                onSelect={(id) => {
+                  setPlatform(id);
+                  setAppIndex(0);
+                }}
+              />
+              {locales.length > 1 && (
+                <PillTabs
+                  items={locales.map((l) => ({ key: l, label: l.toUpperCase() }))}
+                  activeKey={locale}
+                  onSelect={setLocale}
+                />
+              )}
+            </div>
 
+            <div className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)]">
+              <div className="flex flex-col gap-1">
+                <span className="px-3 pb-1 text-sm font-medium text-foreground">{t("connectGuide.apps")}</span>
+                {apps.map((candidate, index) => (
+                  <Pressable
+                    key={candidate.id}
+                    type="button"
+                    onClick={() => setAppIndex(index)}
+                    className={`flex h-10 items-center gap-2 rounded-full px-3 text-left text-sm font-medium transition-colors ${
+                      index === appIndex ? "bg-accent text-primary" : "text-foreground/90 hover:bg-white/[0.04]"
+                    } ${isAppInvalid(candidate) ? "ring-1 ring-inset ring-error" : ""}`}
+                  >
+                    <span className="min-w-0 flex-1 truncate">{candidate.name}</span>
+                    {candidate.featured && <Star className="size-3.5 shrink-0 fill-primary text-primary" />}
+                  </Pressable>
+                ))}
+                {apps.length === 0 && <p className="px-3 text-xs text-muted-foreground">{t("connectGuide.noApps")}</p>}
+                {apps.length < MAX_APPS && <AddRow label={t("connectGuide.addApp")} disabled={disabled} onClick={addApp} />}
+              </div>
+
+              {app && (
+                <div className="flex flex-col gap-3">
+                  <div className={BLOCK_CLASS}>
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="min-w-48 flex-1">
+                      <Field label={t("connectGuide.appName")} required>
+                        <Input
+                          value={app.name}
+                          disabled={disabled}
+                          aria-invalid={app.name.trim() === ""}
+                          maxLength={APP_NAME_MAX_LENGTH}
+                          onChange={(event) => setApp({ ...app, name: event.target.value })}
+                        />
+                      </Field>
+                      </div>
+                      <IconButton
+                        size="9"
+                        className="group relative"
+                        disabled={disabled}
+                        // one recommended app per platform
+                        onClick={() => setFeatured(!app.featured)}
+                      >
+                        <Star className={`size-4 ${app.featured ? "fill-primary text-primary" : "text-muted-foreground"}`} />
+                        <Tooltip text={t("connectGuide.featured")} side="top" />
+                      </IconButton>
+                      <OrderControls
+                        index={appIndex}
+                        count={apps.length}
+                        disabled={disabled}
+                        onMove={(to) => {
+                          setApps(move(apps, appIndex, to));
+                          setAppIndex(to);
+                        }}
+                        onRemove={() => {
+                          setApps(apps.filter((_, i) => i !== appIndex));
+                          setAppIndex(Math.max(0, appIndex - 1));
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <span className="px-1 text-sm font-medium text-foreground">{t("connectGuide.steps")}</span>
+                  {app.steps.map((step, index) => (
+                    <StepEditor
+                      key={step.key}
+                      step={step}
+                      index={index}
+                      count={app.steps.length}
+                      locale={locale}
+                      disabled={disabled}
+                      onChange={(next) => setApp({ ...app, steps: app.steps.map((s, i) => (i === index ? next : s)) })}
+                      onMove={(to) => setApp({ ...app, steps: move(app.steps, index, to) })}
+                      onRemove={() => setApp({ ...app, steps: app.steps.filter((_, i) => i !== index) })}
+                    />
+                  ))}
+                  {app.steps.length < MAX_STEPS && (
+                    <AddRow
+                      label={t("connectGuide.addStep")}
+                      disabled={disabled}
+                      onClick={() =>
+                        setApp({ ...app, steps: [...app.steps, newStep({}, "check")] })
+                      }
+                    />
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+        </Section>
+      </form>
+
+      {/* outside the form: a dialog's submit would bubble through the portal into Save */}
       {pendingImport && (
         <ConfirmDialog
           title={t("dialogs.toolbar.import")}
@@ -991,6 +1025,6 @@ export function ConnectGuideSettingsPage() {
       {isCreateOpen && <CreateGuideDialog onCreated={open} onClose={() => setIsCreateOpen(false)} />}
 
       {isLinkOpen && <LinkPanelConfigDialog guides={guides} onLinked={open} onClose={() => setIsLinkOpen(false)} />}
-    </form>
+    </>
   );
 }

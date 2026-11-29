@@ -107,7 +107,7 @@ function LinkPanelConfigDialogBody({ guides, onLinked }: Pick<LinkPanelConfigDia
                 <span className="min-w-0 flex-1 truncate">{config.name}</span>
                 {config.linked_guide_id !== null && (
                   <span className="shrink-0 text-xs text-muted-foreground">
-                    {t("connectGuide.alreadyLinked", { name: linkedTo?.name ?? config.name })}
+                    {linkedTo ? t("connectGuide.alreadyLinkedTo", { name: linkedTo.name }) : t("connectGuide.alreadyLinked")}
                   </span>
                 )}
                 {isSelected && <Check className="size-4 shrink-0" />}
