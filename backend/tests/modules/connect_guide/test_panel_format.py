@@ -189,3 +189,102 @@ def test_import_dedupes_app_ids() -> None:
     apps = from_panel_config(config).catalog.platforms[0].apps
     assert [a.id for a in apps] == ["happ", "happ-2"]
     assert [a.featured for a in apps] == [True, False]
+
+
+def test_roundtrip_covers_every_icon_kind_and_ru_only_text() -> None:
+    icons = [
+        "download",
+        "plus",
+        "power",
+        "settings",
+        "check",
+        "link",
+        "qr",
+        "info",
+        "shield",
+        "globe",
+    ]
+    steps: list[dict[str, Any]] = [
+        {"title": {"ru": f"Шаг {icon}"}, "icon": icon} for icon in icons[:-1]
+    ]
+    steps.append(
+        {
+            "title": {"ru": "Последний"},
+            "body": {"ru": "Описание"},
+            "icon": icons[-1],
+            "buttons": [
+                {"kind": "external", "label": {"ru": "Скачать"}, "url": "https://example.com/x"},
+                {
+                    "kind": "deep_link",
+                    "label": {"ru": "Добавить"},
+                    "template": "happ://add/{{SUBSCRIPTION_LINK}}",
+                },
+                {"kind": "copy_link", "label": {"ru": "Копировать"}},
+            ],
+        }
+    )
+    catalog = ConnectCatalog.model_validate(
+        {"platforms": [{"id": "ios", "apps": [{"id": "happ", "name": "Happ", "steps": steps}]}]}
+    )
+    pushed = to_panel_config(_panel_config(), catalog)
+    imported = from_panel_config(pushed)
+    assert imported.skipped == []
+    assert [s.icon for s in imported.catalog.platforms[0].apps[0].steps] == icons
+    assert platforms_hash(to_panel_config(pushed, imported.catalog)) == platforms_hash(pushed)
+
+
+def _texts(platforms: dict[str, Any]) -> list[dict[str, str]]:
+    found = []
+    for platform in platforms.values():
+        found.append(platform["displayName"])
+        for app in platform["apps"]:
+            for block in app["blocks"]:
+                found += [block["title"], block["description"]]
+                found += [button["text"] for button in block["buttons"]]
+    return found
+
+
+@pytest.mark.parametrize("catalog_name", ["default", "ru_only"])
+def test_push_every_text_has_every_locale(catalog_name: str) -> None:
+    catalog = (
+        DEFAULT_CATALOG
+        if catalog_name == "default"
+        else _catalog(
+            step={
+                "title": {"ru": "Шаг"},
+                "icon": "info",
+                "buttons": [{"kind": "copy_link", "label": {"ru": "Копия"}}],
+            }
+        )
+    )
+    config = _panel_config()
+    # one existing platform keeps its own displayName, the others get ours
+    config["platforms"]["android"] = {
+        "displayName": {"en": "A", "ru": "A", "fa": "A"},
+        "svgIconKey": "Foo",
+        "apps": [],
+    }
+    texts = _texts(to_panel_config(config, catalog)["platforms"])
+    assert texts
+    for text in texts:
+        for code in ("en", "ru", "fa"):
+            assert text[code]
+
+
+def test_import_skip_reason_by_cause() -> None:
+    long_tail = "a" * 2001
+    cases = [
+        (_btn("external", "https:///nohost"), ImportSkipReason.NOT_HTTPS),
+        (_btn("external", f"https://e.com/{long_tail}"), ImportSkipReason.OVER_LIMIT),
+        (
+            _btn("subscriptionLink", f"happ://{long_tail}{{{{SUBSCRIPTION_LINK}}}}"),
+            ImportSkipReason.OVER_LIMIT,
+        ),
+        (
+            _btn("subscriptionLink", "no-scheme {{SUBSCRIPTION_LINK}}"),
+            ImportSkipReason.FORBIDDEN_SCHEME,
+        ),
+        (_btn("subscriptionLink", "data:{{SUBSCRIPTION_LINK}}"), ImportSkipReason.FORBIDDEN_SCHEME),
+    ]
+    for button, reason in cases:
+        assert [s.reason for s in _imported(button).skipped] == [reason]

@@ -60,6 +60,7 @@ _STEP_ICON_COLOR: Final[str] = "cyan"
 _LINE_MAX: Final[int] = 120
 _PARAGRAPH_MAX: Final[int] = 1000
 _APP_ID_MAX: Final[int] = 40
+_ADDRESS_MAX: Final[int] = 2000
 _MAX_BUTTONS: Final[int] = 4
 _MAX_STEPS: Final[int] = 10
 _MAX_APPS: Final[int] = 12
@@ -72,7 +73,9 @@ def _fill(ours: dict[Any, str], locales: list[str]) -> dict[str, str]:
     return {code: ours.get(code) or fallback for code in locales}
 
 
-def _button(button: Any, locales: list[str]) -> dict[str, Any]:
+def _button(
+    button: Union[ExternalButton, DeepLinkButton, CopyLinkButton], locales: list[str]
+) -> dict[str, Any]:
     if button.kind == "external":
         panel_type, link = "external", button.url
     elif button.kind == "deep_link":
@@ -154,6 +157,10 @@ def _slug(name: str, taken: set[str]) -> str:
     return slug
 
 
+def _too_long(kind: Any, link: str) -> bool:
+    return kind in ("external", "subscriptionLink") and len(link.strip()) > _ADDRESS_MAX
+
+
 def _import_button(
     raw: Any, path: str, skipped: list[SkippedItemDto]
 ) -> Optional[Union[ExternalButton, DeepLinkButton, CopyLinkButton]]:
@@ -169,6 +176,9 @@ def _import_button(
         skip(ImportSkipReason.UNSUPPORTED_TEMPLATE)
         return None
     kind = raw.get("type")
+    if _too_long(kind, link):
+        skip(ImportSkipReason.OVER_LIMIT)
+        return None
     try:
         if kind == "external":
             return ExternalButton(kind="external", label=label, url=link)
