@@ -1,23 +1,36 @@
 from typing import Any, Optional
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
+from remnapy.exceptions import ApiError as RemnawaveApiError
+from remnapy.exceptions import ApiErrorResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role
-from app.core.ports import EventPublisher
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ConflictError
 from app.modules.connect_guide.catalog import ConnectCatalog, DeepLinkButton
 from app.modules.connect_guide.defaults import DEFAULT_CATALOG
-from app.modules.connect_guide.dto import ResetPrimaryGuideDto, SavePrimaryGuideDto
+from app.modules.connect_guide.dto import (
+    DEFAULT_PANEL_CONFIG_UUID,
+    PanelState,
+    UpdateConnectGuideDto,
+)
+from app.modules.connect_guide.panel_format import platforms_hash
+from app.modules.connect_guide.panel_sync import GuidePanelSync
 from app.modules.connect_guide.repository import ConnectGuideRepository
 from app.modules.connect_guide.usecases import (
     GetConnectGuideUseCase,
     GetPublicConnectGuideUseCase,
+    PushConnectGuideUseCase,
     ResetConnectGuideUseCase,
     UpdateConnectGuideUseCase,
 )
 from app.modules.users.dto import UserDto
+from tests.fakes.events import RecordingEventPublisher
+from tests.fakes.subpage_configs import FakePanelSubpageConfigs
 
 OWNER = UserDto(name="owner", role=Role.OWNER)
 
@@ -96,32 +109,145 @@ def test_catalog_refuses_duplicates_and_two_recommended_apps() -> None:
         )
 
 
-async def test_round_trip_reset_and_public_view(
-    session: AsyncSession, uow: UnitOfWork, event_publisher: EventPublisher
-) -> None:
+def _config(platforms: Optional[dict[str, Any]] = None) -> dict[str, Any]:
+    return {"version": "1", "locales": ["en", "ru"], "platforms": platforms or {}, "svgLibrary": {}}
+
+
+@pytest.fixture
+def catalog() -> ConnectCatalog:
+    return ConnectCatalog.model_validate(_catalog({"kind": "copy_link", "label": {"en": "Copy"}}))
+
+
+class _Env:
+    def __init__(
+        self, session: AsyncSession, uow: UnitOfWork, publisher: RecordingEventPublisher, panel: Any
+    ) -> None:
+        self.repository = ConnectGuideRepository(session)
+        self.panel = panel
+        self.publisher = publisher
+        self.sync = GuidePanelSync(panel, self.repository, uow)
+        self.get = GetConnectGuideUseCase(self.repository, self.sync, uow)
+        self.update = UpdateConnectGuideUseCase(self.repository, self.sync, publisher, uow)
+        self.push = PushConnectGuideUseCase(self.repository, self.sync, publisher, uow)
+        self.reset = ResetConnectGuideUseCase(self.repository, self.sync, publisher, uow)
+
+
+@pytest.fixture
+async def env(session: AsyncSession, uow: UnitOfWork) -> _Env:
+    panel = FakePanelSubpageConfigs(configs={DEFAULT_PANEL_CONFIG_UUID: ("Default", _config())})
+    return _Env(session, uow, RecordingEventPublisher(), panel)
+
+
+async def test_update_pushes_and_is_synced(env: _Env, catalog: ConnectCatalog) -> None:
+    primary = await env.repository.get_or_create_primary()
+    detail = await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
+    )
+    assert detail.panel_state == PanelState.SYNCED
+    pushed = env.panel.configs[DEFAULT_PANEL_CONFIG_UUID][1]
+    assert list(pushed["platforms"]) == ["ios"]
+    assert detail.guide.pushed_hash == platforms_hash(pushed)
+
+
+async def test_update_saves_when_panel_down(env: _Env, catalog: ConnectCatalog) -> None:
+    primary = await env.repository.get_or_create_primary()
+    env.panel.unreachable = True
+    detail = await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
+    )
+    assert detail.panel_state == PanelState.UNREACHABLE
+    saved = await env.repository.get_by_id(primary.id)
+    assert saved.catalog == catalog
+    assert saved.pushed_hash == primary.pushed_hash
+
+
+async def test_update_primary_rename_refused(env: _Env, catalog: ConnectCatalog) -> None:
+    primary = await env.repository.get_or_create_primary()
+    with pytest.raises(ConflictError) as raised:
+        await env.update(
+            OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Other", catalog=catalog)
+        )
+    assert raised.value.code == ErrorCode.CONNECT_GUIDE_PRIMARY_LOCKED
+
+
+@pytest.mark.parametrize("name", ["Taken", "Default"])
+async def test_update_name_taken(env: _Env, catalog: ConnectCatalog, name: str) -> None:
+    await env.repository.create("Taken", uuid4(), None, None)
+    guide = await env.repository.create("Mine", uuid4(), None, None)
+    with pytest.raises(ConflictError) as raised:
+        await env.update(
+            OWNER, UpdateConnectGuideDto(guide_id=guide.id, name=name, catalog=catalog)
+        )
+    assert raised.value.code == ErrorCode.CONNECT_GUIDE_NAME_TAKEN
+
+
+async def test_update_keeps_own_name(env: _Env, catalog: ConnectCatalog) -> None:
+    uuid = uuid4()
+    env.panel.configs[uuid] = ("Mine", _config())
+    guide = await env.repository.create("Mine", uuid, None, None)
+    detail = await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=guide.id, name="Mine", catalog=catalog)
+    )
+    assert detail.panel_state == PanelState.SYNCED
+
+
+async def test_state_table(env: _Env, catalog: ConnectCatalog) -> None:
+    primary = await env.repository.get_or_create_primary()
+    await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
+    )
+    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.SYNCED
+
+    synced = env.panel.configs[DEFAULT_PANEL_CONFIG_UUID]
+    # saved here, the panel still holds what was pushed before
+    env.panel.configs[DEFAULT_PANEL_CONFIG_UUID] = ("Default", _config())
+    await env.repository.set_pushed_hash(primary.id, platforms_hash(_config()))
+    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.NOT_PUSHED
+
+    env.panel.configs[DEFAULT_PANEL_CONFIG_UUID] = ("Default", _config({"ios": {"apps": []}}))
+    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.CHANGED_IN_PANEL
+
+    del env.panel.configs[DEFAULT_PANEL_CONFIG_UUID]
+    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.MISSING
+
+    env.panel.configs[DEFAULT_PANEL_CONFIG_UUID] = synced
+    env.panel.unreachable = True
+    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.UNREACHABLE
+
+
+async def test_push_surfaces_panel_refusal(env: _Env) -> None:
+    primary = await env.repository.get_or_create_primary()
+    env.panel.fail_with = RemnawaveApiError(400, ApiErrorResponse(message="bad"))
+    with pytest.raises(RemnawaveApiError):
+        await env.push(OWNER, primary.id)
+    assert not env.publisher.events
+
+
+async def test_reset_returns_builtin_and_pushes(env: _Env, catalog: ConnectCatalog) -> None:
+    primary = await env.repository.get_or_create_primary()
+    await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
+    )
+    detail = await env.reset(OWNER, primary.id)
+    assert detail.guide.is_builtin
+    assert detail.panel_state == PanelState.SYNCED
+
+
+async def test_update_publishes_event(env: _Env, catalog: ConnectCatalog) -> None:
+    primary = await env.repository.get_or_create_primary()
+    await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
+    )
+    event = env.publisher.events[0]
+    assert (event.action, event.guide_id) == ("update", primary.id)
+
+
+async def test_public_view_follows_the_switch(session: AsyncSession, uow: UnitOfWork) -> None:
     repository = ConnectGuideRepository(session)
-    get = GetConnectGuideUseCase(repository, uow)
     public = GetPublicConnectGuideUseCase(repository, uow)
-
-    default = await get(OWNER)
-    assert (default.enabled, default.is_default, default.catalog) == (True, True, DEFAULT_CATALOG)
-
-    catalog = ConnectCatalog.model_validate(
-        _catalog({"kind": "copy_link", "label": {"en": "Copy"}})
-    )
-    saved = await UpdateConnectGuideUseCase(repository, event_publisher, uow)(
-        OWNER, SavePrimaryGuideDto(enabled=False, catalog=catalog, client_ip="127.0.0.1")
-    )
-    assert (saved.enabled, saved.is_default, saved.catalog) == (False, False, catalog)
-    assert (await get(OWNER)).catalog == catalog
-    # switched off: the cabinet sees no catalog and keeps its plain link page
-    assert (await public.execute()).platforms == []
-
-    reset = await ResetConnectGuideUseCase(repository, event_publisher, uow)(
-        OWNER, ResetPrimaryGuideDto(client_ip="127.0.0.1")
-    )
-    assert (reset.enabled, reset.is_default) == (True, True)
     assert await public.execute() == DEFAULT_CATALOG
+    await repository.save_settings(False)
+    assert (await public.execute()).platforms == []
 
 
 @pytest.mark.parametrize(

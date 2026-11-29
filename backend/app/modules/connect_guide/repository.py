@@ -49,16 +49,22 @@ class ConnectGuideRepository:
         await self.session.flush()
         return ConnectGuideSettingsDto(enabled=row.enabled)
 
-    async def get_or_create_primary(self) -> ConnectGuideDto:
-        # conflict-safe: parallel first requests must not fail on the unique uuid
-        await self.session.execute(
-            pg_insert(ConnectGuide)
-            .values(name=PRIMARY_GUIDE_NAME, panel_config_uuid=DEFAULT_PANEL_CONFIG_UUID)
-            .on_conflict_do_nothing(index_elements=[ConnectGuide.panel_config_uuid])
-        )
-        row = await self.session.scalar(
+    async def _find_primary(self) -> Optional[ConnectGuide]:
+        row: Optional[ConnectGuide] = await self.session.scalar(
             select(ConnectGuide).where(ConnectGuide.panel_config_uuid == DEFAULT_PANEL_CONFIG_UUID)
         )
+        return row
+
+    async def get_or_create_primary(self) -> ConnectGuideDto:
+        row = await self._find_primary()
+        if row is None:
+            # conflict-safe: parallel first requests must not fail on the unique uuid
+            await self.session.execute(
+                pg_insert(ConnectGuide)
+                .values(name=PRIMARY_GUIDE_NAME, panel_config_uuid=DEFAULT_PANEL_CONFIG_UUID)
+                .on_conflict_do_nothing(index_elements=[ConnectGuide.panel_config_uuid])
+            )
+            row = await self._find_primary()
         assert row is not None
         return self._to_dto(row)
 

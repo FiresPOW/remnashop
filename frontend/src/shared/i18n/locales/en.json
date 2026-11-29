@@ -982,8 +982,13 @@
         "recall": "Broadcast recalled"
       },
       "ConnectGuideChangedEvent": {
+        "create": "Connect guide created",
+        "link": "Connect guide linked to a panel config",
         "update": "Connect guide changed",
-        "reset": "Connect guide reset"
+        "push": "Connect guide pushed to the panel",
+        "reset": "Connect guide reset",
+        "delete": "Connect guide deleted",
+        "settings": "Connect guide settings changed"
       },
       "DialogChangedEvent": {
         "create": "Bot window created",
@@ -2367,6 +2372,8 @@
     "CONNECT_GUIDE_VIEW": "View the connect guide",
     "CONNECT_GUIDE_MANAGE": "Edit the connect guide",
     "CONNECT_GUIDE_RESET": "Reset the connect guide",
+    "CONNECT_GUIDE_DETAIL_VIEW": "Open a connect guide",
+    "CONNECT_GUIDE_PUSH": "Push a connect guide to the panel",
     "BANNERS_IMAGE_VIEW": "View banner image",
     "BANNERS_UPLOAD": "Upload banners",
     "BANNERS_DELETE": "Delete banners",
@@ -4608,6 +4615,9 @@
     "CAPTCHA_NOT_CONFIGURED": "Set the captcha site key and secret key first.",
     "CHANGE_SAME_PLAN": "Changing to the plan you already have is a renewal.",
     "CHANNEL_NOT_ACCESSIBLE": "The bot can’t see this channel — add it as an admin and check the ID.",
+    "CONNECT_GUIDE_NAME_TAKEN": "A connect guide with this name already exists.",
+    "CONNECT_GUIDE_PANEL_CONFIG_MISSING": "The guide’s config no longer exists in the panel.",
+    "CONNECT_GUIDE_PRIMARY_LOCKED": "The main guide can’t be renamed.",
     "COOLDOWN_ACTIVE": "Too soon — try again later.",
     "CSRF_FAILED": "Security check failed — reload the page.",
     "CURRENCY_RATE_MISSING": "No rate is set for this currency.",

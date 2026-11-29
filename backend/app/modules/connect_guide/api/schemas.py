@@ -1,18 +1,7 @@
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.dto import ResponseModel
-from app.modules.connect_guide.catalog import ConnectCatalog, ConnectPlatform
-
-
-class ConnectGuideRequest(BaseModel):
-    enabled: bool
-    catalog: ConnectCatalog
-
-
-class ConnectGuideResponse(ResponseModel):
-    enabled: bool
-    catalog: ConnectCatalog
-    is_default: bool
+from app.modules.connect_guide.catalog import ConnectPlatform
 
 
 class PublicConnectGuideResponse(ResponseModel):

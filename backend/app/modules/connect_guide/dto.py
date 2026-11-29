@@ -106,23 +106,3 @@ class UpdateConnectGuideDto:
     guide_id: int
     name: str
     catalog: ConnectCatalog
-
-
-# temporary: the single-guide routes, until the multi-guide usecases replace them
-@dataclass(frozen=True, kw_only=True)
-class PrimaryGuideDto:
-    enabled: bool
-    catalog: ConnectCatalog
-    is_default: bool
-
-
-@dataclass(frozen=True, kw_only=True)
-class SavePrimaryGuideDto:
-    enabled: bool
-    catalog: ConnectCatalog
-    client_ip: str
-
-
-@dataclass(frozen=True, kw_only=True)
-class ResetPrimaryGuideDto:
-    client_ip: str
