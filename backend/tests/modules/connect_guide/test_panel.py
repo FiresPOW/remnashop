@@ -1,0 +1,75 @@
+from typing import Any, Optional
+from uuid import UUID, uuid4
+
+import httpx
+from redis.asyncio import Redis
+from remnapy import RemnawaveSDK
+
+from app.core.constants import REDIS_KEY_PREFIX
+from app.modules.connect_guide.dto import DEFAULT_PANEL_CONFIG_UUID
+from app.modules.connect_guide.panel import PanelSubpageConfigs
+from tests.fakes.remnawave import make_fake_remnawave_transport
+
+_DEFAULT = str(DEFAULT_PANEL_CONFIG_UUID)
+
+
+def _panel(
+    redis: Redis,
+    configs: dict[str, dict[str, Any]],
+    squads: Optional[list[dict[str, Any]]] = None,
+    calls: Optional[list[str]] = None,
+) -> PanelSubpageConfigs:
+    transport, _, _ = make_fake_remnawave_transport(subpage_configs=configs, external_squads=squads)
+
+    async def record(request: httpx.Request) -> None:
+        if calls is not None:
+            calls.append(request.url.path)
+
+    client = httpx.AsyncClient(
+        transport=transport,
+        base_url="http://fake-panel.test/api",
+        event_hooks={"request": [record]},
+    )
+    return PanelSubpageConfigs(RemnawaveSDK(client=client), redis)
+
+
+async def test_get_missing_config_is_none(redis: Redis) -> None:
+    assert await _panel(redis, {}).get_config(uuid4()) is None
+
+
+async def test_clone_default_renames(redis: Redis) -> None:
+    configs = {_DEFAULT: {"name": "Default", "config": {"a": 1}}}
+    uuid = await _panel(redis, configs).clone_default("Premium")
+    assert configs[str(uuid)] == {"name": "Premium", "config": {"a": 1}}
+
+
+async def test_save_config_replaces_config(redis: Redis) -> None:
+    uuid = uuid4()
+    configs = {str(uuid): {"name": "Old", "config": {"a": 1}}}
+    panel = _panel(redis, configs)
+    await panel.save_config(uuid, "New", {"b": 2})
+    assert configs[str(uuid)] == {"name": "New", "config": {"b": 2}}
+    assert await panel.get_config(uuid) == {"b": 2}
+    assert [ref.name for ref in await panel.list_configs()] == ["New"]
+
+
+async def test_squad_map_is_cached(redis: Redis) -> None:
+    squad, config = uuid4(), uuid4()
+    calls: list[str] = []
+    panel = _panel(redis, {}, [{"uuid": str(squad), "subpageConfigUuid": str(config)}], calls)
+    await redis.delete(f"{REDIS_KEY_PREFIX}connect_guide:squad_configs")
+    assert await panel.config_for_squad(squad) == config
+    assert await panel.config_for_squad(uuid4()) is None
+    assert calls.count("/api/external-squads") == 1
+
+
+async def test_squad_map_panel_down_is_none(redis: Redis) -> None:
+    key = f"{REDIS_KEY_PREFIX}connect_guide:squad_configs"
+    await redis.delete(key)
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(500)),
+        base_url="http://fake-panel.test/api",
+    )
+    panel = PanelSubpageConfigs(RemnawaveSDK(client=client), redis)
+    assert await panel.config_for_squad(UUID(int=1)) is None
+    assert await redis.get(key) is None
