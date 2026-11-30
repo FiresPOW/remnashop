@@ -4623,7 +4623,7 @@
     "CONNECT_GUIDE_ALREADY_LINKED": "This panel config is already linked to a guide.",
     "CONNECT_GUIDE_NAME_TAKEN": "A connect guide with this name already exists.",
     "CONNECT_GUIDE_PANEL_CONFIG_MISSING": "The guide’s config no longer exists in the panel.",
-    "CONNECT_GUIDE_PRIMARY_LOCKED": "The main guide can’t be renamed.",
+    "CONNECT_GUIDE_PRIMARY_LOCKED": "The main guide can’t be renamed or deleted.",
     "COOLDOWN_ACTIVE": "Too soon — try again later.",
     "CSRF_FAILED": "Security check failed — reload the page.",
     "CURRENCY_RATE_MISSING": "No rate is set for this currency.",
@@ -5396,6 +5396,8 @@
     "skippedTitle": "Linked, some items didn’t carry over",
     "skippedText": "The shop doesn’t support these items. The next send removes them from the panel config.",
     "skippedOk": "Got it",
+    "skippedStep": "step {{n}}",
+    "skippedButton": "button {{n}}",
     "skipReasons": {
       "EMPTY_TEXT": "empty text",
       "EMPTY_APP": "app without steps",

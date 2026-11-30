@@ -127,7 +127,7 @@ class _Env:
         self.publisher = publisher
         self.sync = GuidePanelSync(panel, self.repository, uow)
         self.get = GetConnectGuideUseCase(self.repository, self.sync, uow)
-        self.update = UpdateConnectGuideUseCase(self.repository, self.sync, publisher, uow)
+        self.update = UpdateConnectGuideUseCase(self.repository, panel, self.sync, publisher, uow)
         self.push = PushConnectGuideUseCase(self.repository, self.sync, publisher, uow)
         self.reset = ResetConnectGuideUseCase(self.repository, self.sync, publisher, uow)
 
@@ -146,7 +146,7 @@ async def test_update_pushes_and_is_synced(env: _Env, catalog: ConnectCatalog) -
     assert detail.panel_state == PanelState.SYNCED
     pushed = env.panel.configs[DEFAULT_PANEL_CONFIG_UUID][1]
     assert list(pushed["platforms"]) == ["ios"]
-    assert detail.guide.pushed_hash == platforms_hash(pushed)
+    assert detail.pushed_hash == platforms_hash(pushed)
 
 
 async def test_update_saves_when_panel_down(env: _Env, catalog: ConnectCatalog) -> None:
@@ -181,6 +181,31 @@ async def test_update_name_taken(env: _Env, catalog: ConnectCatalog, name: str) 
     assert raised.value.code == ErrorCode.CONNECT_GUIDE_NAME_TAKEN
 
 
+async def test_update_refuses_a_name_another_panel_config_has(
+    env: _Env, catalog: ConnectCatalog
+) -> None:
+    env.panel.configs[uuid4()] = ("Premium", _config())
+    guide = await env.repository.create("Mine", uuid4(), None, None)
+    with pytest.raises(ConflictError) as raised:
+        await env.update(
+            OWNER, UpdateConnectGuideDto(guide_id=guide.id, name="Premium", catalog=catalog)
+        )
+    assert raised.value.code == ErrorCode.CONNECT_GUIDE_NAME_TAKEN
+    assert (await env.repository.get_by_id(guide.id)).name == "Mine"
+
+
+async def test_update_renames_to_its_own_panel_config_name(
+    env: _Env, catalog: ConnectCatalog
+) -> None:
+    uuid = uuid4()
+    env.panel.configs[uuid] = ("Premium", _config())
+    guide = await env.repository.create("Mine", uuid, None, None)
+    detail = await env.update(
+        OWNER, UpdateConnectGuideDto(guide_id=guide.id, name="Premium", catalog=catalog)
+    )
+    assert detail.name == "Premium"
+
+
 async def test_update_keeps_own_name(env: _Env, catalog: ConnectCatalog) -> None:
     uuid = uuid4()
     env.panel.configs[uuid] = ("Mine", _config())
@@ -193,6 +218,9 @@ async def test_update_keeps_own_name(env: _Env, catalog: ConnectCatalog) -> None
 
 async def test_state_table(env: _Env, catalog: ConnectCatalog) -> None:
     primary = await env.repository.get_or_create_primary()
+    # never pushed: a differing panel config is ours not sent yet, not an edit made there
+    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.NOT_PUSHED
+
     await env.update(
         OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
     )
@@ -229,7 +257,7 @@ async def test_reset_returns_builtin_and_pushes(env: _Env, catalog: ConnectCatal
         OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
     )
     detail = await env.reset(OWNER, primary.id)
-    assert detail.guide.is_builtin
+    assert detail.is_builtin
     assert detail.panel_state == PanelState.SYNCED
     expected = to_panel_config(_config(), DEFAULT_CATALOG)
     assert env.panel.configs[DEFAULT_PANEL_CONFIG_UUID][1]["platforms"] == expected["platforms"]
@@ -255,7 +283,7 @@ async def test_reset_saves_when_panel_down(env: _Env) -> None:
     primary = await env.repository.get_or_create_primary()
     env.panel.unreachable = True
     detail = await env.reset(OWNER, primary.id)
-    assert detail.guide.is_builtin
+    assert detail.is_builtin
     assert detail.panel_state == PanelState.UNREACHABLE
 
 

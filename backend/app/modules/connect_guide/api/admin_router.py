@@ -10,7 +10,6 @@ from app.modules.connect_guide.api.schemas import (
     ConnectGuideListResponse,
     ConnectGuideSettingsRequest,
     ConnectGuideSettingsResponse,
-    ConnectGuideSummaryResponse,
     CreateConnectGuideRequest,
     LinkConnectGuideRequest,
     LinkedConnectGuideResponse,
@@ -46,18 +45,10 @@ async def list_connect_guides(
     use_case: FromDishka[ListConnectGuidesUseCase],
     actor: Actor = Depends(require_admin),
 ) -> ConnectGuideListResponse:
-    guides = await use_case(actor)
-    return ConnectGuideListResponse(
-        items=[
-            ConnectGuideSummaryResponse.model_validate(guide, from_attributes=True)
-            for guide in guides.items
-        ],
-        total=guides.total,
-        enabled=guides.enabled,
-    )
+    return ConnectGuideListResponse.model_validate(await use_case(actor), from_attributes=True)
 
 
-@router.put("/settings", response_model=ConnectGuideSettingsResponse)
+@router.patch("/settings", response_model=ConnectGuideSettingsResponse)
 @inject
 async def update_connect_guide_settings(
     body: ConnectGuideSettingsRequest,
@@ -90,7 +81,9 @@ async def get_connect_guide(
     use_case: FromDishka[GetConnectGuideUseCase],
     actor: Actor = Depends(require_admin),
 ) -> ConnectGuideDetailResponse:
-    return ConnectGuideDetailResponse.from_dto(await use_case(actor, guide_id))
+    return ConnectGuideDetailResponse.model_validate(
+        await use_case(actor, guide_id), from_attributes=True
+    )
 
 
 @router.post(
@@ -106,7 +99,7 @@ async def create_connect_guide(
     actor: Actor = Depends(require_admin),
 ) -> ConnectGuideDetailResponse:
     detail = await use_case(actor, CreateConnectGuideDto(name=body.name))
-    return ConnectGuideDetailResponse.from_dto(detail)
+    return ConnectGuideDetailResponse.model_validate(detail, from_attributes=True)
 
 
 @router.post(
@@ -122,13 +115,13 @@ async def link_connect_guide(
     actor: Actor = Depends(require_admin),
 ) -> LinkedConnectGuideResponse:
     linked = await use_case(actor, LinkConnectGuideDto(panel_config_uuid=body.panel_config_uuid))
-    return LinkedConnectGuideResponse.from_dto(linked)
+    return LinkedConnectGuideResponse.model_validate(linked, from_attributes=True)
 
 
 @router.put(
     "/{guide_id:int}",
     response_model=ConnectGuideDetailResponse,
-    responses=error_responses(404, 409),
+    responses=error_responses(404, 409, 502, 503),
 )
 @inject
 async def update_connect_guide(
@@ -140,7 +133,7 @@ async def update_connect_guide(
     detail = await use_case(
         actor, UpdateConnectGuideDto(guide_id=guide_id, name=body.name, catalog=body.catalog)
     )
-    return ConnectGuideDetailResponse.from_dto(detail)
+    return ConnectGuideDetailResponse.model_validate(detail, from_attributes=True)
 
 
 @router.post(
@@ -154,7 +147,9 @@ async def push_connect_guide(
     use_case: FromDishka[PushConnectGuideUseCase],
     actor: Actor = Depends(require_admin),
 ) -> ConnectGuideDetailResponse:
-    return ConnectGuideDetailResponse.from_dto(await use_case(actor, guide_id))
+    return ConnectGuideDetailResponse.model_validate(
+        await use_case(actor, guide_id), from_attributes=True
+    )
 
 
 @router.post(
@@ -168,7 +163,9 @@ async def reset_connect_guide(
     use_case: FromDishka[ResetConnectGuideUseCase],
     actor: Actor = Depends(require_admin),
 ) -> ConnectGuideDetailResponse:
-    return ConnectGuideDetailResponse.from_dto(await use_case(actor, guide_id))
+    return ConnectGuideDetailResponse.model_validate(
+        await use_case(actor, guide_id), from_attributes=True
+    )
 
 
 @router.delete(

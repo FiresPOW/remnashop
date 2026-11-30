@@ -5102,9 +5102,18 @@ export interface components {
         };
         /** SkippedItemResponse */
         SkippedItemResponse: {
-            /** Path */
-            path: string;
+            /** App */
+            app: string | null;
+            /** Button */
+            button: number | null;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "ios" | "android" | "windows" | "macos" | "linux" | "androidtv" | "appletv";
             reason: components["schemas"]["ImportSkipReason"];
+            /** Step */
+            step: number | null;
         };
         /** SlideResponse */
         SlideResponse: {

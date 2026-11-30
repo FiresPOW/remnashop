@@ -37,4 +37,4 @@ class PushConnectGuideUseCase(UseCase[int, ConnectGuideDetailDto]):
                 ConnectGuideChangedEvent(actor=actor, action="push", guide_id=guide.id)
             )
         logger.info(f"{actor.log} Pushed connect guide '{guide.id}' to the panel")
-        return ConnectGuideDetailDto(guide=guide, panel_state=PanelState.SYNCED)
+        return ConnectGuideDetailDto(**vars(guide), panel_state=PanelState.SYNCED)

@@ -24,5 +24,5 @@ class GetConnectGuideUseCase(UseCase[int, ConnectGuideDetailDto]):
         async with self._uow:
             guide = await self._connect_guide_repository.get_by_id(data)
         return ConnectGuideDetailDto(
-            guide=guide, panel_state=await self._guide_panel_sync.state(guide)
+            **vars(guide), panel_state=await self._guide_panel_sync.state(guide)
         )

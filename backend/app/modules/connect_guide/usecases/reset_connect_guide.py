@@ -38,4 +38,4 @@ class ResetConnectGuideUseCase(UseCase[int, ConnectGuideDetailDto]):
         async with self._uow:
             guide = await repository.get_by_id(guide.id)
         logger.info(f"{actor.log} Reset connect guide '{guide.id}'")
-        return ConnectGuideDetailDto(guide=guide, panel_state=panel_state)
+        return ConnectGuideDetailDto(**vars(guide), panel_state=panel_state)

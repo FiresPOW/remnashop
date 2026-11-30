@@ -3,13 +3,15 @@ from uuid import UUID
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.db.errors import constraint_name
 from app.core.db.models.connect_guide import ConnectGuide
 from app.core.db.models.connect_guide_settings import ConnectGuideSettings
 from app.core.db.singleton import SINGLETON_ID, get_or_create_singleton
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError
 from app.modules.connect_guide.catalog import ConnectCatalog
 from app.modules.connect_guide.defaults import DEFAULT_CATALOG
 from app.modules.connect_guide.dto import (
@@ -106,7 +108,22 @@ class ConnectGuideRepository:
             pushed_hash=pushed_hash,
         )
         self.session.add(row)
-        await self.session.flush()
+        try:
+            await self.session.flush()
+        except IntegrityError as error:
+            # a parallel create or link won the race past the caller's check
+            constraint = constraint_name(error)
+            if constraint == "ux_connect_guides_panel_config_uuid":
+                raise ConflictError(
+                    f"Panel config '{panel_config_uuid}' is already linked",
+                    code=ErrorCode.CONNECT_GUIDE_ALREADY_LINKED,
+                ) from error
+            if constraint == "ux_connect_guides_name":
+                raise ConflictError(
+                    f"Connect guide name '{name}' is taken",
+                    code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
+                ) from error
+            raise
         return self._to_dto(row)
 
     async def update(

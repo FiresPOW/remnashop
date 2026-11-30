@@ -50,7 +50,7 @@ class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto
                 f"Panel config '{data.panel_config_uuid}' is already linked",
                 code=ErrorCode.CONNECT_GUIDE_ALREADY_LINKED,
             )
-        panel_config = await self._panel.get_config(data.panel_config_uuid)
+        panel_config = await self._panel.find_config(data.panel_config_uuid)
         if panel_config is None:
             raise NotFoundError(
                 f"Panel config '{data.panel_config_uuid}' not found",
@@ -73,7 +73,7 @@ class LinkConnectGuideUseCase(UseCase[LinkConnectGuideDto, LinkedConnectGuideDto
         panel_state = PanelState.SYNCED if in_sync else PanelState.NOT_PUSHED
         logger.info(f"{actor.log} Linked connect guide '{guide.id}'")
         return LinkedConnectGuideDto(
-            detail=ConnectGuideDetailDto(guide=guide, panel_state=panel_state),
+            guide=ConnectGuideDetailDto(**vars(guide), panel_state=panel_state),
             skipped=imported.skipped,
         )
 

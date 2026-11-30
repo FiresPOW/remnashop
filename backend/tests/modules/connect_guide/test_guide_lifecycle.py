@@ -119,9 +119,9 @@ async def test_settings_switch_publishes(env: _Env) -> None:
 
 async def test_create_clones_default_and_pushes(env: _Env) -> None:
     detail = await env.create(OWNER, CreateConnectGuideDto(name="Mine"))
-    assert detail.guide.is_builtin
+    assert detail.is_builtin
     assert detail.panel_state == PanelState.SYNCED
-    assert env.panel.configs[detail.guide.panel_config_uuid][0] == "Mine"
+    assert env.panel.configs[detail.panel_config_uuid][0] == "Mine"
     assert env.publisher.events[0].action == "create"
 
 
@@ -148,10 +148,10 @@ async def test_link_imports_and_reports(env: _Env) -> None:
     uuid = uuid4()
     env.panel.configs[uuid] = ("Theirs", _config(_HTTP))
     linked = await env.link(OWNER, LinkConnectGuideDto(panel_config_uuid=uuid))
-    assert linked.detail.guide.name == "Theirs"
+    assert linked.guide.name == "Theirs"
     assert [item.reason for item in linked.skipped] == [ImportSkipReason.NOT_HTTPS]
-    assert linked.detail.panel_state == PanelState.NOT_PUSHED
-    assert linked.detail.guide.pushed_hash == platforms_hash(env.panel.configs[uuid][1])
+    assert linked.guide.panel_state == PanelState.NOT_PUSHED
+    assert linked.guide.pushed_hash == platforms_hash(env.panel.configs[uuid][1])
     assert env.publisher.events[0].action == "link"
 
 
@@ -163,7 +163,7 @@ async def test_link_without_loss_is_synced(env: _Env) -> None:
     env.panel.configs[uuid] = ("Theirs", clean)
     linked = await env.link(OWNER, LinkConnectGuideDto(panel_config_uuid=uuid))
     assert not linked.skipped
-    assert linked.detail.panel_state == PanelState.SYNCED
+    assert linked.guide.panel_state == PanelState.SYNCED
 
 
 async def test_link_twice_conflicts(env: _Env) -> None:
@@ -182,7 +182,7 @@ async def test_link_resolves_a_taken_name(env: _Env) -> None:
     for uuid in uuids:
         env.panel.configs[uuid] = (name, _config(_COPY))
     names = [
-        (await env.link(OWNER, LinkConnectGuideDto(panel_config_uuid=uuid))).detail.guide.name
+        (await env.link(OWNER, LinkConnectGuideDto(panel_config_uuid=uuid))).guide.name
         for uuid in uuids
     ]
     assert names == ["x" * 28 + " 2", "x" * 28 + " 3"]
@@ -197,8 +197,8 @@ async def test_delete_primary_refused(env: _Env) -> None:
 
 async def test_delete_unlinks_only(env: _Env) -> None:
     detail = await env.create(OWNER, CreateConnectGuideDto(name="Mine"))
-    await env.delete(OWNER, detail.guide.id)
-    assert detail.guide.panel_config_uuid in env.panel.configs
+    await env.delete(OWNER, detail.id)
+    assert detail.panel_config_uuid in env.panel.configs
     assert await env.repository.find_by_name("Mine") is None
     assert env.publisher.events[-1].action == "delete"
 

@@ -1,4 +1,4 @@
-from typing import Sequence, Union
+from typing import Final, Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
@@ -8,6 +8,30 @@ revision: str = "1048"
 down_revision: Union[str, None] = "1047"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
+
+# the guide detail and the switch moved off these: whoever had, lacked or was scoped to the old one
+# keeps the same reach over the new one
+_SPLIT_PERMISSIONS: Final[dict[str, str]] = {
+    "CONNECT_GUIDE_VIEW": "CONNECT_GUIDE_DETAIL_VIEW",
+    "CONNECT_GUIDE_MANAGE": "CONNECT_GUIDE_SETTINGS_MANAGE",
+}
+_PERMISSION_COLUMNS: Final[tuple[tuple[str, str], ...]] = (
+    ("users", "permission_grants"),
+    ("users", "permission_revokes"),
+    ("api_tokens", "scopes"),
+)
+_SPLIT_UP: Final[list[str]] = [
+    f"UPDATE {table} SET {column} = {column} || '[\"{new}\"]'::jsonb "
+    f"WHERE {column} @> '[\"{old}\"]'::jsonb AND NOT {column} @> '[\"{new}\"]'::jsonb"
+    for table, column in _PERMISSION_COLUMNS
+    for old, new in _SPLIT_PERMISSIONS.items()
+]
+# the new permissions exist only since this revision
+_SPLIT_DOWN: Final[list[str]] = [
+    f"UPDATE {table} SET {column} = {column} - '{new}' WHERE {column} @> '[\"{new}\"]'::jsonb"
+    for table, column in _PERMISSION_COLUMNS
+    for new in _SPLIT_PERMISSIONS.values()
+]
 
 
 def upgrade() -> None:
@@ -40,9 +64,13 @@ def upgrade() -> None:
         "(SELECT catalog FROM connect_guide_settings WHERE id = 1), now(), now()"
     )
     op.drop_column("connect_guide_settings", "catalog")
+    for statement in _SPLIT_UP:
+        op.execute(statement)
 
 
 def downgrade() -> None:
+    for statement in _SPLIT_DOWN:
+        op.execute(statement)
     op.add_column(
         "connect_guide_settings",
         sa.Column(

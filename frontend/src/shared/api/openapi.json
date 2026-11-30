@@ -16522,16 +16522,61 @@
       },
       "SkippedItemResponse": {
         "properties": {
-          "path": {
-            "title": "Path",
+          "app": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App"
+          },
+          "button": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Button"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android",
+              "windows",
+              "macos",
+              "linux",
+              "androidtv",
+              "appletv"
+            ],
+            "title": "Platform",
             "type": "string"
           },
           "reason": {
             "$ref": "#/components/schemas/ImportSkipReason"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
           }
         },
         "required": [
-          "path",
+          "platform",
+          "app",
+          "step",
+          "button",
           "reason"
         ],
         "title": "SkippedItemResponse",

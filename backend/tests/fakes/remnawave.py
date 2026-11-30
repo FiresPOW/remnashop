@@ -353,6 +353,9 @@ def _route_subpage_configs(
         return _update_config(request, configs)
     if request.method == "GET":
         return _get_config(path.rsplit("/", 1)[-1], configs)
+    if request.method == "DELETE":
+        configs.pop(path.rsplit("/", 1)[-1], None)
+        return httpx.Response(200, json={"response": {"isDeleted": True}})
     return None
 
 

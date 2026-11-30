@@ -5,13 +5,11 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.core.constants import CONNECT_GUIDE_NAME_MAX_LENGTH
 from app.core.dto import ResponseModel
-from app.modules.connect_guide.catalog import ConnectCatalog, ConnectPlatform
+from app.modules.connect_guide.catalog import ConnectCatalog, ConnectPlatform, PlatformId
 from app.modules.connect_guide.dto import (
     GUIDE_NAME_MIN_LENGTH,
     GUIDE_NAME_PATTERN,
-    ConnectGuideDetailDto,
     ImportSkipReason,
-    LinkedConnectGuideDto,
     PanelState,
 )
 
@@ -74,19 +72,6 @@ class ConnectGuideDetailResponse(ResponseModel):
     catalog: ConnectCatalog
     panel_state: PanelState
 
-    @classmethod
-    def from_dto(cls, detail: ConnectGuideDetailDto) -> "ConnectGuideDetailResponse":
-        guide = detail.guide
-        return cls(
-            id=guide.id,
-            name=guide.name,
-            panel_config_uuid=guide.panel_config_uuid,
-            is_primary=guide.is_primary,
-            is_builtin=guide.is_builtin,
-            catalog=guide.catalog,
-            panel_state=detail.panel_state,
-        )
-
 
 class CreateConnectGuideRequest(BaseModel):
     name: GuideName
@@ -102,23 +87,17 @@ class LinkConnectGuideRequest(BaseModel):
 
 
 class SkippedItemResponse(ResponseModel):
-    path: str
+    platform: PlatformId
+    app: Optional[str]
+    # 1-based
+    step: Optional[int]
+    button: Optional[int]
     reason: ImportSkipReason
 
 
 class LinkedConnectGuideResponse(ResponseModel):
     guide: ConnectGuideDetailResponse
     skipped: list[SkippedItemResponse]
-
-    @classmethod
-    def from_dto(cls, linked: LinkedConnectGuideDto) -> "LinkedConnectGuideResponse":
-        return cls(
-            guide=ConnectGuideDetailResponse.from_dto(linked.detail),
-            skipped=[
-                SkippedItemResponse.model_validate(item, from_attributes=True)
-                for item in linked.skipped
-            ],
-        )
 
 
 class PanelConfigResponse(ResponseModel):

@@ -44,7 +44,7 @@ class CreateConnectGuideUseCase(UseCase[CreateConnectGuideDto, ConnectGuideDetai
                 f"Connect guide name '{data.name}' is taken",
                 code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
             )
-        # a clone is only ever created for a free name, so a failed save can't strand a duplicate
+        # the clone is named after the guide, so the name must be free in the panel too
         if any(ref.name == data.name for ref in await self._panel.list_configs()):
             raise ConflictError(
                 f"Panel config name '{data.name}' is taken",
@@ -65,4 +65,4 @@ class CreateConnectGuideUseCase(UseCase[CreateConnectGuideDto, ConnectGuideDetai
         async with self._uow:
             guide = await repository.get_by_id(guide.id)
         logger.info(f"{actor.log} Created connect guide '{guide.id}'")
-        return ConnectGuideDetailDto(guide=guide, panel_state=panel_state)
+        return ConnectGuideDetailDto(**vars(guide), panel_state=panel_state)

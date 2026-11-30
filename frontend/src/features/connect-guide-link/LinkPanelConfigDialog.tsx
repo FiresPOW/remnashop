@@ -44,6 +44,16 @@ function LinkPanelConfigDialogBody({ guides, onLinked }: Pick<LinkPanelConfigDia
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [skipped, setSkipped] = useState<LinkedConnectGuide["skipped"]>([]);
 
+  const skippedLabel = (item: LinkedConnectGuide["skipped"][number]) =>
+    [
+      t(`connectGuide.platforms.${item.platform}`),
+      item.app,
+      item.step === null ? null : t("connectGuide.skippedStep", { n: item.step }),
+      item.button === null ? null : t("connectGuide.skippedButton", { n: item.button }),
+    ]
+      .filter(Boolean)
+      .join(" / ");
+
   const handleLink = async () => {
     if (selected === null) return;
     setIsSubmitting(true);
@@ -66,9 +76,9 @@ function LinkPanelConfigDialogBody({ guides, onLinked }: Pick<LinkPanelConfigDia
         <DialogHeader icon={Link} warning title={t("connectGuide.skippedTitle")} />
         <div className={`${GLASS_DIALOG_BODY_CLASS} flex flex-col gap-2`}>
           <p className="text-sm text-foreground/80">{t("connectGuide.skippedText")}</p>
-          {skipped.map((item) => (
-            <div key={`${item.path}-${item.reason}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-1 py-1">
-              <span className="min-w-0 font-mono text-xs text-foreground">{item.path}</span>
+          {skipped.map((item, index) => (
+            <div key={index} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 px-1 py-1">
+              <span className="min-w-0 font-mono text-xs text-foreground">{skippedLabel(item)}</span>
               <span className="text-xs text-warning">{t(`connectGuide.skipReasons.${item.reason}`)}</span>
             </div>
           ))}

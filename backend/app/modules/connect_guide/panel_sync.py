@@ -25,7 +25,7 @@ class GuidePanelSync:
         self._uow = uow
 
     async def push(self, guide: ConnectGuideDto) -> None:
-        panel_config = await self._panel.get_config(guide.panel_config_uuid)
+        panel_config = await self._panel.find_config(guide.panel_config_uuid)
         if panel_config is None:
             raise NotFoundError(
                 f"Panel config '{guide.panel_config_uuid}' not found",
@@ -52,7 +52,7 @@ class GuidePanelSync:
 
     async def state(self, guide: ConnectGuideDto) -> PanelState:
         try:
-            panel_config = await self._panel.get_config(guide.panel_config_uuid)
+            panel_config = await self._panel.find_config(guide.panel_config_uuid)
         except (RemnawavePanelUnavailableError, RemnawaveApiError) as error:
             logger.warning(f"Panel config of connect guide '{guide.id}' unreadable: {error}")
             return PanelState.UNREACHABLE
@@ -63,6 +63,7 @@ class GuidePanelSync:
         actual = platforms_hash(config)
         if actual == expected:
             return PanelState.SYNCED
-        if actual == guide.pushed_hash:
+        # never pushed: nothing of ours in the panel to have been changed
+        if guide.pushed_hash is None or actual == guide.pushed_hash:
             return PanelState.NOT_PUSHED
         return PanelState.CHANGED_IN_PANEL

@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from "@shared/api/http";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@shared/api/http";
 import type { ApiSchema } from "@shared/api/schemas";
 
 export const PLATFORM_IDS = ["ios", "android", "windows", "macos", "linux", "androidtv", "appletv"] as const;
@@ -64,7 +64,7 @@ export function listConnectGuides(signal?: AbortSignal): Promise<ConnectGuideLis
 export function saveConnectGuideSettings(
   payload: ApiSchema<"ConnectGuideSettingsRequest">,
 ): Promise<ApiSchema<"ConnectGuideSettingsResponse">> {
-  return apiPut<ApiSchema<"ConnectGuideSettingsResponse">, ApiSchema<"ConnectGuideSettingsRequest">>(
+  return apiPatch<ApiSchema<"ConnectGuideSettingsResponse">, ApiSchema<"ConnectGuideSettingsRequest">>(
     "/connect-guides/settings",
     payload,
   );

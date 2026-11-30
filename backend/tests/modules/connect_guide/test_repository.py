@@ -3,7 +3,8 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.exceptions import NotFoundError
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ConflictError, NotFoundError
 from app.modules.connect_guide.defaults import DEFAULT_CATALOG
 from app.modules.connect_guide.repository import ConnectGuideRepository
 
@@ -44,3 +45,21 @@ async def test_settings_default_enabled(session: AsyncSession) -> None:
     assert (await repository.get_settings()).enabled is True
     assert (await repository.save_settings(False)).enabled is False
     assert (await repository.get_settings()).enabled is False
+
+
+@pytest.mark.parametrize(
+    ("same", "code"),
+    [
+        ("name", ErrorCode.CONNECT_GUIDE_NAME_TAKEN),
+        ("uuid", ErrorCode.CONNECT_GUIDE_ALREADY_LINKED),
+    ],
+)
+async def test_create_race_is_a_conflict(session: AsyncSession, same: str, code: ErrorCode) -> None:
+    repository = ConnectGuideRepository(session)
+    uuid = uuid4()
+    await repository.create("Mine", uuid, None, None)
+    with pytest.raises(ConflictError) as raised:
+        await repository.create(
+            "Mine" if same == "name" else "Other", uuid if same == "uuid" else uuid4(), None, None
+        )
+    assert raised.value.code == code

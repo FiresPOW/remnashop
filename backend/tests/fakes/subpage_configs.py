@@ -42,8 +42,8 @@ class FakePanelSubpageConfigs(PanelSubpageConfigs):
         self._check("list_configs")
         return [PanelConfigRefDto(uuid=uuid, name=name) for uuid, (name, _) in self.configs.items()]
 
-    async def get_config(self, uuid: UUID) -> Optional[PanelSubpageConfigDto]:
-        self._check("get_config")
+    async def find_config(self, uuid: UUID) -> Optional[PanelSubpageConfigDto]:
+        self._check("find_config")
         row = self.configs.get(uuid)
         if row is None:
             return None

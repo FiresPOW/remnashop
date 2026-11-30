@@ -7,7 +7,7 @@ import pytest
 from app.core.enums import Locale
 from app.modules.connect_guide.catalog import ConnectCatalog
 from app.modules.connect_guide.defaults import DEFAULT_CATALOG
-from app.modules.connect_guide.dto import ImportSkipReason
+from app.modules.connect_guide.dto import ImportSkipReason, SkippedItemDto
 from app.modules.connect_guide.panel_format import (
     PLATFORM_NAMES,
     from_panel_config,
@@ -152,8 +152,8 @@ def _btn(type_: str, link: str) -> dict[str, Any]:
 )
 def test_import_skips_buttons(button: dict[str, Any], reason: ImportSkipReason) -> None:
     result = _imported(button)
-    assert [(s.path, s.reason) for s in result.skipped] == [
-        ("ios / Happ / шаг 1 / кнопка 1", reason)
+    assert result.skipped == [
+        SkippedItemDto(platform="ios", app="Happ", step=1, button=1, reason=reason)
     ]
     assert result.catalog.platforms[0].apps[0].steps[0].buttons == []
 
@@ -165,8 +165,10 @@ def test_import_over_limit_buttons() -> None:
     ]
     result = from_panel_config(config)
     assert len(result.catalog.platforms[0].apps[0].steps[0].buttons) == 4
-    assert [(s.path, s.reason) for s in result.skipped] == [
-        ("ios / Happ / шаг 1 / кнопка 5", ImportSkipReason.OVER_LIMIT)
+    assert result.skipped == [
+        SkippedItemDto(
+            platform="ios", app="Happ", step=1, button=5, reason=ImportSkipReason.OVER_LIMIT
+        )
     ]
 
 
@@ -174,9 +176,9 @@ def test_import_empty_text_and_empty_app() -> None:
     config = to_panel_config(_panel_config(), _catalog())
     config["platforms"]["ios"]["apps"][0]["blocks"][0]["title"] = {"xx": "t"}
     result = from_panel_config(config)
-    assert [(s.path, s.reason) for s in result.skipped] == [
-        ("ios / Happ / шаг 1", ImportSkipReason.EMPTY_TEXT),
-        ("ios / Happ", ImportSkipReason.EMPTY_APP),
+    assert result.skipped == [
+        SkippedItemDto(platform="ios", app="Happ", step=1, reason=ImportSkipReason.EMPTY_TEXT),
+        SkippedItemDto(platform="ios", app="Happ", reason=ImportSkipReason.EMPTY_APP),
     ]
     assert result.catalog.platforms == []
 

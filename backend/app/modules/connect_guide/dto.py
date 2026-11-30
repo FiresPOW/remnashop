@@ -3,7 +3,7 @@ from enum import StrEnum
 from typing import Any, Final, Optional
 from uuid import UUID
 
-from app.modules.connect_guide.catalog import ConnectCatalog
+from app.modules.connect_guide.catalog import ConnectCatalog, PlatformId
 
 DEFAULT_PANEL_CONFIG_UUID: Final[UUID] = UUID(int=0)
 PRIMARY_GUIDE_NAME: Final[str] = "Default"
@@ -44,8 +44,7 @@ class ConnectGuideDto:
 
 
 @dataclass(frozen=True, kw_only=True)
-class ConnectGuideDetailDto:
-    guide: ConnectGuideDto
+class ConnectGuideDetailDto(ConnectGuideDto):
     panel_state: PanelState
 
 
@@ -83,7 +82,11 @@ class PanelConfigDto:
 
 @dataclass(frozen=True, kw_only=True)
 class SkippedItemDto:
-    path: str
+    platform: PlatformId
+    app: Optional[str] = None
+    # 1-based
+    step: Optional[int] = None
+    button: Optional[int] = None
     reason: ImportSkipReason
 
 
@@ -95,7 +98,7 @@ class ImportedCatalogDto:
 
 @dataclass(frozen=True, kw_only=True)
 class LinkedConnectGuideDto:
-    detail: ConnectGuideDetailDto
+    guide: ConnectGuideDetailDto
     skipped: list[SkippedItemDto]
 
 

@@ -104,7 +104,7 @@ async def test_list_update_settings_flow(
     assert updated.status_code == 200
     assert updated.json()["panel_state"] in {"SYNCED", "UNREACHABLE", "NOT_PUSHED", "MISSING"}
 
-    switched = await client.put(
+    switched = await client.patch(
         "/api/v1/connect-guides/settings", json={"enabled": False}, headers=owner_headers
     )
     assert switched.json() == {"enabled": False}

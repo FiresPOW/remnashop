@@ -13,6 +13,7 @@ from app.modules.connect_guide.dto import (
     UpdateConnectGuideDto,
 )
 from app.modules.connect_guide.events import ConnectGuideChangedEvent
+from app.modules.connect_guide.panel import PanelSubpageConfigs
 from app.modules.connect_guide.panel_sync import GuidePanelSync
 from app.modules.connect_guide.repository import ConnectGuideRepository
 
@@ -23,34 +24,45 @@ class UpdateConnectGuideUseCase(UseCase[UpdateConnectGuideDto, ConnectGuideDetai
     def __init__(
         self,
         connect_guide_repository: ConnectGuideRepository,
+        panel_subpage_configs: PanelSubpageConfigs,
         guide_panel_sync: GuidePanelSync,
         event_publisher: EventPublisher,
         uow: UnitOfWork,
     ) -> None:
         self._connect_guide_repository = connect_guide_repository
+        self._panel = panel_subpage_configs
         self._guide_panel_sync = guide_panel_sync
         self._event_publisher = event_publisher
         self._uow = uow
 
     async def _execute(self, actor: Actor, data: UpdateConnectGuideDto) -> ConnectGuideDetailDto:
+        repository = self._connect_guide_repository
         async with self._uow:
-            repository = self._connect_guide_repository
             current = await repository.get_by_id(data.guide_id)
-            if current.is_primary:
-                if data.name != PRIMARY_GUIDE_NAME:
-                    raise ConflictError(
-                        "The main connect guide can't be renamed",
-                        code=ErrorCode.CONNECT_GUIDE_PRIMARY_LOCKED,
-                    )
-            else:
-                same_name = await repository.find_by_name(data.name)
-                if data.name == PRIMARY_GUIDE_NAME or (
-                    same_name is not None and same_name.id != current.id
-                ):
-                    raise ConflictError(
-                        f"Connect guide name '{data.name}' is taken",
-                        code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
-                    )
+            same_name = await repository.find_by_name(data.name)
+        if current.is_primary and data.name != PRIMARY_GUIDE_NAME:
+            raise ConflictError(
+                "The main connect guide can't be renamed",
+                code=ErrorCode.CONNECT_GUIDE_PRIMARY_LOCKED,
+            )
+        if not current.is_primary and (
+            data.name == PRIMARY_GUIDE_NAME
+            or (same_name is not None and same_name.id != current.id)
+        ):
+            raise ConflictError(
+                f"Connect guide name '{data.name}' is taken",
+                code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
+            )
+        # the push renames the guide's own config; another one already named so is not ours
+        if data.name != current.name and any(
+            ref.name == data.name and ref.uuid != current.panel_config_uuid
+            for ref in await self._panel.list_configs()
+        ):
+            raise ConflictError(
+                f"Panel config name '{data.name}' is taken",
+                code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
+            )
+        async with self._uow:
             guide = await repository.update(data.guide_id, data.name, data.catalog)
             await self._event_publisher.publish(
                 ConnectGuideChangedEvent(actor=actor, action="update", guide_id=guide.id)
@@ -59,4 +71,4 @@ class UpdateConnectGuideUseCase(UseCase[UpdateConnectGuideDto, ConnectGuideDetai
         async with self._uow:
             guide = await repository.get_by_id(guide.id)
         logger.info(f"{actor.log} Updated connect guide '{guide.id}'")
-        return ConnectGuideDetailDto(guide=guide, panel_state=panel_state)
+        return ConnectGuideDetailDto(**vars(guide), panel_state=panel_state)

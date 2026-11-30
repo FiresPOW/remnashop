@@ -7,6 +7,7 @@ import copy
 import hashlib
 import json
 import re
+from functools import partial
 from typing import Any, Final, Optional, Union
 
 from pydantic import ValidationError
@@ -172,7 +173,7 @@ def _refusal(kind: Any, link: Any) -> Optional[ImportSkipReason]:
 
 
 def _import_button(
-    raw: Any, path: str, skipped: list[SkippedItemDto]
+    raw: Any, at: partial[SkippedItemDto], skipped: list[SkippedItemDto]
 ) -> Optional[Union[ExternalButton, DeepLinkButton, CopyLinkButton]]:
     label = _text(raw.get("text"), LINE_MAX_LENGTH)
     link, kind = raw.get("link"), raw.get("type")
@@ -192,23 +193,25 @@ def _import_button(
                 if kind == "external"
                 else ImportSkipReason.FORBIDDEN_SCHEME
             )
-    skipped.append(SkippedItemDto(path=path, reason=reason))
+    skipped.append(at(reason=reason))
     return None
 
 
-def _import_step(block: Any, path: str, skipped: list[SkippedItemDto]) -> Optional[ConnectStep]:
+def _import_step(
+    block: Any, at: partial[SkippedItemDto], skipped: list[SkippedItemDto]
+) -> Optional[ConnectStep]:
     title = _text(block.get("title"), LINE_MAX_LENGTH)
     if not title:
-        skipped.append(SkippedItemDto(path=path, reason=ImportSkipReason.EMPTY_TEXT))
+        skipped.append(at(reason=ImportSkipReason.EMPTY_TEXT))
         return None
     description = _text(block.get("description"), PARAGRAPH_MAX_LENGTH)
     buttons: list[Union[ExternalButton, DeepLinkButton, CopyLinkButton]] = []
     for i, raw in enumerate(block.get("buttons") or [], 1):
-        button_path = f"{path} / кнопка {i}"
+        button_at = partial(at, button=i)
         if len(buttons) >= MAX_BUTTONS:
-            skipped.append(SkippedItemDto(path=button_path, reason=ImportSkipReason.OVER_LIMIT))
+            skipped.append(button_at(reason=ImportSkipReason.OVER_LIMIT))
             continue
-        button = _import_button(raw, button_path, skipped)
+        button = _import_button(raw, button_at, skipped)
         if button is not None:
             buttons.append(button)
     return ConnectStep(
@@ -219,22 +222,26 @@ def _import_step(block: Any, path: str, skipped: list[SkippedItemDto]) -> Option
     )
 
 
+def _app_name(raw: Any) -> str:
+    return str(raw.get("name") or "").strip()[:APP_NAME_MAX_LENGTH]
+
+
 def _import_app(
     raw: Any, platform_id: PlatformId, taken: set[str], skipped: list[SkippedItemDto]
 ) -> Optional[ConnectApp]:
-    name = str(raw.get("name") or "").strip()[:APP_NAME_MAX_LENGTH]
-    path = f"{platform_id} / {name}"
+    name = _app_name(raw)
+    at = partial(SkippedItemDto, platform=platform_id, app=name or None)
     steps: list[ConnectStep] = []
     for i, block in enumerate(raw.get("blocks") or [], 1):
-        step_path = f"{path} / шаг {i}"
+        step_at = partial(at, step=i)
         if len(steps) >= MAX_STEPS:
-            skipped.append(SkippedItemDto(path=step_path, reason=ImportSkipReason.OVER_LIMIT))
+            skipped.append(step_at(reason=ImportSkipReason.OVER_LIMIT))
             continue
-        step = _import_step(block, step_path, skipped)
+        step = _import_step(block, step_at, skipped)
         if step is not None:
             steps.append(step)
     if not name or not steps:
-        skipped.append(SkippedItemDto(path=path, reason=ImportSkipReason.EMPTY_APP))
+        skipped.append(at(reason=ImportSkipReason.EMPTY_APP))
         return None
     return ConnectApp(
         id=_slug(name, taken), name=name, featured=bool(raw.get("featured")), steps=steps
@@ -250,11 +257,12 @@ def from_panel_config(config: dict[str, Any]) -> ImportedCatalogDto:
             continue
         taken: set[str] = set()
         apps: list[ConnectApp] = []
-        for i, raw_app in enumerate(raw.get("apps") or []):
+        for raw_app in raw.get("apps") or []:
             if len(apps) >= MAX_APPS:
                 skipped.append(
                     SkippedItemDto(
-                        path=f"{platform_id} / {raw_app.get('name', i + 1)}",
+                        platform=platform_id,
+                        app=_app_name(raw_app) or None,
                         reason=ImportSkipReason.OVER_LIMIT,
                     )
                 )
