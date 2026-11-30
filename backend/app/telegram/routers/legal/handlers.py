@@ -15,7 +15,8 @@ from loguru import logger
 from redis.asyncio import Redis
 
 from app.core.constants import REDIS_KEY_PREFIX, TIME_1D, USER_KEY
-from app.core.enums import PurchaseChannel
+from app.core.enums import LegalDocumentKind, PurchaseChannel
+from app.core.utils.telegram_text import premium_emoji_glyphs
 from app.modules.legal import (
     AcceptLegalDocumentsDto,
     AcceptLegalDocumentsUseCase,
@@ -53,6 +54,35 @@ async def _replace_sent(
     # already closed by the user or too old to delete
     with suppress(TelegramAPIError):
         await bot.delete_message(chat_id=sent.chat.id, message_id=int(previous))
+
+
+async def send_legal_document(
+    callback: CallbackQuery, redis: Redis, user: UserDto, runner: TranslatorRunner, markdown: str
+) -> None:
+    """A document as one rich message with a close button, in place of the last one sent."""
+    bot: Bot = callback.bot  # type: ignore[assignment]
+    sent = await bot.send_rich_message(
+        chat_id=callback.from_user.id,
+        rich_message=InputRichMessage(markdown=markdown),
+        reply_markup=close_keyboard(runner),
+    )
+    await _replace_sent(bot, redis, user, "document", sent)
+
+
+async def send_recurring_terms(
+    callback: CallbackQuery,
+    redis: Redis,
+    user: UserDto,
+    runner: TranslatorRunner,
+    list_visible_legal_documents: ListVisibleLegalDocumentsUseCase,
+    text: str,
+) -> None:
+    """The auto-renewal terms under the shop's document title, the button's label without one."""
+    documents = await list_visible_legal_documents.execute(PurchaseChannel.BOT, user.language)
+    title = next(
+        (d.title for d in documents if d.kind is LegalDocumentKind.RECURRING_TERMS), None
+    ) or premium_emoji_glyphs(runner.get("btn-legal.RECURRING_TERMS"))
+    await send_legal_document(callback, redis, user, runner, f"# {title}\n\n{text}")
 
 
 async def send_legal_list(
@@ -120,13 +150,9 @@ async def on_legal_document(
         await callback.answer()
         await _refresh_list(callback, documents, runner)
         return
-    bot: Bot = callback.bot  # type: ignore[assignment]
-    sent = await bot.send_rich_message(
-        chat_id=callback.from_user.id,
-        rich_message=InputRichMessage(markdown=f"# {document.title}\n\n{document.body}"),
-        reply_markup=close_keyboard(runner),
+    await send_legal_document(
+        callback, redis, user, runner, f"# {document.title}\n\n{document.body}"
     )
-    await _replace_sent(bot, redis, user, "document", sent)
     await callback.answer()
 
 

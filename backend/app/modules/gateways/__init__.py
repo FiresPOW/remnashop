@@ -34,6 +34,11 @@ from app.modules.gateways.gateway_settings import (
     WataSettings,
     YooKassaSettings,
     YooMoneySettings,
+    recurring_timing,
+    yookassa_payment_mode,
+    yookassa_recurring_enabled,
+    yookassa_recurring_prechecked,
+    yookassa_recurring_required,
 )
 from app.modules.gateways.repository import GatewayRepository
 
@@ -72,4 +77,9 @@ __all__ = [
     "gateway_flags",
     "get_gateways_providers",
     "is_gateway_configured",
+    "recurring_timing",
+    "yookassa_payment_mode",
+    "yookassa_recurring_enabled",
+    "yookassa_recurring_prechecked",
+    "yookassa_recurring_required",
 ]

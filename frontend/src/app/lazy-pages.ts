@@ -80,8 +80,14 @@ export const NotFoundPage = lazy(() =>
 export const OAuthCallbackPage = lazy(() =>
   import("@pages/auth/OAuthCallbackPage").then((m) => ({ default: m.OAuthCallbackPage })),
 );
+export const TransactionsLayout = lazy(() =>
+  import("@pages/transactions/TransactionsLayout").then((m) => ({ default: m.TransactionsLayout })),
+);
 export const TransactionsPage = lazy(() =>
   import("@pages/transactions/TransactionsPage").then((m) => ({ default: m.TransactionsPage })),
+);
+export const RecurringPaymentsPage = lazy(() =>
+  import("@pages/transactions/RecurringPaymentsPage").then((m) => ({ default: m.RecurringPaymentsPage })),
 );
 export const PlansPage = lazy(() => import("@pages/plans/PlansPage").then((m) => ({ default: m.PlansPage })));
 export const PricingPage = lazy(() => import("@pages/pricing/PricingPage").then((m) => ({ default: m.PricingPage })));

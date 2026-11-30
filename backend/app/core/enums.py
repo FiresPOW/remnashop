@@ -157,11 +157,14 @@ class LegalDocumentKind(UpperStrEnum):
     OFFER = auto()
     USER_AGREEMENT = auto()
     PRIVACY_POLICY = auto()
+    RECURRING_TERMS = auto()
 
 
 class LegalAcceptanceTrigger(UpperStrEnum):
     SIGN_UP = auto()
     PAYMENT = auto()
+    # auto-renewal switched on from the subscription's settings
+    RECURRING_CONSENT = auto()
 
 
 class ReferralRewardType(UpperStrEnum):

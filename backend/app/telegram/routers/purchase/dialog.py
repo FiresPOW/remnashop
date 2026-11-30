@@ -19,6 +19,7 @@ from app.telegram.routers.purchase.getters import (
     email_getter,
     link_choice_getter,
     method_getter,
+    new_choice_getter,
     pay_getter,
     plan_getter,
 )
@@ -33,6 +34,8 @@ from app.telegram.routers.purchase.handlers import (
     on_method_selected,
     on_plan_selected,
     on_purchase_start,
+    on_recurring_choice,
+    on_recurring_terms,
 )
 from app.telegram.states import MainMenu, Purchase
 
@@ -138,10 +141,43 @@ confirm = Window(
     DynamicMedia("banner", when="banner"),
     Format("{window_text}"),
     Row(
-        Button(Format("{pay_text}"), style=LabelIcon("pay_text"), id="pay", on_click=on_confirm),
+        Button(
+            Format("{pay_text}"),
+            style=LabelIcon("pay_text"),
+            id="pay",
+            on_click=on_confirm,
+            when="can_pay",
+        ),
         Button(
             Format("{back_text}"), style=LabelIcon("back_text"), id="back", on_click=on_confirm_back
         ),
+    ),
+    # a ListGroup hands its buttons {"data": <window data>, "item": ...}
+    ListGroup(
+        Button(
+            Format("{data[recurring_on_text]}"),
+            style=LabelIcon("data", "recurring_on_text"),
+            id="recurring_on",
+            on_click=on_recurring_choice,
+            when=F["data"]["recurring_on"],
+        ),
+        Button(
+            Format("{data[recurring_off_text]}"),
+            style=LabelIcon("data", "recurring_off_text"),
+            id="recurring_off",
+            on_click=on_recurring_choice,
+            when=F["data"]["recurring_off"],
+        ),
+        id="recurring_choice",
+        item_id_getter=lambda item: item["id"],
+        items="recurring_choices",
+    ),
+    Button(
+        Format("{recurring_terms_text}"),
+        style=LabelIcon("recurring_terms_text"),
+        id="recurring_terms",
+        on_click=on_recurring_terms,
+        when="recurring_terms",
     ),
     parse_mode=ParseMode.HTML,
     state=Purchase.CONFIRM,
@@ -197,6 +233,26 @@ link_choice = Window(
     getter=with_window_banner(_BANNER_WINDOW, link_choice_getter),
 )
 
+new_choice = Window(
+    DynamicMedia("banner", when="banner"),
+    Format("{window_text}"),
+    SwitchTo(
+        Format("{confirm_text}"), style=LabelIcon("confirm_text"), id="new", state=Purchase.PLAN
+    ),
+    Cancel(Format("{cancel_text}"), style=LabelIcon("cancel_text")),
+    parse_mode=ParseMode.HTML,
+    state=Purchase.NEW_CHOICE,
+    getter=with_window_banner(_BANNER_WINDOW, new_choice_getter),
+)
+
 router = Dialog(
-    plan, duration, method, email, confirm, pay, link_choice, on_start=on_purchase_start
+    plan,
+    duration,
+    method,
+    email,
+    confirm,
+    pay,
+    link_choice,
+    new_choice,
+    on_start=on_purchase_start,
 )

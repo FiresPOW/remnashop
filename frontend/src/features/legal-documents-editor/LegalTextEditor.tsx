@@ -3,7 +3,7 @@ import type { ComponentType } from "react";
 import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
-import { TEXT_LIMIT, TITLE_LIMIT, textLength, type TextDraft } from "@features/legal-documents-editor/legal-drafts";
+import { TITLE_LIMIT, textLength, type TextDraft } from "@features/legal-documents-editor/legal-drafts";
 import { formatDate } from "@shared/lib/relative-time";
 import { TEXT_TOOLBAR_CLASS, TEXT_TOOLBAR_DIVIDER_CLASS } from "@shared/ui/classes";
 import { Field } from "@shared/ui/glass/Field";
@@ -35,6 +35,7 @@ interface Props {
   onChange: (value: TextDraft) => void;
   lastReacceptanceAt: string | null;
   canSet: boolean;
+  limit: number;
 }
 
 export function LegalTextEditor({
@@ -42,6 +43,7 @@ export function LegalTextEditor({
   onChange,
   lastReacceptanceAt,
   canSet,
+  limit,
 }: Props) {
   const { t, i18n } = useTranslation();
   const { title, body } = value;
@@ -100,7 +102,7 @@ export function LegalTextEditor({
         label={t("settings.legal.bodyLabel")}
         htmlFor={`${id}-body`}
         required
-        hint={t("settings.legal.bodyHint", { limit: TEXT_LIMIT })}
+        hint={t("settings.legal.bodyHint", { limit })}
       >
         {/* the broadcast text editor's look: a toolbar over the field, the length in its corner */}
         <div className="glass-well relative overflow-hidden rounded-[18px] ring-inset focus-within:ring-1 focus-within:ring-primary">
@@ -126,10 +128,10 @@ export function LegalTextEditor({
           />
           <span
             className={`glass-control pointer-events-none absolute bottom-3 right-3 rounded-full px-2 py-0.5 text-xs tabular-nums ${
-              length > TEXT_LIMIT ? "text-error" : "text-muted-foreground"
+              length > limit ? "text-error" : "text-muted-foreground"
             }`}
           >
-            {length} / {TEXT_LIMIT}
+            {length} / {limit}
           </span>
         </div>
       </Field>

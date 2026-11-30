@@ -137,6 +137,7 @@ btn-legal =
     .OFFER = Публичная оферта
     .USER_AGREEMENT = Пользовательское соглашение
     .PRIVACY_POLICY = Политика конфиденциальности
+    .RECURRING_TERMS = Условия автоплатежей
 
 msg-legal-list = Правовые документы. Выберите, какой прочитать.
 msg-legal-gate =
@@ -199,6 +200,8 @@ msg-subscription-card =
     • <b>Действует до</b>: { $expire_at_local }
     { $grace }
     </blockquote>
+
+    { $auto_renew }
 msg-referrals =
     <b>👥 Пригласить друзей</b>
 
@@ -387,6 +390,7 @@ ntf-purchase =
     .limit-reached = ❌ Достигнут лимит подписок.
     .method-unavailable = ❌ Этот способ оплаты сейчас недоступен.
     .discount-used = ⚠️ Скидка уже использована — проверьте новую цену.
+    .price-changed = ⚠️ Цена изменилась — выберите срок ещё раз, чтобы увидеть новую сумму.
     .failed = ❌ Не удалось создать платёж. Попробуйте позже.
     .no-plans = ❌ Нет доступных тарифов.
     .no-methods = ❌ Нет доступных способов оплаты.
@@ -462,14 +466,42 @@ msg-purchase-confirm =
     { $plan_changed_notice }
 
     { $terms_notice }
+
+    { $recurring_notice }
 frg-purchase-change-unlimited-notice = { $kind ->
         [credit] <i>⚠️ Текущая подписка будет <u>заменена</u> выбранным тарифом. Оплаченное за текущую бессрочную подписку уже вычтено из цены.</i>
        *[other] <i>⚠️ Текущая подписка будет <u>заменена</u> выбранным тарифом. Неиспользованная часть оплаты <u>не переносится</u>.</i>
     }
 frg-purchase-change-credit-days-notice = <i>⚠️ Текущая подписка будет <u>заменена</u> выбранным тарифом. За неиспользованную часть оплаты к новому сроку добавится <b>{ $days }</b>.</i>
 frg-purchase-terms-notice = <i>Оплачивая, вы принимаете условия — /terms</i>
+frg-subscription-recurring = <b>Автопродление включено</b>
+frg-subscription-recurring-off = <b>Автопродление отключено</b>
+frg-subscription-recurring-paused = <b>Автопродление приостановлено</b>
+btn-recurring =
+    .consent-off = Автопродление: выключено
+    .consent-off-icon = ⬜
+    .consent-on = Автопродление: включено
+    .consent-on-icon = ✅
+    .terms = Условия автоплатежей
+    .terms-icon = 📄
+    .enable = Автопродление: выключено
+    .enable-icon = ⬜
+    .disable = Автопродление: включено
+    .disable-icon = ✅
+    .keep = Оставить автопродление
+    .keep-icon = ✅
+    .disable-anyway = Всё равно выключить
+    .disable-anyway-icon = ❌
+ntf-recurring =
+    .consent-required = Для оплаты через ЮKassa подтвердите согласие на автопродление или выберите другой способ оплаты.
+    .terms-changed = Условия оплаты или автопродления изменились. Выберите срок и подтвердите согласие заново.
+    .payment-in-progress = Автоматическое продление этой подписки уже оплачивается. Дождитесь результата — повторно платить не нужно.
+    .enabled = Автопродление включено.
+    .disabled = Автопродление отключено. Новых списаний не будет; уже отправленный платёж может завершиться.
+    .unavailable = Автопродление недоступно. Оплатите подписку через ЮKassa или обратитесь в поддержку.
 msg-purchase-pay = Заказ создан. Нажмите кнопку ниже, чтобы оплатить.
 msg-purchase-link-choice = У вас уже есть подписка { $plan_name }. Продлить её или купить ещё одну?
+msg-purchase-new-choice = У вас уже есть оплаченная подписка. Вы уверены, что хотите купить ещё одну, а не продлить действующую?
 
 btn-purchase =
     .duration = { $period } — { $is_free ->
@@ -493,6 +525,10 @@ btn-purchase =
     .link-renew-icon = 🔄
     .link-new = Купить новую
     .link-new-icon = 💸
+    .confirm-new = Да, купить новую
+    .confirm-new-icon = ✅
+    .cancel-new = Отмена
+    .cancel-new-icon = ❌
 
 msg-payment-result-success =
     <b>✅ Оплата прошла успешно!</b>
@@ -697,3 +733,21 @@ inline-invite =
 btn-inline-invite =
     .start = Присоединиться
     .start-icon = 🚀
+
+frg-purchase-recurring-required = Этот способ оплаты работает только с автопродлением: включите его, чтобы оплатить.
+
+frg-subscription-recurring-retrying = <b>Автоплатёж не прошёл</b>
+frg-subscription-recurring-keep =
+    <b>Выключить автопродление?</b>
+    Пока автопродление включено, подписка продлевается сама — не нужно следить за сроком, а перед списанием придёт уведомление с суммой.
+    Без него доступ отключится { $expire_at }, если не продлить подписку вручную.
+frg-subscription-recurring-pending = <b>Автоплатёж обрабатывается</b>. Ждём подтверждения от банка. Выключение автопродления не отменит этот платёж, только следующие.
+frg-subscription-recurring-in-flight = <b>Автоплатёж обрабатывается</b>. Ждём подтверждения от банка. Выключение автопродления не отменит этот платёж, только следующие.
+frg-subscription-recurring-reason = Причина: { $reason }.
+frg-subscription-recurring-next-retry = Мы попробуем снова { $when }. Можно не ждать и продлить подписку вручную.
+frg-subscription-recurring-next-payment = Следующее списание: { $when }.
+frg-subscription-recurring-next-check = Следующая проверка платежа: { $when }.
+
+frg-purchase-recurring-preserved = Разовая оплата не отменяет ранее подключённое автопродление. Выключить его можно в карточке подписки.
+
+frg-purchase-recurring-plan-change = При смене тарифа автопродление прежней подписки отключается. Для нового тарифа нужно отдельное согласие.

@@ -1,18 +1,26 @@
-import { Handshake, ReceiptText, ShieldCheck } from "lucide-react";
+import { Handshake, ReceiptText, Repeat, ShieldCheck } from "lucide-react";
 
 import type { LegalChannel, LegalDocument, LegalKind, LegalText } from "@entities/legal/api";
 
 const MESSAGE_LIMIT = 32768;
 // the "# " heading and blank line the message adds around the title and text
 const MARKUP_LENGTH = [..."# \n\n"].length;
-export const TEXT_LIMIT = MESSAGE_LIMIT - MARKUP_LENGTH;
+const TEXT_LIMIT = MESSAGE_LIMIT - MARKUP_LENGTH;
+// the auto-renewal terms go out after the purchase's figures, in the same message
+const RECURRING_FIGURES_RESERVE = 2000;
+
+export function textLimit(kind: LegalKind): number {
+  return kind === "RECURRING_TERMS" ? TEXT_LIMIT - RECURRING_FIGURES_RESERVE : TEXT_LIMIT;
+}
 export const TITLE_LIMIT = 160;
 export const KIND_ICONS: Record<LegalKind, typeof ReceiptText> = {
   OFFER: ReceiptText,
   USER_AGREEMENT: Handshake,
   PRIVACY_POLICY: ShieldCheck,
+  RECURRING_TERMS: Repeat,
 };
-// the offer is accepted by paying, so only these can ask for it again
+// the offer is accepted by paying and the auto-renewal terms with their consent,
+// so only these can ask for them again
 const REACCEPTABLE: readonly LegalKind[] = ["USER_AGREEMENT", "PRIVACY_POLICY"];
 
 export interface TextDraft {
@@ -52,6 +60,6 @@ export function isChanged(draft: TextDraft | undefined, baseline: { title: strin
   return !!draft && (draft.title !== baseline.title || draft.body !== baseline.body);
 }
 
-export function isValid(draft: TextDraft): boolean {
-  return !!draft.title.trim() && !!draft.body.trim() && textLength(draft) <= TEXT_LIMIT;
+export function isValid(draft: TextDraft, kind: LegalKind): boolean {
+  return !!draft.title.trim() && !!draft.body.trim() && textLength(draft) <= textLimit(kind);
 }

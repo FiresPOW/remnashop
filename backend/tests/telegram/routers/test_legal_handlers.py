@@ -21,10 +21,12 @@ from app.telegram.dialogs.rendering import label_with_icon
 from app.telegram.i18n import build_translator_hub
 from app.telegram.legal_gate import LegalAcceptCallback, LegalDocumentCallback, gate_message_key
 from app.telegram.middlewares.requirements import CHANNEL_CHECK_CALLBACK
+from app.telegram.routers import legal as legal_router
 from app.telegram.routers.legal.handlers import (
     on_legal_accept,
     on_legal_document,
     on_terms_command,
+    send_recurring_terms,
 )
 from app.telegram.routers.legal.keyboard import legal_keyboard
 from app.telegram.routers.purchase.getters import confirm_getter
@@ -201,6 +203,28 @@ def _list_callback(bot: Bot, kind: LegalDocumentKind) -> CallbackQuery:
     ).as_(bot)
 
 
+@pytest.mark.parametrize(
+    ("documents", "title"),
+    [
+        (
+            [_revision(LegalDocumentKind.RECURRING_TERMS, title="Our auto-renewal rules")],
+            "Our auto-renewal rules",
+        ),
+        ([_revision(LegalDocumentKind.OFFER)], "Auto-renewal terms"),
+    ],
+)
+async def test_recurring_terms_go_out_under_the_documents_title(
+    monkeypatch: pytest.MonkeyPatch, documents: list[LegalRevisionDto], title: str
+) -> None:
+    sent = AsyncMock()
+    monkeypatch.setattr(legal_router.handlers, "send_legal_document", sent)
+    runner = _hub().get_translator_by_locale(Locale.EN.value)
+    await send_recurring_terms(
+        MagicMock(), MagicMock(), _USER, runner, _visible(documents), "figures"
+    )
+    assert sent.await_args.args[4] == f"# {title}\n\nfigures"
+
+
 async def test_document_gone_by_the_tap_redraws_the_list_silently() -> None:
     session = FakeAiogramSession({"AnswerCallbackQuery": True, "EditMessageReplyMarkup": True})
 
@@ -261,6 +285,8 @@ async def test_confirm_window_shows_terms_notice_only_with_documents(locale: Loc
             ),
             list_own_subscriptions=AsyncMock(return_value=[]),
             list_visible_legal_documents=_visible(documents),
+            get_recurring_terms=AsyncMock(return_value=None),
+            get_own_recurring_payment=AsyncMock(return_value=None),
             i18n=hub,
         )
         return str(data["window_text"])

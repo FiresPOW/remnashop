@@ -1,5 +1,6 @@
 from dishka import Provider, Scope, provide, provide_all
 
+from app.modules.legal.document_texts import LegalDocumentTexts
 from app.modules.legal.recorder import LegalAcceptanceRecorder
 from app.modules.legal.repository import LegalRepository
 from app.modules.legal.usecases import (
@@ -19,6 +20,7 @@ class LegalProvider(Provider):
 
     legal_repository = provide(LegalRepository)
     legal_acceptance_recorder = provide(LegalAcceptanceRecorder)
+    legal_document_texts = provide(LegalDocumentTexts)
     use_cases = provide_all(
         AcceptLegalDocumentsUseCase,
         GetPendingLegalDocumentsUseCase,

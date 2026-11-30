@@ -2,6 +2,8 @@ from loguru import logger
 
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
+from app.core.enums import PaymentGatewayType
+from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
@@ -14,6 +16,7 @@ from app.modules.gateways.field_catalog import (
     validate_gateway_field_keys,
     validate_gateway_field_values,
 )
+from app.modules.gateways.gateway_settings import recurring_notice_precedes_charge
 from app.modules.gateways.repository import GatewayRepository
 
 
@@ -45,6 +48,13 @@ class UpdateGatewaySettingsUseCase(UseCase[UpdateGatewaySettingsDto, PaymentGate
                         f"Settings of gateway '{data.type.value}' would stop working",
                         code=error,
                     )
+            if data.type is PaymentGatewayType.YOOKASSA and not recurring_notice_precedes_charge(
+                {**current, **data.values}
+            ):
+                raise ValidationError(
+                    "The auto-renewal notice must come no later than the charge",
+                    code=ErrorCode.GATEWAY_NOTICE_AFTER_CHARGE,
+                )
             gateway = await self._gateway_repository.update_settings(data.type, data.values)
             await self._event_publisher.publish(
                 GatewayChangedEvent(
