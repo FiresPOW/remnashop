@@ -14,7 +14,13 @@ from pydantic import ValidationError as PydanticValidationError
 from redis.asyncio import Redis
 
 from app.core.constants import USER_KEY
-from app.core.enums import Currency, PaymentGatewayType, PurchaseChannel, PurchaseType
+from app.core.enums import (
+    Currency,
+    PaymentGatewayType,
+    PurchaseChannel,
+    PurchaseType,
+    SubscriptionStatus,
+)
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError
 from app.core.utils.email import normalize_email
@@ -65,6 +71,8 @@ _EMAIL_ADAPTER: Final[TypeAdapter[str]] = TypeAdapter(EmailStr)
 _IN_BOT: Final[ListPaymentMethodsDto] = ListPaymentMethodsDto(in_telegram=True)
 # the link offered renew-or-new, so its back buttons return there
 LINK_CHOICE_KEY: Final[str] = "link_choice"
+# a running paid subscription a renewal would accept: a new purchase asks first
+RENEW_INSTEAD_KEY: Final[str] = "renew_instead"
 _ERROR_KEYS: Final[dict[ErrorCode, str]] = {
     ErrorCode.PAYMENTS_DISABLED: "ntf-access.payments-disabled",
     ErrorCode.PLAN_NOT_FOUND: "ntf-purchase.plan-unavailable",
@@ -136,6 +144,16 @@ def checkout_quoter(
     return quote
 
 
+def _running_paid(subscriptions: list[SubscriptionDto]) -> list[SubscriptionDto]:
+    return [
+        s
+        for s in subscriptions
+        if not s.is_trial
+        and not s.is_unlimited
+        and s.customer_status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.LIMITED)
+    ]
+
+
 def selected_plan(catalog: PlanCatalogDto, dialog_data: dict[str, Any]) -> Optional[CatalogPlanDto]:
     return next((p for p in catalog.plans if p.id == dialog_data.get("plan_id")), None)
 
@@ -182,6 +200,9 @@ async def start_purchase_steps(
             return "ntf-purchase.plan-unavailable"
         manager.dialog_data["plan_id"] = start[RETRY_PLAN_KEY]
         return await select_duration(manager, catalog, start[RETRY_DURATION_KEY], methods, quote)
+    if purchase_type is PurchaseType.NEW and manager.dialog_data.get(RENEW_INSTEAD_KEY):
+        await manager.switch_to(Purchase.NEW_CHOICE)
+        return None
     await manager.switch_to(Purchase.PLAN)
     return None
 
@@ -427,7 +448,6 @@ async def on_purchase_start(
     user: UserDto = manager.middleware_data[USER_KEY]
     start = start_data if isinstance(start_data, dict) else {}
     retry = start.get(RETRY_PLAN_KEY) is not None
-    is_new = start.get("purchase_type", PurchaseType.NEW.value) == PurchaseType.NEW.value
     by_link = start.get(PLAN_CODE_KEY) is not None
     if not (await get_access_settings.system()).payments_enabled:
         await join_payment_waitlist(user)
@@ -435,14 +455,23 @@ async def on_purchase_start(
         await answer_notice(manager.event, text)
         await _leave_purchase(manager, nothing_below=by_link or retry)
         return
-    needs_subscriptions = by_link or not is_new
-    subscriptions = await list_own_subscriptions(user) if needs_subscriptions else []
+    subscriptions = await list_own_subscriptions(user)
     catalog = await list_active_plans(user, catalog_query(manager))
     renew_closed = start.get("purchase_type") == PurchaseType.RENEW.value and not catalog.plans
     if renew_closed:
         # nothing to renew into (an imported plan, one closed to renewal): a plan change instead
         manager.dialog_data["purchase_type"] = PurchaseType.CHANGE.value
         catalog = await list_active_plans(user, catalog_query(manager))
+    if start.get("purchase_type", PurchaseType.NEW.value) == PurchaseType.NEW.value and not (
+        by_link or retry
+    ):
+        # only what a renewal would accept: a plan closed to renewal turns it into a plan change
+        manager.dialog_data[RENEW_INSTEAD_KEY] = False
+        for subscription in _running_paid(subscriptions):
+            renewal = ListActivePlansDto(renew_subscription_id=subscription.id)
+            if (await list_active_plans(user, renewal)).plans:
+                manager.dialog_data[RENEW_INSTEAD_KEY] = True
+                break
     methods = await list_payment_methods(user, _IN_BOT) if retry else None
     key = await start_purchase_steps(
         manager, catalog, subscriptions, methods, checkout_quoter(user, manager, quote_checkout)

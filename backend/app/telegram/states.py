@@ -24,6 +24,7 @@ class Purchase(StatesGroup):
     CONFIRM = State()
     PAY = State()
     LINK_CHOICE = State()
+    NEW_CHOICE = State()
 
 
 class PaymentResult(StatesGroup):
