@@ -56,6 +56,13 @@ class Permission(UpperStrEnum):
     CONNECT_GUIDE_VIEW = auto()
     CONNECT_GUIDE_MANAGE = auto()
     CONNECT_GUIDE_RESET = auto()
+    CONNECT_GUIDE_DETAIL_VIEW = auto()
+    CONNECT_GUIDE_PUSH = auto()
+    CONNECT_GUIDE_SETTINGS_MANAGE = auto()
+    CONNECT_GUIDE_CREATE = auto()
+    CONNECT_GUIDE_LINK = auto()
+    CONNECT_GUIDE_DELETE = auto()
+    CONNECT_GUIDE_PANEL_CONFIGS_VIEW = auto()
     BANNERS_IMAGE_VIEW = auto()
     BANNERS_UPLOAD = auto()
     BANNERS_DELETE = auto()
@@ -319,6 +326,17 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.CONNECT_GUIDE_VIEW: PermissionMeta(resource="connect_guide", kind="read"),
     Permission.CONNECT_GUIDE_MANAGE: PermissionMeta(resource="connect_guide", kind="write"),
     Permission.CONNECT_GUIDE_RESET: PermissionMeta(resource="connect_guide", kind="write"),
+    Permission.CONNECT_GUIDE_DETAIL_VIEW: PermissionMeta(resource="connect_guide", kind="read"),
+    Permission.CONNECT_GUIDE_PUSH: PermissionMeta(resource="connect_guide", kind="write"),
+    Permission.CONNECT_GUIDE_SETTINGS_MANAGE: PermissionMeta(
+        resource="connect_guide", kind="write"
+    ),
+    Permission.CONNECT_GUIDE_CREATE: PermissionMeta(resource="connect_guide", kind="write"),
+    Permission.CONNECT_GUIDE_LINK: PermissionMeta(resource="connect_guide", kind="write"),
+    Permission.CONNECT_GUIDE_DELETE: PermissionMeta(resource="connect_guide", kind="write"),
+    Permission.CONNECT_GUIDE_PANEL_CONFIGS_VIEW: PermissionMeta(
+        resource="connect_guide", kind="read"
+    ),
     Permission.BANNERS_IMAGE_VIEW: PermissionMeta(resource="banners", kind="read"),
     Permission.BANNERS_UPLOAD: PermissionMeta(resource="banners", kind="write"),
     Permission.BANNERS_DELETE: PermissionMeta(resource="banners", kind="write"),

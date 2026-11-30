@@ -233,6 +233,7 @@ class OwnSubscriptionResponse(ResponseModel):
     link_reset_at: Optional[datetime] = None
     used_traffic: Optional[int] = None  # bytes; None when the panel is unreachable
     paused_by_channel_leave: bool
+    external_squad: Optional[UUID] = None
     # vouches for `url` to the cabinet's public deep link page (core/security/connect_signature)
     connect_signature: str
 

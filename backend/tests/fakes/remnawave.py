@@ -300,22 +300,119 @@ def _route_hwid(
     return None
 
 
+def _config_payload(uuid: str, name: str, config: Any, position: int) -> dict[str, Any]:
+    return {"uuid": uuid, "viewPosition": position, "tags": [], "name": name, "config": config}
+
+
+def _clone_config(request: httpx.Request, configs: dict[str, dict[str, Any]]) -> httpx.Response:
+    source = configs.get(json.loads(request.content)["cloneFromUuid"])
+    if source is None:
+        return httpx.Response(404, json={"message": "config not found"})
+    uuid = str(uuid4())
+    row = {"name": f"{source['name']} (copy)", "config": json.loads(json.dumps(source["config"]))}
+    configs[uuid] = row
+    payload = _config_payload(uuid, row["name"], row["config"], len(configs))
+    return httpx.Response(201, json={"response": payload})
+
+
+def _update_config(request: httpx.Request, configs: dict[str, dict[str, Any]]) -> httpx.Response:
+    body = json.loads(request.content)
+    row = configs.get(body["uuid"])
+    if row is None:
+        return httpx.Response(404, json={"message": "config not found"})
+    for field in ("name", "config"):
+        if body.get(field) is not None:
+            row[field] = body[field]
+    payload = _config_payload(body["uuid"], row["name"], row["config"], 0)
+    return httpx.Response(200, json={"response": payload})
+
+
+def _get_config(uuid: str, configs: dict[str, dict[str, Any]]) -> httpx.Response:
+    row = configs.get(uuid)
+    if row is None:
+        return httpx.Response(404, json={"message": "config not found"})
+    return httpx.Response(
+        200, json={"response": _config_payload(uuid, row["name"], row["config"], 0)}
+    )
+
+
+def _route_subpage_configs(
+    request: httpx.Request, path: str, configs: dict[str, dict[str, Any]]
+) -> Optional[httpx.Response]:
+    if not path.startswith("/api/subscription-page-configs"):
+        return None
+    if path == "/api/subscription-page-configs" and request.method == "GET":
+        items = [
+            _config_payload(uuid, row["name"], row["config"], position)
+            for position, (uuid, row) in enumerate(configs.items())
+        ]
+        return httpx.Response(200, json={"response": {"total": len(items), "configs": items}})
+    if path.endswith("/actions/clone") and request.method == "POST":
+        return _clone_config(request, configs)
+    if path == "/api/subscription-page-configs" and request.method == "PATCH":
+        return _update_config(request, configs)
+    if request.method == "GET":
+        return _get_config(path.rsplit("/", 1)[-1], configs)
+    if request.method == "DELETE":
+        configs.pop(path.rsplit("/", 1)[-1], None)
+        return httpx.Response(200, json={"response": {"isDeleted": True}})
+    return None
+
+
+def _external_squads_response(squads: list[dict[str, Any]]) -> httpx.Response:
+    now = datetime.now(timezone.utc).isoformat()
+    items = [
+        {
+            "uuid": squad["uuid"],
+            "viewPosition": position,
+            "name": squad.get("name", "fake-external"),
+            "info": {"membersCount": 0},
+            "templates": [],
+            "subpageConfigUuid": squad.get("subpageConfigUuid"),
+            "createdAt": now,
+            "updatedAt": now,
+        }
+        for position, squad in enumerate(squads)
+    ]
+    return httpx.Response(200, json={"response": {"total": len(items), "externalSquads": items}})
+
+
+def _route_panel_pages(
+    request: httpx.Request,
+    path: str,
+    configs: dict[str, dict[str, Any]],
+    squads: list[dict[str, Any]],
+) -> Optional[httpx.Response]:
+    if path == "/api/external-squads" and request.method == "GET":
+        return _external_squads_response(squads)
+    return _route_subpage_configs(request, path, configs)
+
+
 def make_fake_remnawave_transport(
     store: Optional[FakeUserStore] = None,
     hwid_store: Optional[FakeHwidStore] = None,
     panel_version: str = "3.0.0",
+    subpage_configs: Optional[dict[str, dict[str, Any]]] = None,
+    external_squads: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[httpx.MockTransport, FakeUserStore, FakeHwidStore]:
-    """Fakes the /users, /hwid/devices and /connections/drop endpoints. Any other path 404s, so a
-    usecase reaching for an unknown endpoint fails loudly."""
+    """Fakes the /users, /hwid/devices, /connections/drop, /subscription-page-configs (uuid ->
+    {name, config}) and /external-squads ({uuid, subpageConfigUuid}) endpoints. Any other path
+    404s, so a usecase reaching for an unknown endpoint fails loudly."""
 
     if store is None:
         store = {}
     if hwid_store is None:
         hwid_store = {}
+    subpage_configs = subpage_configs if subpage_configs is not None else {}
+    external_squads = external_squads if external_squads is not None else []
     next_id = {"value": 1000}
 
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
+        if (
+            response := _route_panel_pages(request, path, subpage_configs, external_squads)
+        ) is not None:
+            return response
         if path == "/api/connections/drop" and request.method == "POST":
             return _handle_drop_connections(request, store)
         if path == "/api/users/stream" and request.method == "GET":

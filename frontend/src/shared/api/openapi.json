@@ -4680,43 +4680,132 @@
         "title": "ConnectCatalog",
         "type": "object"
       },
-      "ConnectGuideRequest": {
-        "properties": {
-          "catalog": {
-            "$ref": "#/components/schemas/ConnectCatalog-Input"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled",
-          "catalog"
-        ],
-        "title": "ConnectGuideRequest",
-        "type": "object"
-      },
-      "ConnectGuideResponse": {
+      "ConnectGuideDetailResponse": {
         "properties": {
           "catalog": {
             "$ref": "#/components/schemas/ConnectCatalog-Output"
           },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "panel_config_uuid": {
+            "format": "uuid",
+            "title": "Panel Config Uuid",
+            "type": "string"
+          },
+          "panel_state": {
+            "$ref": "#/components/schemas/PanelState"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "panel_config_uuid",
+          "is_primary",
+          "is_builtin",
+          "catalog",
+          "panel_state"
+        ],
+        "title": "ConnectGuideDetailResponse",
+        "type": "object"
+      },
+      "ConnectGuideListResponse": {
+        "properties": {
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
           },
-          "is_default": {
-            "title": "Is Default",
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectGuideSummaryResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "enabled"
+        ],
+        "title": "ConnectGuideListResponse",
+        "type": "object"
+      },
+      "ConnectGuideSettingsRequest": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
             "type": "boolean"
           }
         },
         "required": [
-          "enabled",
-          "catalog",
-          "is_default"
+          "enabled"
         ],
-        "title": "ConnectGuideResponse",
+        "title": "ConnectGuideSettingsRequest",
+        "type": "object"
+      },
+      "ConnectGuideSettingsResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "ConnectGuideSettingsResponse",
+        "type": "object"
+      },
+      "ConnectGuideSummaryResponse": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_builtin": {
+            "title": "Is Builtin",
+            "type": "boolean"
+          },
+          "is_primary": {
+            "title": "Is Primary",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "panel_config_uuid": {
+            "format": "uuid",
+            "title": "Panel Config Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "panel_config_uuid",
+          "is_primary",
+          "is_builtin"
+        ],
+        "title": "ConnectGuideSummaryResponse",
         "type": "object"
       },
       "ConnectHandoffVerifyRequest": {
@@ -5385,6 +5474,22 @@
           "purchase_type"
         ],
         "title": "CreateCheckoutRequest",
+        "type": "object"
+      },
+      "CreateConnectGuideRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 30,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_\\s-]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CreateConnectGuideRequest",
         "type": "object"
       },
       "CreateCustomWindowRequest": {
@@ -7424,6 +7529,10 @@
           "CAPTCHA_NOT_CONFIGURED",
           "CHANGE_SAME_PLAN",
           "CHANNEL_NOT_ACCESSIBLE",
+          "CONNECT_GUIDE_ALREADY_LINKED",
+          "CONNECT_GUIDE_NAME_TAKEN",
+          "CONNECT_GUIDE_PANEL_CONFIG_MISSING",
+          "CONNECT_GUIDE_PRIMARY_LOCKED",
           "COOLDOWN_ACTIVE",
           "CSRF_FAILED",
           "CURRENCY_RATE_MISSING",
@@ -8928,6 +9037,18 @@
         "title": "ImportEmojiPackRequest",
         "type": "object"
       },
+      "ImportSkipReason": {
+        "enum": [
+          "EMPTY_TEXT",
+          "EMPTY_APP",
+          "NOT_HTTPS",
+          "UNSUPPORTED_TEMPLATE",
+          "FORBIDDEN_SCHEME",
+          "OVER_LIMIT"
+        ],
+        "title": "ImportSkipReason",
+        "type": "string"
+      },
       "InviteCodesRequest": {
         "properties": {
           "ad": {
@@ -9355,6 +9476,20 @@
         "title": "LegalTextResponse",
         "type": "object"
       },
+      "LinkConnectGuideRequest": {
+        "properties": {
+          "panel_config_uuid": {
+            "format": "uuid",
+            "title": "Panel Config Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "panel_config_uuid"
+        ],
+        "title": "LinkConnectGuideRequest",
+        "type": "object"
+      },
       "LinkDeeplinkResponse": {
         "properties": {
           "bot_url": {
@@ -9511,6 +9646,26 @@
           "token"
         ],
         "title": "LinkTelegramSignInRequest",
+        "type": "object"
+      },
+      "LinkedConnectGuideResponse": {
+        "properties": {
+          "guide": {
+            "$ref": "#/components/schemas/ConnectGuideDetailResponse"
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedItemResponse"
+            },
+            "title": "Skipped",
+            "type": "array"
+          }
+        },
+        "required": [
+          "guide",
+          "skipped"
+        ],
+        "title": "LinkedConnectGuideResponse",
         "type": "object"
       },
       "Locale": {
@@ -11149,6 +11304,18 @@
             "title": "Expire At",
             "type": "string"
           },
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
           "grace_until": {
             "anyOf": [
               {
@@ -11274,6 +11441,7 @@
           "link_reset_at",
           "used_traffic",
           "paused_by_channel_leave",
+          "external_squad",
           "connect_signature"
         ],
         "title": "OwnSubscriptionResponse",
@@ -11439,6 +11607,58 @@
         "title": "OwnTransactionResponse",
         "type": "object"
       },
+      "PanelConfigListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PanelConfigResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "PanelConfigListResponse",
+        "type": "object"
+      },
+      "PanelConfigResponse": {
+        "properties": {
+          "linked_guide_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Guide Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "title": "Uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "name",
+          "linked_guide_id"
+        ],
+        "title": "PanelConfigResponse",
+        "type": "object"
+      },
       "PanelFieldDiffResponse": {
         "properties": {
           "field": {
@@ -11510,6 +11730,17 @@
         ],
         "title": "PanelSquadResponse",
         "type": "object"
+      },
+      "PanelState": {
+        "enum": [
+          "SYNCED",
+          "NOT_PUSHED",
+          "CHANGED_IN_PANEL",
+          "MISSING",
+          "UNREACHABLE"
+        ],
+        "title": "PanelState",
+        "type": "string"
       },
       "PanelSyncDirection": {
         "enum": [
@@ -12044,6 +12275,13 @@
           "CONNECT_GUIDE_VIEW",
           "CONNECT_GUIDE_MANAGE",
           "CONNECT_GUIDE_RESET",
+          "CONNECT_GUIDE_DETAIL_VIEW",
+          "CONNECT_GUIDE_PUSH",
+          "CONNECT_GUIDE_SETTINGS_MANAGE",
+          "CONNECT_GUIDE_CREATE",
+          "CONNECT_GUIDE_LINK",
+          "CONNECT_GUIDE_DELETE",
+          "CONNECT_GUIDE_PANEL_CONFIGS_VIEW",
           "BANNERS_IMAGE_VIEW",
           "BANNERS_UPLOAD",
           "BANNERS_DELETE",
@@ -17105,6 +17343,68 @@
         "title": "ShopTimezoneResponse",
         "type": "object"
       },
+      "SkippedItemResponse": {
+        "properties": {
+          "app": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App"
+          },
+          "button": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Button"
+          },
+          "platform": {
+            "enum": [
+              "ios",
+              "android",
+              "windows",
+              "macos",
+              "linux",
+              "androidtv",
+              "appletv"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ImportSkipReason"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "required": [
+          "platform",
+          "app",
+          "step",
+          "button",
+          "reason"
+        ],
+        "title": "SkippedItemResponse",
+        "type": "object"
+      },
       "SlideResponse": {
         "properties": {
           "image_url": {
@@ -19917,6 +20217,26 @@
           }
         },
         "title": "UpdateCabinetAuthSettingsRequest",
+        "type": "object"
+      },
+      "UpdateConnectGuideRequest": {
+        "properties": {
+          "catalog": {
+            "$ref": "#/components/schemas/ConnectCatalog-Input"
+          },
+          "name": {
+            "maxLength": 30,
+            "minLength": 2,
+            "pattern": "^[A-Za-z0-9_\\s-]+$",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "catalog"
+        ],
+        "title": "UpdateConnectGuideRequest",
         "type": "object"
       },
       "UpdateCurrencyRateRequest": {

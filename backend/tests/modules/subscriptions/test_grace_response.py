@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta
 from typing import Optional
+from uuid import uuid4
 
 from app.core.enums import Locale
 from app.core.utils.time import datetime_now
@@ -42,3 +43,12 @@ def test_grace_until_is_empty_outside_grace() -> None:
     own = OwnSubscriptionResponse.from_dto(_dto(None), secret="s", locale=Locale.EN)
 
     assert own.grace_until is None
+
+
+def test_own_subscription_has_external_squad() -> None:
+    squad = uuid4()
+    dto = _dto(None).model_copy(update={"external_squad": squad})
+
+    own = OwnSubscriptionResponse.from_dto(dto, secret="s", locale=Locale.EN)
+
+    assert own.external_squad == squad

@@ -1,18 +1,27 @@
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Annotated, Optional
+from uuid import UUID
 
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.core.constants import CONNECT_GUIDE_NAME_MAX_LENGTH
 from app.core.dto import ResponseModel
-from app.modules.connect_guide.catalog import ConnectCatalog, ConnectPlatform
+from app.modules.connect_guide.catalog import ConnectCatalog, ConnectPlatform, PlatformId
+from app.modules.connect_guide.dto import (
+    GUIDE_NAME_MIN_LENGTH,
+    GUIDE_NAME_PATTERN,
+    ImportSkipReason,
+    PanelState,
+)
 
-
-class ConnectGuideRequest(BaseModel):
-    enabled: bool
-    catalog: ConnectCatalog
-
-
-class ConnectGuideResponse(ResponseModel):
-    enabled: bool
-    catalog: ConnectCatalog
-    is_default: bool
+GuideName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        pattern=GUIDE_NAME_PATTERN,
+        min_length=GUIDE_NAME_MIN_LENGTH,
+        max_length=CONNECT_GUIDE_NAME_MAX_LENGTH,
+    ),
+]
 
 
 class PublicConnectGuideResponse(ResponseModel):
@@ -30,3 +39,73 @@ class ConnectHandoffVerifyRequest(BaseModel):
 
 class ConnectHandoffVerifyResponse(ResponseModel):
     valid: bool
+
+
+class ConnectGuideSummaryResponse(ResponseModel):
+    id: int
+    name: str
+    panel_config_uuid: UUID
+    is_primary: bool
+    is_builtin: bool
+
+
+class ConnectGuideListResponse(ResponseModel):
+    items: list[ConnectGuideSummaryResponse]
+    total: int
+    enabled: bool
+
+
+class ConnectGuideSettingsRequest(BaseModel):
+    enabled: bool
+
+
+class ConnectGuideSettingsResponse(ResponseModel):
+    enabled: bool
+
+
+class ConnectGuideDetailResponse(ResponseModel):
+    id: int
+    name: str
+    panel_config_uuid: UUID
+    is_primary: bool
+    is_builtin: bool
+    catalog: ConnectCatalog
+    panel_state: PanelState
+
+
+class CreateConnectGuideRequest(BaseModel):
+    name: GuideName
+
+
+class UpdateConnectGuideRequest(BaseModel):
+    name: GuideName
+    catalog: ConnectCatalog
+
+
+class LinkConnectGuideRequest(BaseModel):
+    panel_config_uuid: UUID
+
+
+class SkippedItemResponse(ResponseModel):
+    platform: PlatformId
+    app: Optional[str]
+    # 1-based
+    step: Optional[int]
+    button: Optional[int]
+    reason: ImportSkipReason
+
+
+class LinkedConnectGuideResponse(ResponseModel):
+    guide: ConnectGuideDetailResponse
+    skipped: list[SkippedItemResponse]
+
+
+class PanelConfigResponse(ResponseModel):
+    uuid: UUID
+    name: str
+    linked_guide_id: Optional[int] = None
+
+
+class PanelConfigListResponse(ResponseModel):
+    items: list[PanelConfigResponse]
+    total: int

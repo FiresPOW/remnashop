@@ -31,15 +31,32 @@ FORBIDDEN_DEEP_LINK_SCHEMES: Final[frozenset[str]] = frozenset(
 # RFC 3986 scheme
 _SCHEME: Final[re.Pattern[str]] = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.-]*):")
 
+LINE_MAX_LENGTH: Final[int] = 120
+PARAGRAPH_MAX_LENGTH: Final[int] = 1000
+ADDRESS_MAX_LENGTH: Final[int] = 2000
+APP_NAME_MAX_LENGTH: Final[int] = 40
+MAX_BUTTONS: Final[int] = 4
+MAX_STEPS: Final[int] = 10
+MAX_APPS: Final[int] = 12
+
 PlatformId = Literal["ios", "android", "windows", "macos", "linux", "androidtv", "appletv"]
 StepIcon = Literal[
     "download", "plus", "power", "settings", "check", "link", "qr", "info", "shield", "globe"
 ]
 
-_Line = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
-_Paragraph = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
-_Address = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
-_Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
+_Line = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=LINE_MAX_LENGTH)
+]
+_Paragraph = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=PARAGRAPH_MAX_LENGTH)
+]
+_Address = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=ADDRESS_MAX_LENGTH)
+]
+_Slug = Annotated[
+    str,
+    StringConstraints(pattern=rf"^[a-z0-9][a-z0-9-]{{0,{APP_NAME_MAX_LENGTH - 1}}}$"),
+]
 
 
 def _not_empty(value: dict[Locale, str]) -> dict[Locale, str]:
@@ -114,19 +131,21 @@ class ConnectStep(_Value):
     title: LocalizedLine
     body: Optional[LocalizedParagraph] = None
     icon: StepIcon
-    buttons: list[ConnectButton] = Field(default=[], max_length=4)
+    buttons: list[ConnectButton] = Field(default=[], max_length=MAX_BUTTONS)
 
 
 class ConnectApp(_Value):
     id: _Slug
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=APP_NAME_MAX_LENGTH)
+    ]
     featured: bool = False
-    steps: list[ConnectStep] = Field(min_length=1, max_length=10)
+    steps: list[ConnectStep] = Field(min_length=1, max_length=MAX_STEPS)
 
 
 class ConnectPlatform(_Value):
     id: PlatformId
-    apps: list[ConnectApp] = Field(min_length=1, max_length=12)
+    apps: list[ConnectApp] = Field(min_length=1, max_length=MAX_APPS)
 
     @field_validator("apps")
     @classmethod
