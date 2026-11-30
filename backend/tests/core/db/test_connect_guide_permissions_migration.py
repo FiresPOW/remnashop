@@ -12,7 +12,7 @@ from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
 
 _MIGRATION: Final[ModuleType] = importlib.import_module(
-    "app.core.db.migrations.versions.1050_connect_guides"
+    "app.core.db.migrations.versions.1051_connect_guides"
 )
 
 _VIEW_SPLIT: Final[list[str]] = ["CONNECT_GUIDE_DETAIL_VIEW", "CONNECT_GUIDE_PANEL_CONFIGS_VIEW"]
