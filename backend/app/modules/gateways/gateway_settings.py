@@ -205,7 +205,10 @@ class CryptomusSettings(GatewaySettings):
     currency: Optional[str] = None
 
 
-class HeleketSettings(CryptomusSettings): ...
+class HeleketSettings(CryptomusSettings):
+    # api.heleket.com doesn't resolve from some hosts; blank keeps it.
+    # No SSRF guard: only an admin with GATEWAYS_UPDATE sets it
+    api_url: Optional[HttpsUrlStr] = None
 
 
 class CryptoPaySettings(GatewaySettings):

@@ -50,6 +50,8 @@ const CURRENCY_HINT_GATEWAYS = new Set([
   "PAY_2328",
 ]);
 
+const API_URL_HINT_GATEWAYS = new Set(["HELEKET"]);
+
 const TEST_PAYMENT_POLL_MS = 3000;
 
 interface GatewaySettingsCardProps {
@@ -94,6 +96,9 @@ export function GatewaySettingsCard({
       field.group === null && field.hidden_when !== null && stored(field.hidden_when.field) !== field.hidden_when.value,
   );
   const dependsOn = dependentFields[0]?.hidden_when?.field;
+  // the address the shop calls sits above the one the provider calls back
+  const addressFields = ungroupedFields.filter((field) => field.kind === "url");
+  const otherUngroupedFields = ungroupedFields.filter((field) => field.kind !== "url");
   const isGroupOn = (key: string) => values[key] === "true" || Boolean(gateway.flags[key]);
   // a group: its switch, then the fields it shows while on
   const groups = fields
@@ -330,6 +335,16 @@ export function GatewaySettingsCard({
     </Field>
   );
 
+  const fieldHint = (field: GatewayFieldSpec) => {
+    if (field.key === "currency" && CURRENCY_HINT_GATEWAYS.has(gateway.type)) {
+      return t(`settings.gateways.currencyHints.${gateway.type}` as ParseKeys);
+    }
+    if (field.key === "api_url" && API_URL_HINT_GATEWAYS.has(gateway.type)) {
+      return t(`settings.gateways.apiUrlHints.${gateway.type}` as ParseKeys);
+    }
+    return undefined;
+  };
+
   const renderValueField = (field: GatewayFieldSpec) => {
     // once configured, a blank field keeps the stored value
     const waived = field.required_unless !== null && isGroupOn(field.required_unless);
@@ -360,11 +375,7 @@ export function GatewaySettingsCard({
         label={t(`settings.gateways.fields.${field.key}` as ParseKeys)}
         htmlFor={inputProps.id}
         required={mustFill}
-        info={
-          field.key === "currency" && CURRENCY_HINT_GATEWAYS.has(gateway.type)
-            ? t(`settings.gateways.currencyHints.${gateway.type}` as ParseKeys)
-            : undefined
-        }
+        info={fieldHint(field)}
       >
         {field.kind === "secret" ? (
           // "off" is ignored on password fields: the browser would offer the admin's saved password
@@ -409,12 +420,13 @@ export function GatewaySettingsCard({
             sharedShop={sharedShop}
           />
           {flagFields.map((field) => renderFlag(field))}
+          {addressFields.map(renderValueField)}
           {webhookUrl !== null && (
             <Field label={t("settings.gateways.webhookLabel")} htmlFor={`gateway-${gateway.type}-webhook`}>
               <CopyInput id={`gateway-${gateway.type}-webhook`} value={webhookUrl} />
             </Field>
           )}
-          {ungroupedFields.map((field) =>
+          {otherUngroupedFields.map((field) =>
             field.kind === "choice" ? renderChoiceField(field) : renderValueField(field),
           )}
           {dependsOn !== undefined && (
