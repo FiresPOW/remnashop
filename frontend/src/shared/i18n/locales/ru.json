@@ -1843,6 +1843,9 @@
         "CISPAY": "USD — только оплата криптовалютой (USDT). Если пусто — RUB: покупатель сам выбирает СБП, карту или криптовалюту на странице cisPay.",
         "PAY_2328": "Если пусто — RUB."
       },
+      "apiUrlHints": {
+        "HELEKET": "Если пусто — https://api.heleket.com. Если он недоступен, укажите https://api.heleket.hk."
+      },
       "channels": {
         "title": "Каналы доступности",
         "telegram": "Telegram",
@@ -1904,6 +1907,7 @@
         "ANTILOPAY": "Antilopay",
         "AURAPAY": "AuraPay",
         "PAY_2328": "2328.io",
+        "RECRYPTO": "ReCrypto",
         "CISPAY": "cisPay",
         "CLOUDPAYMENTS": "CloudPayments",
         "LAVA": "Lava",
@@ -1916,7 +1920,9 @@
         "access_token": "Токен доступа",
         "api_key": "API-ключ",
         "api_secret": "API-секрет",
+        "api_url": "Адрес API",
         "api_token": "API-токен",
+        "callback_secret": "Callback-секрет",
         "currency": "Валюта",
         "merchant_id": "ID мерчанта",
         "merchant_login": "Логин мерчанта",

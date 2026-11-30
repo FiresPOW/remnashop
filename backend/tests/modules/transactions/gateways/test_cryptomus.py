@@ -73,6 +73,36 @@ async def test_create_payment_signs_the_body_and_stores_the_uuid(
     assert intent.provider_payment_id == "u-1"
 
 
+@pytest.mark.parametrize(
+    "api_url", ["https://api.heleket.hk", "https://api.heleket.hk/", " https://api.heleket.hk/ "]
+)
+async def test_heleket_calls_the_api_url_from_its_settings(api_url: str) -> None:
+    http = HttpRecorder(
+        json_response({"state": 0, "result": {"uuid": "u-1", "url": "https://pay/1"}}),
+    )
+    gateway = HeleketGateway(
+        settings={**_SETTINGS, "api_url": api_url},
+        webhook_url=WEBHOOK_URL,
+        return_url=RETURN_URL,
+        http=http.client,
+    )
+
+    await gateway.create_payment(_order(), PAYMENT_TEXT)
+
+    assert str(http.last.url) == "https://api.heleket.hk/v1/payment"
+
+
+async def test_heleket_without_an_api_url_keeps_the_default_address() -> None:
+    gateway = HeleketGateway(
+        settings={**_SETTINGS, "api_url": " "},
+        webhook_url=WEBHOOK_URL,
+        return_url=RETURN_URL,
+        http=NO_HTTP,
+    )
+
+    assert gateway.api_base == "https://api.heleket.com"
+
+
 async def test_parse_webhook_accepts_the_php_signature() -> None:
     signal = await _gateway().parse_webhook(webhook(_hook()))
 

@@ -205,7 +205,10 @@ class CryptomusSettings(GatewaySettings):
     currency: Optional[str] = None
 
 
-class HeleketSettings(CryptomusSettings): ...
+class HeleketSettings(CryptomusSettings):
+    # api.heleket.com doesn't resolve from some hosts; blank keeps it.
+    # No SSRF guard: only an admin with GATEWAYS_UPDATE sets it
+    api_url: Optional[HttpsUrlStr] = None
 
 
 class CryptoPaySettings(GatewaySettings):
@@ -336,6 +339,11 @@ class CisPaySettings(GatewaySettings):
     currency: Optional[str] = None
 
 
+class ReCryptoSettings(GatewaySettings):
+    api_key: SecretStr
+    callback_secret: SecretStr
+
+
 GATEWAY_SETTINGS: Final[dict[PaymentGatewayType, type[GatewaySettings]]] = {
     PaymentGatewayType.TELEGRAM_STARS: TelegramStarsSettings,
     PaymentGatewayType.YOOKASSA: YooKassaSettings,
@@ -362,4 +370,5 @@ GATEWAY_SETTINGS: Final[dict[PaymentGatewayType, type[GatewaySettings]]] = {
     PaymentGatewayType.PAYPEAR: PayPearSettings,
     PaymentGatewayType.CISPAY: CisPaySettings,
     PaymentGatewayType.PAY_2328: Pay2328Settings,
+    PaymentGatewayType.RECRYPTO: ReCryptoSettings,
 }

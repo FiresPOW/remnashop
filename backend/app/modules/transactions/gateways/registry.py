@@ -17,6 +17,7 @@ from app.modules.transactions.gateways.paymaster import PayMasterGateway
 from app.modules.transactions.gateways.paypalych import PaypalychGateway
 from app.modules.transactions.gateways.paypear import PayPearGateway
 from app.modules.transactions.gateways.platega import PlategaGateway
+from app.modules.transactions.gateways.recrypto import ReCryptoGateway
 from app.modules.transactions.gateways.riopay import RioPayGateway
 from app.modules.transactions.gateways.robokassa import RobokassaGateway
 from app.modules.transactions.gateways.rollypay import RollyPayGateway
@@ -53,6 +54,7 @@ GATEWAY_REGISTRY: Final[dict[PaymentGatewayType, type[PaymentGateway]]] = {
     PaymentGatewayType.PAYPALYCH: PaypalychGateway,
     PaymentGatewayType.CISPAY: CisPayGateway,
     PaymentGatewayType.PAY_2328: Pay2328Gateway,
+    PaymentGatewayType.RECRYPTO: ReCryptoGateway,
     PaymentGatewayType.TELEGRAM_STARS: TelegramStarsGateway,
 }
 

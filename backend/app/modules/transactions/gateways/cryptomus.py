@@ -41,6 +41,10 @@ class CryptomusGateway(PaymentGateway[CryptomusSettings]):
     currency = Currency.USD
     API_BASE: ClassVar[str] = "https://api.cryptomus.com"
 
+    @property
+    def api_base(self) -> str:
+        return self.API_BASE
+
     def _sign(self, body: bytes) -> str:
         return md5_hex(
             base64.b64encode(body).decode("ascii") + self.settings.api_key.get_secret_value()
@@ -71,7 +75,7 @@ class CryptomusGateway(PaymentGateway[CryptomusSettings]):
             }
         )
         response = await self._http.post(
-            f"{self.API_BASE}/v1/payment", content=body, headers=headers
+            f"{self.api_base}/v1/payment", content=body, headers=headers
         )
         response.raise_for_status()
         result = orjson.loads(response.content).get("result") or {}
@@ -105,7 +109,7 @@ class CryptomusGateway(PaymentGateway[CryptomusSettings]):
     async def fetch_payment(self, order: TransactionDto, signal: WebhookSignal) -> ProviderPayment:
         body, headers = self._signed({"order_id": order.idempotency_key})
         response = await self._http.post(
-            f"{self.API_BASE}/v1/payment/info",
+            f"{self.api_base}/v1/payment/info",
             content=body,
             headers=headers,
             timeout=PROVIDER_API_TIMEOUT_S,
