@@ -15,13 +15,20 @@ from app.core.enums import AccessMode, SessionAudience
 from app.core.security import create_access_token, hash_refresh_token
 from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
-from app.modules.settings.dto import UpdateAccessSettingsDto
+from app.modules.plans.repository import PlanRepository
+from app.modules.settings.dto import (
+    UpdateAccessSettingsDto,
+    UpdateBotRequirementsDto,
+    UpdateBotSettingsDto,
+)
 from app.modules.settings.repository import SettingsRepository
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.container import make_test_container
+from tests.fakes.telegram_bot import FakeBotSession, use_fake_bot
 from tests.modules.subscriptions.factories import create_subscription
+from tests.modules.subscriptions.test_activate_trial_subscription import _create_trial_plan
 
 
 @pytest.fixture
@@ -234,3 +241,49 @@ async def test_a_cabinet_session_cannot_read_the_build_metadata(
     )
 
     assert response.status_code == 403
+
+
+async def test_mini_app_trial_guard_ignores_the_body_flag(
+    client: httpx.AsyncClient,
+    plan_repository: PlanRepository,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    settings_repository: SettingsRepository,
+    uow: UnitOfWork,
+    config: AppConfig,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _create_trial_plan(plan_repository)
+    user = await user_repository.create(CreateUserDto(name="mini-trial", telegram_id=77031))
+    async with uow:
+        await settings_repository.update_bot_settings(UpdateBotSettingsDto(token="1:x"))
+        await settings_repository.update_bot_requirements(
+            UpdateBotRequirementsDto(
+                channel_required=True,
+                channel_id=-100,
+                channel_url="https://t.me/x",
+                trial_channel_guard=True,
+            )
+        )
+    use_fake_bot(monkeypatch, FakeBotSession({"getChatMember": {"status": "left"}}))
+    session = await session_repository.create(
+        CreateSessionDto(
+            user_id=user.id,
+            refresh_token_hash=hash_refresh_token("own-subs-mini-trial"),
+            ip_address="127.0.0.1",
+            user_agent=None,
+            expires_at=datetime.now(timezone.utc) + timedelta(days=30),
+            audience=SessionAudience.CABINET,
+            telegram_mini_app=True,
+        )
+    )
+    token = create_access_token(user.id, session.id, config.jwt_secret.get_secret_value())
+
+    response = await client.post(
+        f"{API_V1}/subscriptions/me/actions/activate-trial",
+        json={"mini_app": False},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "TRIAL_CHANNEL_REQUIRED"

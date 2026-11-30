@@ -109,17 +109,6 @@
         "title": "ActivatePromocodeRequest",
         "type": "object"
       },
-      "ActivateTrialRequest": {
-        "properties": {
-          "mini_app": {
-            "default": false,
-            "title": "Mini App",
-            "type": "boolean"
-          }
-        },
-        "title": "ActivateTrialRequest",
-        "type": "object"
-      },
       "ActiveLocalesResponse": {
         "properties": {
           "active": {

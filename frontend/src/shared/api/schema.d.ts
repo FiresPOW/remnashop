@@ -44,14 +44,6 @@ export interface components {
             /** Target Subscription Id */
             target_subscription_id?: number | null;
         };
-        /** ActivateTrialRequest */
-        ActivateTrialRequest: {
-            /**
-             * Mini App
-             * @default false
-             */
-            mini_app?: boolean;
-        };
         /** ActiveLocalesResponse */
         ActiveLocalesResponse: {
             /** Active */

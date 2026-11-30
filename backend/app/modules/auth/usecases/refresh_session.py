@@ -36,16 +36,18 @@ class RefreshSessionUseCase:
         user_agent: Optional[str],
         audience: SessionAudience = SessionAudience.DASHBOARD,
     ) -> IssuedSession:
+        presented_hash = hash_refresh_token(refresh_token)
         async with self._uow:
-            presented_hash = hash_refresh_token(refresh_token)
-
-            current_session = await self._session_repository.find_by_current_hash(presented_hash)
-        if current_session is not None and current_session.audience is not audience:
-            current_session = None
-        if current_session is not None:
-            new_refresh_token = self._session_issuer.generate_new_refresh_token()
-            now = datetime_now()
-            async with self._uow:
+            # locked until the rotation commits: a concurrent refresh with the
+            # same token then misses here and rotates through the grace window
+            current_session = await self._session_repository.find_by_current_hash(
+                presented_hash, for_update=True
+            )
+            if current_session is not None and current_session.audience is not audience:
+                current_session = None
+            if current_session is not None:
+                new_refresh_token = self._session_issuer.generate_new_refresh_token()
+                now = datetime_now()
                 await self._session_repository.rotate(
                     current_session.id,
                     hash_refresh_token(new_refresh_token),
@@ -53,6 +55,7 @@ class RefreshSessionUseCase:
                     # a second tab still holding the old token rotates it once more
                     previous_grace_until=now + _ROTATION_GRACE,
                 )
+        if current_session is not None:
             return await self._session_issuer.reissue_access_only(
                 current_session.user_id, current_session.id, new_refresh_token
             )
