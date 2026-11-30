@@ -570,6 +570,7 @@ gateway-name =
     .PAYPEAR = PayPear
     .CISPAY = cisPay
     .PAY_2328 = 2328.io
+    .RECRYPTO = ReCrypto
 
 ntf-referrals =
     .disabled = ❌ The referral program isn't running right now.

@@ -339,6 +339,11 @@ class CisPaySettings(GatewaySettings):
     currency: Optional[str] = None
 
 
+class ReCryptoSettings(GatewaySettings):
+    api_key: SecretStr
+    callback_secret: SecretStr
+
+
 GATEWAY_SETTINGS: Final[dict[PaymentGatewayType, type[GatewaySettings]]] = {
     PaymentGatewayType.TELEGRAM_STARS: TelegramStarsSettings,
     PaymentGatewayType.YOOKASSA: YooKassaSettings,
@@ -365,4 +370,5 @@ GATEWAY_SETTINGS: Final[dict[PaymentGatewayType, type[GatewaySettings]]] = {
     PaymentGatewayType.PAYPEAR: PayPearSettings,
     PaymentGatewayType.CISPAY: CisPaySettings,
     PaymentGatewayType.PAY_2328: Pay2328Settings,
+    PaymentGatewayType.RECRYPTO: ReCryptoSettings,
 }
