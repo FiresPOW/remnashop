@@ -8,7 +8,7 @@ import app.core.db.models  # noqa: F401  every table on the metadata
 from app.core.config import AppConfig
 from app.core.db.base import BaseSql
 from app.core.db.encrypted_string import EncryptedString
-from app.core.db.models import NotificationSettings, PaymentGateway
+from app.core.db.models import BackupSettings, NotificationSettings, PaymentGateway
 from app.core.db.standalone import standalone_session
 from app.core.security.crypt import decrypt_value
 
@@ -56,5 +56,6 @@ async def reset_encrypted_secrets(session: AsyncSession) -> None:
             await session.execute(update(table).values(dict.fromkeys(names)))
     # a gateway without credentials can't take payments
     await session.execute(update(PaymentGateway).values(is_active=False))
+    await session.execute(update(BackupSettings).values(s3_enabled=False))
     # a public key without its private half signs nothing
     await session.execute(update(NotificationSettings).values(vapid_public_key=None))

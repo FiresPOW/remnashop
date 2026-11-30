@@ -161,6 +161,12 @@ export function RunsCard({
                             ? t("backups.runs.triggerSchedule")
                             : t("backups.runs.triggerManual")}
                         </Badge>
+                        {run.s3_uploaded_at && <Badge tone="success">{t("backups.s3.uploaded")}</Badge>}
+                        {run.s3_error && (
+                          <FieldHint text={run.s3_error} error side="bottom" trigger={
+                            <Badge tone="error" className="cursor-help">{t("backups.s3.uploadFailed")}</Badge>
+                          } />
+                        )}
                       </>
                     }
                     description={<p className="truncate">{meta}</p>}

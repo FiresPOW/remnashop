@@ -1,12 +1,17 @@
-from datetime import timedelta
-
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import BackupKind
 from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
-from app.modules.backups.dto import CreateBackupRunDto, RunBackupDto
+from app.modules.backups.dto import (
+    STALE_RUN_AFTER,
+    BackupSettingsDto,
+    CreateBackupRunDto,
+    RunBackupDto,
+    S3UploadMode,
+)
 from app.modules.backups.repository import BackupRepository
+from app.modules.backups.schedule import backup_due_at, scheduled_kinds
 from app.modules.backups.usecases.run_backup import RunBackupUseCase
 
 
@@ -26,19 +31,27 @@ class RunScheduledBackupUseCase(UseCase[None, None]):
     async def _execute(self, actor: Actor, data: None) -> None:
         async with self._uow:
             settings = await self._backup_repository.get_settings()
-            if not settings.enabled:
+        if settings.enabled:
+            for kind in scheduled_kinds(settings):
+                await self._run_if_due(settings, kind)
+
+    async def _run_if_due(self, settings: BackupSettingsDto, kind: BackupKind) -> None:
+        upload = settings.uploads_to_s3(kind)
+        async with self._uow:
+            await self._backup_repository.lock_kind(kind)
+            now = datetime_now()
+            latest = await self._backup_repository.find_latest_completed(
+                kind, uploaded_to_s3=upload
+            )
+            if backup_due_at(settings, latest, now) > now:
+                return
+            if await self._backup_repository.has_active(kind, started_after=now - STALE_RUN_AFTER):
                 return
 
-            latest = await self._backup_repository.find_latest_completed(BackupKind.DATABASE)
-            if latest is not None and latest.finished_at is not None:
-                if datetime_now() - latest.finished_at < timedelta(hours=settings.interval_hours):
-                    return
-
-            # triggered_by=None (create_run's default) marks a scheduler-started run
-            run = await self._backup_repository.create_run(
-                CreateBackupRunDto(kind=BackupKind.DATABASE)
-            )
+            run = await self._backup_repository.create_run(CreateBackupRunDto(kind=kind))
 
         await self._run_backup_use_case.system(
-            RunBackupDto(kind=BackupKind.DATABASE, run_id=run.id)
+            RunBackupDto(
+                kind=kind, run_id=run.id, s3_upload=S3UploadMode.SCHEDULED if upload else None
+            )
         )

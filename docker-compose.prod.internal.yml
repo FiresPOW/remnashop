@@ -157,6 +157,7 @@ services:
     command: ["scheduler"]
     volumes:
       - ./logs:/opt/remnashop/logs
+      - remnashop-media-data:/opt/remnashop/media
     depends_on:
       remnashop:
         condition: service_healthy

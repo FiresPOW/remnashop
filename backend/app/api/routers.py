@@ -13,6 +13,7 @@ from app.modules.auth.api import router as auth_router
 from app.modules.auth.api import sessions_router as auth_sessions_router
 from app.modules.auth.api import user_sessions_router as auth_user_sessions_router
 from app.modules.backups.api import admin_router as backups_admin_router
+from app.modules.backups.api.restore_status_router import router as backup_restore_status_router
 from app.modules.banners.api import admin_router as banners_admin_router
 from app.modules.blacklist.api import admin_router as blacklist_admin_router
 from app.modules.broadcasts.api import admin_router as broadcasts_admin_router
@@ -71,6 +72,7 @@ from app.modules.users.api import admins_router as users_admins_router
 from app.modules.users.api import router as users_router
 
 ROUTERS: Final[tuple[APIRouter, ...]] = (
+    backup_restore_status_router,
     auth_router,
     auth_sessions_router,
     auth_user_sessions_router,

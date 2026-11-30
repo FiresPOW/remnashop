@@ -1,11 +1,13 @@
 import datetime
 from datetime import timedelta, timezone
 from typing import AsyncIterator
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import pytest
 from dishka import AsyncContainer, Provider, Scope, provide
 from fastapi import FastAPI
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppConfig
@@ -16,9 +18,12 @@ from app.core.security import create_access_token, hash_password, hash_refresh_t
 from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
 from app.modules.backups.dispatch import RunBackupDispatch
+from app.modules.backups.dto import BackupSettingsDto
 from app.modules.backups.repository import BackupRepository
+from app.modules.backups.s3 import S3UploadError
 from app.modules.backups.usecases import (
     CreateBackupRunUseCase,
+    CreateS3BackupRunsUseCase,
     DeleteBackupRunUseCase,
     DownloadBackupRunUseCase,
     GetBackupRunUseCase,
@@ -28,13 +33,24 @@ from app.modules.backups.usecases import (
     ResetBackupSettingsUseCase,
     UpdateBackupSettingsUseCase,
 )
+from app.modules.backups.usecases import (
+    TestS3ConnectionUseCase as ProbeS3ConnectionUseCase,
+)
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.container import make_test_container
 
+_S3_CONNECTION = {
+    "s3_endpoint": "https://s3.example.test",
+    "s3_bucket": "shop-backups",
+    "s3_region": "us-east-1",
+    "s3_access_key": "test-key",
+    "s3_secret_key": "test-secret",
+}
+
 
 class _FakeTaskDispatch:
-    async def kiq(self, *, kind: str, run_id: int) -> None:
+    async def kiq(self, *, kind: str, run_id: int, upload_to_s3: bool = False) -> None:
         return None
 
 
@@ -47,6 +63,8 @@ class _BackupsProvider(Provider):
     update_backup_settings_use_case = provide(UpdateBackupSettingsUseCase)
     reset_backup_settings_use_case = provide(ResetBackupSettingsUseCase)
     create_backup_run_use_case = provide(CreateBackupRunUseCase)
+    create_s3_backup_runs_use_case = provide(CreateS3BackupRunsUseCase)
+    test_s3_connection_use_case = provide(ProbeS3ConnectionUseCase)
     list_backup_runs_use_case = provide(ListBackupRunsUseCase)
     get_backup_run_use_case = provide(GetBackupRunUseCase)
     download_backup_run_use_case = provide(DownloadBackupRunUseCase)
@@ -158,6 +176,130 @@ async def test_update_settings_rejects_zero_max_files(
         f"{API_V1}/backups/settings", json={"max_files": 0}, headers=owner_headers
     )
     assert response.status_code == 422
+
+
+async def test_s3_settings_keep_credentials_write_only(
+    client: httpx.AsyncClient, owner_headers: dict[str, str], session: AsyncSession
+) -> None:
+    url = f"{API_V1}/backups/settings"
+    response = await client.patch(
+        url,
+        json={
+            "s3_enabled": True,
+            "s3_addressing_style": "virtual",
+            "s3_endpoint": "https://s3.example.test",
+            "s3_bucket": "shop-backups",
+            "s3_region": "us-east-1",
+            "s3_access_key": "test-key",
+            "s3_secret_key": "test-secret",
+        },
+        headers=owner_headers,
+    )
+    assert response.status_code == 200
+    data = response.json()
+    assert data["s3_enabled"] and data["s3_database"]
+    assert data["s3_addressing_style"] == "virtual"
+    assert data["has_s3_access_key"] and data["has_s3_secret_key"]
+    assert "s3_access_key" not in data and "s3_secret_key" not in data
+    encrypted_key, encrypted_secret = (
+        await session.execute(text("SELECT s3_access_key, s3_secret_key FROM backup_settings"))
+    ).one()
+    assert encrypted_key and encrypted_key != "test-key"
+    assert encrypted_secret and encrypted_secret != "test-secret"
+
+    response = await client.patch(url, json={"s3_database": False}, headers=owner_headers)
+    assert response.status_code == 400
+    assert response.json()["code"] == "BACKUP_S3_CONTENT_REQUIRED"
+
+    response = await client.patch(
+        url, json={"s3_database": False, "s3_assets": True}, headers=owner_headers
+    )
+    assert response.status_code == 200
+    assert response.json()["s3_assets"] and not response.json()["s3_database"]
+    assert response.json()["has_s3_access_key"] and response.json()["has_s3_secret_key"]
+
+    response = await client.post(f"{url}/actions/reset", headers=owner_headers)
+    assert response.status_code == 200
+    assert not response.json()["s3_enabled"]
+    assert not response.json()["has_s3_access_key"] and not response.json()["has_s3_secret_key"]
+
+
+async def test_s3_enable_requires_connection(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/backups/settings"
+    response = await client.patch(url, json={"s3_enabled": True}, headers=owner_headers)
+    assert response.status_code == 400
+    assert response.json()["code"] == "BACKUP_S3_CONFIGURATION_INCOMPLETE"
+    assert not (await client.get(url, headers=owner_headers)).json()["s3_enabled"]
+
+
+async def test_s3_probe_uses_unsaved_connection_and_reuses_stored_keys(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/backups/settings"
+    saved = await client.patch(url, json=_S3_CONNECTION, headers=owner_headers)
+    assert saved.status_code == 200
+    with patch(
+        "app.modules.backups.usecases.test_s3_connection.probe_bucket_write",
+        AsyncMock(side_effect=S3UploadError("S3 request failed: AccessDenied")),
+    ) as probe:
+        response = await client.post(
+            f"{url}/actions/test-s3-connection",
+            json={"s3_bucket": "draft-backups", "s3_region": "eu-central-1"},
+            headers=owner_headers,
+        )
+    assert response.status_code == 200
+    assert response.json() == {
+        "ok": False,
+        "error": "S3 request failed: AccessDenied",
+        "cleanup_error": None,
+    }
+    connection: BackupSettingsDto = probe.await_args.args[0]
+    assert connection.s3_bucket == "draft-backups"
+    assert connection.s3_region == "eu-central-1"
+    assert connection.s3_access_key.get_secret_value() == "test-key"
+    assert connection.s3_secret_key.get_secret_value() == "test-secret"
+    assert (await client.get(url, headers=owner_headers)).json() == saved.json()
+
+
+async def test_manual_s3_run_starts_both_saved_kinds_with_schedule_off(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/backups"
+    assert (
+        await client.post(f"{url}/runs/actions/run-s3", headers=owner_headers)
+    ).status_code == 400
+    saved = await client.patch(
+        f"{url}/settings",
+        json={**_S3_CONNECTION, "s3_enabled": True, "s3_assets": True},
+        headers=owner_headers,
+    )
+    assert saved.status_code == 200 and saved.json()["enabled"] is False
+    response = await client.post(f"{url}/runs/actions/run-s3", headers=owner_headers)
+    assert response.status_code == 202
+    runs = response.json()
+    assert runs["total"] == 2
+    assert {run["kind"] for run in runs["items"]} == {"DATABASE", "ASSETS"}
+    assert all(run["status"] == "PENDING" and run["triggered_by"] for run in runs["items"])
+
+
+async def test_manual_s3_conflict_leaves_no_partial_run(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/backups"
+    saved = await client.patch(
+        f"{url}/settings",
+        json={**_S3_CONNECTION, "s3_enabled": True, "s3_assets": True},
+        headers=owner_headers,
+    )
+    assert saved.status_code == 200
+    existing = await client.post(f"{url}/runs", json={"kind": "ASSETS"}, headers=owner_headers)
+    assert existing.status_code == 202
+    response = await client.post(f"{url}/runs/actions/run-s3", headers=owner_headers)
+    assert response.status_code == 409
+    history = await client.get(f"{url}/runs", headers=owner_headers)
+    assert history.json()["items"] == [existing.json()]
 
 
 async def test_update_settings_rejects_zero_interval_hours(

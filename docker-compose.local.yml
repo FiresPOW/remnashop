@@ -2,6 +2,7 @@ x-build-volumes: &build-volumes
   volumes:
     - ./backend/app:/opt/remnashop/app
     - ./backend/logs:/opt/remnashop/logs
+    - remnashop-media-data:/opt/remnashop/media
 
 x-common: &common
   ulimits:

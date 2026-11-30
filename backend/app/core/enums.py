@@ -274,6 +274,11 @@ class BackupKind(UpperStrEnum):
     ASSETS = auto()
 
 
+class S3AddressingStyle(StrEnum):
+    VIRTUAL = "virtual"
+    PATH = "path"
+
+
 class BackupRunStatus(UpperStrEnum):
     PENDING = auto()
     RUNNING = auto()

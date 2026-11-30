@@ -34,8 +34,10 @@ class BackupRepository:
     def _to_run_dto(self, row: BackupRun) -> BackupRunDto:
         return BackupRunDto.model_validate(row, from_attributes=True)
 
-    async def get_settings(self) -> BackupSettingsDto:
+    async def get_settings(self, *, for_update: bool = False) -> BackupSettingsDto:
         row = await get_or_create_singleton(self.session, BackupSettings, SINGLETON_ID)
+        if for_update:
+            await self.session.refresh(row, with_for_update=True)
         return self._to_settings_dto(row)
 
     async def update_settings(self, data: UpdateBackupSettingsDto) -> BackupSettingsDto:
@@ -129,7 +131,14 @@ class BackupRepository:
         return True
 
     async def mark_completed(
-        self, run_id: int, *, file_path: str, size_bytes: int, checksum_sha256: str
+        self,
+        run_id: int,
+        *,
+        file_path: str,
+        size_bytes: int,
+        checksum_sha256: str,
+        s3_uploaded_at: Optional[datetime] = None,
+        s3_error: Optional[str] = None,
     ) -> BackupRunDto:
         row = await self._get_row(run_id)
         row.status = BackupRunStatus.COMPLETED
@@ -138,6 +147,8 @@ class BackupRepository:
         row.checksum_sha256 = checksum_sha256
         row.error = None
         row.finished_at = datetime_now()
+        row.s3_uploaded_at = s3_uploaded_at
+        row.s3_error = s3_error
         await self.session.flush()
         await self.session.refresh(row)
         return self._to_run_dto(row)
@@ -207,13 +218,17 @@ class BackupRepository:
         rows = (await self.session.scalars(stmt)).all()
         return [self._to_run_dto(r) for r in rows]
 
-    async def find_latest_completed(self, kind: BackupKind) -> Optional[BackupRunDto]:
+    async def find_latest_completed(
+        self, kind: BackupKind, *, uploaded_to_s3: bool = False
+    ) -> Optional[BackupRunDto]:
         stmt = (
             select(BackupRun)
             .where(BackupRun.kind == kind, BackupRun.status == BackupRunStatus.COMPLETED)
             .order_by(BackupRun.created_at.desc(), BackupRun.id.desc())
             .limit(1)
         )
+        if uploaded_to_s3:
+            stmt = stmt.where(BackupRun.s3_uploaded_at.is_not(None))
         row = await self.session.scalar(stmt)
         return self._to_run_dto(row) if row is not None else None
 

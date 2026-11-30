@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from functools import partial
 
 from loguru import logger
@@ -38,6 +39,7 @@ class CreateBackupRunUseCase(UseCase[StartBackupRunDto, BackupRunDto]):
 
     async def _execute(self, actor: Actor, data: StartBackupRunDto) -> BackupRunDto:
         async with self._uow:
+            await self._backup_repository.lock_kind(data.kind)
             if await self._backup_repository.has_active(
                 data.kind, started_after=datetime_now() - STALE_RUN_AFTER
             ):
@@ -52,9 +54,15 @@ class CreateBackupRunUseCase(UseCase[StartBackupRunDto, BackupRunDto]):
             await self._event_publisher.publish(
                 BackupChangedEvent(actor=actor, action="run", run_id=run.id, kind=data.kind)
             )
-            await self._uow.after_commit(
-                partial(self._run_backup_dispatch.kiq, kind=data.kind.value, run_id=run.id)
-            )
-
-        logger.info(f"{actor.log} Enqueued backup run '{run.id}' ('{data.kind.value}')")
+            dispatch = partial(self._run_backup_dispatch.kiq, kind=data.kind.value, run_id=run.id)
+            if data.upload_to_s3:
+                dispatch = partial(dispatch, upload_to_s3=True)
+            await self._uow.after_commit(partial(self._enqueue, dispatch, actor, run))
         return run
+
+    @staticmethod
+    async def _enqueue(
+        dispatch: Callable[[], Awaitable[object]], actor: Actor, run: BackupRunDto
+    ) -> None:
+        await dispatch()
+        logger.info(f"{actor.log} Enqueued backup run '{run.id}' ('{run.kind.value}')")

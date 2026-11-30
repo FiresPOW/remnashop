@@ -21,6 +21,7 @@ TASK_STREAM: Final[str] = f"{REDIS_KEY_PREFIX}tasks"
 broker = AckedStreamBroker(
     url=AppConfig.get().redis.dsn,
     queue_name=TASK_STREAM,
+    media_dir=AppConfig.get().media_dir,
     # a few at a time, so one worker process doesn't take a burst its siblings could share
     xread_count=10,
     # a dead process's messages shared out the same way

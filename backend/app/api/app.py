@@ -44,6 +44,7 @@ from app.core.constants import (
     TTL_2H,
 )
 from app.core.error_codes import ErrorCode
+from app.core.restore_middleware import RestoreMaintenanceMiddleware
 from app.core.security import create_docs_token, docs_token_session
 from app.core.utils.http import resolve_client_ip
 from app.modules.auth import SessionRepository
@@ -229,6 +230,7 @@ def get_app(config: AppConfig, frontend_dist: Path = FRONTEND_DIST) -> FastAPI:
     _warn_about_cabinet_proxy_secret(config)
     app.add_middleware(ClientIpMiddleware)
     app.add_middleware(BodySizeLimitMiddleware)
+    app.add_middleware(RestoreMaintenanceMiddleware, media_dir=config.media_dir)
     app.add_middleware(SecurityHeadersMiddleware)
     cors_origins, allow_credentials = resolve_cors(list(config.origins))
     app.add_middleware(

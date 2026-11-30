@@ -19,9 +19,15 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.utils.time import datetime_now
 from app.modules.backups.cancel_signal import cancel_signal_key
-from app.modules.backups.dto import CreateBackupRunDto, RunBackupDto, UpdateBackupSettingsDto
+from app.modules.backups.dto import (
+    CreateBackupRunDto,
+    RunBackupDto,
+    S3UploadMode,
+    UpdateBackupSettingsDto,
+)
 from app.modules.backups.dump import create_assets_dump
 from app.modules.backups.repository import BackupRepository
+from app.modules.backups.s3 import S3UploadError
 from app.modules.backups.usecases import (
     CancelBackupRunUseCase,
     RunBackupUseCase,
@@ -313,6 +319,79 @@ async def test_auto_backup_runs_when_no_prior_run(
     await RunScheduledBackupUseCase(backup_repository, uow, run_backup).system()
 
     assert [run.kind for run in run_backup.runs] == [BackupKind.DATABASE]
+
+
+@pytest.mark.parametrize(
+    ("upload_database", "upload_assets"), [(True, False), (False, True), (True, True)]
+)
+async def test_auto_backup_selects_s3_uploads(
+    backup_repository: BackupRepository, uow: UnitOfWork, upload_database: bool, upload_assets: bool
+) -> None:
+    async with uow:
+        await backup_repository.update_settings(
+            UpdateBackupSettingsDto(
+                enabled=True,
+                s3_enabled=True,
+                s3_database=upload_database,
+                s3_assets=upload_assets,
+                s3_endpoint="https://s3.example.test",
+                s3_bucket="shop-backups",
+                s3_region="us-east-1",
+                s3_access_key="test-key",
+                s3_secret_key="test-secret",
+            )
+        )
+    run_backup = _RecordingRunBackup()
+    await RunScheduledBackupUseCase(backup_repository, uow, run_backup).system()
+
+    assert [(run.kind, run.s3_upload is S3UploadMode.SCHEDULED) for run in run_backup.runs] == [
+        (BackupKind.DATABASE, upload_database),
+        *([(BackupKind.ASSETS, True)] if upload_assets else []),
+    ]
+
+
+@pytest.mark.parametrize("fails", [False, True])
+@pytest.mark.parametrize("mode", [S3UploadMode.SCHEDULED, S3UploadMode.MANUAL])
+async def test_s3_result_keeps_completed_local_archive(
+    backup_repository: BackupRepository,
+    uow: UnitOfWork,
+    tmp_path: Path,
+    config,
+    monkeypatch: pytest.MonkeyPatch,
+    event_publisher,
+    redis: Redis,
+    fails: bool,
+    mode: S3UploadMode,
+) -> None:
+    monkeypatch.setattr(config, "media_dir", tmp_path)
+    (tmp_path / "asset.txt").write_text("sample media")
+    async with uow:
+        await backup_repository.update_settings(
+            UpdateBackupSettingsDto(
+                enabled=mode is S3UploadMode.SCHEDULED,
+                s3_enabled=True,
+                s3_assets=True,
+                s3_endpoint="https://s3.example.test",
+                s3_bucket="shop-backups",
+                s3_region="us-east-1",
+                s3_access_key="test-key",
+                s3_secret_key="test-secret",
+            )
+        )
+        run = await backup_repository.create_run(CreateBackupRunDto(kind=BackupKind.ASSETS))
+    error = S3UploadError("S3 upload failed: AccessDenied") if fails else None
+    with patch(
+        "app.modules.backups.usecases.run_backup.upload_backup", AsyncMock(side_effect=error)
+    ) as upload:
+        await RunBackupUseCase(backup_repository, uow, config, event_publisher, redis).system(
+            RunBackupDto(kind=BackupKind.ASSETS, run_id=run.id, s3_upload=mode)
+        )
+    upload.assert_awaited_once()
+    result = await backup_repository.get_run(run.id)
+    assert result.status == BackupRunStatus.COMPLETED
+    assert result.file_path and Path(result.file_path).is_file()
+    assert result.s3_error == (str(error) if fails else None)
+    assert (result.s3_uploaded_at is None) is fails
 
 
 async def _complete_run_at(

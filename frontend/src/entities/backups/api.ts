@@ -16,6 +16,13 @@ export function updateBackupSettings(payload: UpdateBackupSettingsRequest): Prom
   return apiPatch<BackupSettings, UpdateBackupSettingsRequest>("/backups/settings", payload);
 }
 
+export type S3ConnectionSettings = ApiSchema<"S3ConnectionSettingsRequest">;
+type S3ConnectionTest = ApiSchema<"S3ConnectionTestResponse">;
+
+export function testS3Connection(payload: S3ConnectionSettings): Promise<S3ConnectionTest> {
+  return apiPost<S3ConnectionTest, S3ConnectionSettings>("/backups/settings/actions/test-s3-connection", payload);
+}
+
 // Drops the stored row, so every field reads back as its default.
 export function resetBackupSettings(): Promise<BackupSettings> {
   return apiPost<BackupSettings, Record<string, never>>("/backups/settings/actions/reset", {});
@@ -59,6 +66,26 @@ export function cancelBackupRun(runId: number): Promise<BackupRun> {
 
 export function createBackupRun(kind: BackupKind): Promise<BackupRun> {
   return apiPost<BackupRun, ApiSchema<"CreateBackupRunRequest">>("/backups/runs", { kind });
+}
+
+export function createS3BackupRuns(): Promise<BackupRunListPage> {
+  return apiPost<BackupRunListPage, Record<string, never>>("/backups/runs/actions/run-s3", {});
+}
+
+export type S3BackupObject = ApiSchema<"S3BackupObjectResponse">;
+export type BackupRestoreJob = ApiSchema<"BackupRestoreJobResponse">;
+
+export function listS3Backups(kind: BackupKind, signal?: AbortSignal): Promise<ApiSchema<"S3BackupListResponse">> {
+  const params = new URLSearchParams({ kind });
+  return apiGet<ApiSchema<"S3BackupListResponse">>(`/backups/s3/objects?${params}`, signal);
+}
+
+export function startS3Restore(payload: ApiSchema<"StartS3RestoreRequest">): Promise<BackupRestoreJob> {
+  return apiPost<BackupRestoreJob, ApiSchema<"StartS3RestoreRequest">>("/backups/restores", payload);
+}
+
+export function getS3RestoreStatus(id: string, signal?: AbortSignal): Promise<BackupRestoreJob> {
+  return apiGet<BackupRestoreJob>(`/backups/restores/${encodeURIComponent(id)}`, signal);
 }
 
 export function deleteBackupRun(runId: number): Promise<void> {

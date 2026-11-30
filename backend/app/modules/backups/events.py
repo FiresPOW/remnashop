@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import ClassVar, Literal, Optional
 
 from app.core.enums import BackupKind
@@ -16,9 +16,10 @@ class BackupFailedEvent(SystemEvent):
 @dataclass(frozen=True, kw_only=True)
 class BackupChangedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.SETTINGS
-    action: Literal["cancel", "delete", "run", "settings", "settings_reset"]
+    action: Literal["cancel", "delete", "run", "settings", "settings_reset", "restore"]
     run_id: Optional[int] = None
     kind: Optional[BackupKind] = None
+    changed_fields: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True, kw_only=True)

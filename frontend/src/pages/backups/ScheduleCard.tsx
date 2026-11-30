@@ -1,20 +1,14 @@
 import { Clock, Database, Power, ShieldCheck } from "lucide-react";
-import { useState, type ComponentType, type FormEvent } from "react";
+import { useState } from "react";
+import type { ComponentType, FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import {
-  type BackupSettings,
-  type BackupStats,
-  getBackupSettings,
-  resetBackupSettings,
-  updateBackupSettings,
-} from "@entities/backups/api";
+import type { BackupSettings, BackupStats, UpdateBackupSettingsRequest } from "@entities/backups/api";
 import { usePermissions } from "@entities/user/use-current-user";
-import { getErrorMessage } from "@shared/api/http";
 import { blockNonIntegerKeys, parseRequiredInt } from "@shared/lib/number-input";
 import { formatDateTime, formatRelative } from "@shared/lib/relative-time";
 import { toast } from "@shared/lib/toast";
-import { useAsyncResource } from "@shared/lib/use-async-resource";
+import type { AsyncState } from "@shared/lib/use-async-resource";
 import { Button } from "@shared/ui/Button";
 import { GLASS_INNER_CARD_CLASS } from "@shared/ui/classes";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
@@ -85,31 +79,47 @@ function PresetButtons({
   );
 }
 
-export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | null; onStatsChanged: () => void }) {
+interface ScheduleCardProps {
+  stats: BackupStats | null;
+  settingsState: AsyncState<BackupSettings | null>;
+  enabled: boolean;
+  onEnabledChange: (enabled: boolean) => void;
+  onSave: (patch: UpdateBackupSettingsRequest) => Promise<boolean>;
+  onReset: () => Promise<boolean>;
+  busy: boolean;
+  saving: boolean;
+  resetting: boolean;
+}
+
+export function ScheduleCard({
+  stats,
+  settingsState,
+  enabled,
+  onEnabledChange,
+  onSave,
+  onReset,
+  busy,
+  saving,
+  resetting,
+}: ScheduleCardProps) {
   const { t, i18n } = useTranslation();
-  const [isSavingSettings, setIsSavingSettings] = useState(false);
-  const [enabled, setEnabled] = useState(false);
-  const [intervalHours, setIntervalHours] = useState("24");
-  const [maxFiles, setMaxFiles] = useState("14");
-  const [saved, setSaved] = useState<BackupSettings | null>(null);
+  const [draftIntervalHours, setIntervalHours] = useState<string | null>(null);
+  const [draftMaxFiles, setMaxFiles] = useState<string | null>(null);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
-  const [isResettingSettings, setIsResettingSettings] = useState(false);
 
   const permissions = usePermissions();
   const canManageSettings = permissions.includes("BACKUPS_SETTINGS_MANAGE");
   const canResetSettings = permissions.includes("BACKUPS_SETTINGS_RESET");
   const canViewStats = permissions.includes("BACKUPS_STATS_VIEW");
 
-  const applySettings = (settings: BackupSettings) => {
-    setEnabled(settings.enabled);
-    setIntervalHours(String(settings.interval_hours));
-    setMaxFiles(String(settings.max_files));
-    setSaved(settings);
-  };
-  const [settingsState] = useAsyncResource(getBackupSettings, { onSuccess: applySettings });
+  const saved = settingsState.kind === "ready" ? settingsState.data : null;
+  const intervalHours = draftIntervalHours ?? String(saved?.interval_hours ?? 24);
+  const maxFiles = draftMaxFiles ?? String(saved?.max_files ?? 7);
+  const canEditSchedule = canManageSettings && !busy;
 
   const handleSaveSettings = async (event: FormEvent) => {
     event.preventDefault();
+    if (!canEditSchedule || !dirty || isIntervalTooHigh || isMaxFilesTooHigh) return;
 
     const parsedIntervalHours = parseRequiredInt(intervalHours, 1);
     const parsedMaxFiles = parseRequiredInt(maxFiles, 1);
@@ -118,30 +128,16 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
       return;
     }
 
-    setIsSavingSettings(true);
-    try {
-      applySettings(
-        await updateBackupSettings({ enabled, interval_hours: parsedIntervalHours, max_files: parsedMaxFiles }),
-      );
-      onStatsChanged();
-      toast.success(t("backups.schedule.saved"));
-    } catch (err) {
-      toast.error(getErrorMessage(err, t("backups.schedule.error")));
-    } finally {
-      setIsSavingSettings(false);
+    if (await onSave({ enabled, interval_hours: parsedIntervalHours, max_files: parsedMaxFiles })) {
+      setIntervalHours(null);
+      setMaxFiles(null);
     }
   };
 
   const handleResetSettings = async () => {
-    setIsResettingSettings(true);
-    try {
-      applySettings(await resetBackupSettings());
-      onStatsChanged();
-      toast.success(t("backups.schedule.resetSuccess"));
-    } catch (err) {
-      toast.error(getErrorMessage(err, t("backups.schedule.resetError")));
-    } finally {
-      setIsResettingSettings(false);
+    if (await onReset()) {
+      setIntervalHours(null);
+      setMaxFiles(null);
     }
   };
 
@@ -156,7 +152,7 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
       intervalHours !== String(saved.interval_hours) ||
       maxFiles !== String(saved.max_files));
   const resetButton = canResetSettings && (
-    <Button variant="glassDanger" isLoading={isResettingSettings} onClick={() => setIsResetConfirmOpen(true)}>
+    <Button variant="glassDanger" disabled={busy} isLoading={resetting} onClick={() => setIsResetConfirmOpen(true)}>
       {t("common.reset")}
     </Button>
   );
@@ -178,9 +174,10 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
             )
           }
           footer={
-            settingsState.kind === "ready" &&
+            saved !== null &&
             (canManageSettings ? (
-              <SaveFooter dirty={dirty} saving={isSavingSettings} disabled={isIntervalTooHigh || isMaxFilesTooHigh} beside={resetButton} />
+              <SaveFooter dirty={dirty} saving={saving}
+                disabled={busy || isIntervalTooHigh || isMaxFilesTooHigh} beside={resetButton} />
             ) : (
               resetButton && <div className="mt-4 flex items-center gap-3">{resetButton}</div>
             ))
@@ -188,11 +185,12 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
         >
           {settingsState.kind === "loading" && <Spinner size="card" />}
           {settingsState.kind === "error" && <ErrorState text={t("common.loadError")} />}
-          {settingsState.kind === "ready" && (
+          {saved !== null && (
             <>
               <SectionRows>
                 <Row icon={Power} label={t("backups.schedule.enabledLabel")} hint={t("backups.schedule.enabledHint")}>
-                  <Switch checked={enabled} onChange={setEnabled} disabled={!canManageSettings} />
+                  <Switch label={t("backups.schedule.enabledLabel")} checked={enabled}
+                    onChange={onEnabledChange} disabled={!canEditSchedule} />
                 </Row>
               </SectionRows>
 
@@ -217,7 +215,7 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
                             aria-invalid={isIntervalTooHigh}
                             value={intervalHours}
                             onChange={(event) => setIntervalHours(event.target.value)}
-                            disabled={!canManageSettings || !enabled}
+                            disabled={!canEditSchedule || !enabled}
                           />
                           {canManageSettings && (
                             <PresetButtons
@@ -225,7 +223,7 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
                               current={intervalHours}
                               onPick={setIntervalHours}
                               format={String}
-                              disabled={!enabled}
+                              disabled={!canEditSchedule || !enabled}
                             />
                           )}
                         </div>
@@ -249,7 +247,7 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
                             aria-invalid={isMaxFilesTooHigh}
                             value={maxFiles}
                             onChange={(event) => setMaxFiles(event.target.value)}
-                            disabled={!canManageSettings || !enabled}
+                            disabled={!canEditSchedule || !enabled}
                           />
                           {canManageSettings && (
                             <PresetButtons
@@ -257,14 +255,13 @@ export function ScheduleCard({ stats, onStatsChanged }: { stats: BackupStats | n
                               current={maxFiles}
                               onPick={setMaxFiles}
                               format={String}
-                              disabled={!enabled}
+                              disabled={!canEditSchedule || !enabled}
                             />
                           )}
                         </div>
                       </Field>
                     </div>
                   </div>
-
                 </div>
 
                 {canViewStats && stats !== null && (

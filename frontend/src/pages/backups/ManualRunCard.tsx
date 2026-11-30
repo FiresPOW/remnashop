@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { type BackupKind, type BackupRun, type BackupStats, createBackupRun } from "@entities/backups/api";
 import { usePermissions } from "@entities/user/use-current-user";
-import { BACKUP_KINDS, KIND_ICON } from "@pages/backups/kinds";
+import { BackupKindPicker } from "@pages/backups/BackupKindPicker";
 import { getErrorMessage } from "@shared/api/http";
 import { formatBytes } from "@shared/lib/format";
 import { toast } from "@shared/lib/toast";
@@ -13,7 +13,6 @@ import { GLASS_INNER_CARD_CLASS } from "@shared/ui/classes";
 import { FieldHint } from "@shared/ui/FieldHint";
 import { IconCircle } from "@shared/ui/glass/IconCircle";
 import { Section } from "@shared/ui/glass/Section";
-import { Pressable } from "@shared/ui/Pressable";
 
 const INNER_CARD_CLASS = `gap-3 p-3.5 ${GLASS_INNER_CARD_CLASS}`;
 
@@ -66,29 +65,7 @@ export function ManualRunCard({ stats, onRunStarted }: { stats: BackupStats | nu
       <div className="mt-4 flex flex-1 flex-col gap-3">
         {canCreateRun && (
           <div className={`flex flex-1 flex-col ${INNER_CARD_CLASS}`}>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {BACKUP_KINDS.map((kind) => {
-                const isActive = runKind === kind;
-                return (
-                  <Pressable
-                    key={kind}
-                    type="button"
-                    onClick={() => setRunKind(kind)}
-                    className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
-                      isActive
-                        ? "border-primary/45 bg-primary/[0.07]"
-                        : "border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06]"
-                    }`}
-                  >
-                    <IconCircle icon={KIND_ICON[kind]} />
-                    <div className="flex min-w-0 flex-col gap-0.5">
-                      <span className="text-sm font-medium text-foreground">{t(`backups.kind.${kind}`)}</span>
-                      <span className="text-xs text-muted-foreground">{t(`backups.kindDescription.${kind}`)}</span>
-                    </div>
-                  </Pressable>
-                );
-              })}
-            </div>
+            <BackupKindPicker selected={[runKind]} onSelect={setRunKind} />
             <div className="mt-auto flex items-center gap-2">
               <Button variant="glassAccent" onClick={() => void handleRunNow()} icon={Play} isLoading={isStartingRun}>
                 {t("backups.manual.runNow")}
