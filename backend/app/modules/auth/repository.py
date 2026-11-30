@@ -42,10 +42,14 @@ class SessionRepository:
         row = await self.session.scalar(stmt)
         return self._to_dto(row) if row else None
 
-    async def find_by_current_hash(self, refresh_token_hash: str) -> Optional[SessionDto]:
+    async def find_by_current_hash(
+        self, refresh_token_hash: str, *, for_update: bool = False
+    ) -> Optional[SessionDto]:
         stmt = select(UserSession).where(
             UserSession.refresh_token_hash == refresh_token_hash, *self._active_clause()
         )
+        if for_update:
+            stmt = stmt.with_for_update()
         row = await self.session.scalar(stmt)
         return self._to_dto(row) if row else None
 

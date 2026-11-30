@@ -4,11 +4,10 @@ from dishka import FromDishka
 from dishka.integrations.fastapi import inject
 from fastapi import APIRouter, Depends, Query, status
 
-from app.api.dependencies.public import get_current_user
+from app.api.dependencies.public import AuthContext, get_auth_context, get_current_user
 from app.api.errors import error_responses
 from app.core.config import AppConfig
 from app.modules.subscriptions.api.schemas import (
-    ActivateTrialRequest,
     DeviceListResponse,
     DeviceResponse,
     OwnSubscriptionListResponse,
@@ -100,10 +99,10 @@ async def get_own_trial(
 async def activate_own_trial(
     activate: FromDishka[ActivateTrialSubscriptionUseCase],
     config: FromDishka[AppConfig],
-    body: Optional[ActivateTrialRequest] = None,
     actor: UserDto = Depends(get_current_user),
+    auth: AuthContext = Depends(get_auth_context),
 ) -> OwnSubscriptionResponse:
-    data = ActivateTrialDto(mini_app=body is not None and body.mini_app)
+    data = ActivateTrialDto(mini_app=auth.telegram_mini_app)
     return OwnSubscriptionResponse.from_dto(
         await activate(actor, data),
         secret=config.jwt_secret.get_secret_value(),

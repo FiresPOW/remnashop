@@ -270,10 +270,6 @@ class OwnSubscriptionListResponse(ResponseModel):
     total: int
 
 
-class ActivateTrialRequest(BaseModel):
-    mini_app: bool = False
-
-
 class TrialResponse(ResponseModel):
     is_available: bool
     plan_id: Optional[int] = None
