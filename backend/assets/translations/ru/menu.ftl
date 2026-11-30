@@ -501,6 +501,7 @@ ntf-recurring =
     .unavailable = Автопродление недоступно. Оплатите подписку через ЮKassa или обратитесь в поддержку.
 msg-purchase-pay = Заказ создан. Нажмите кнопку ниже, чтобы оплатить.
 msg-purchase-link-choice = У вас уже есть подписка { $plan_name }. Продлить её или купить ещё одну?
+msg-purchase-new-choice = У вас уже есть оплаченная подписка. Вы уверены, что хотите купить ещё одну, а не продлить действующую?
 
 btn-purchase =
     .duration = { $period } — { $is_free ->
@@ -524,6 +525,10 @@ btn-purchase =
     .link-renew-icon = 🔄
     .link-new = Купить новую
     .link-new-icon = 💸
+    .confirm-new = Да, купить новую
+    .confirm-new-icon = ✅
+    .cancel-new = Отмена
+    .cancel-new-icon = ❌
 
 msg-payment-result-success =
     <b>✅ Оплата прошла успешно!</b>

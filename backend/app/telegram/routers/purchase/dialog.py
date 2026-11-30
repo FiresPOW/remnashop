@@ -19,6 +19,7 @@ from app.telegram.routers.purchase.getters import (
     email_getter,
     link_choice_getter,
     method_getter,
+    new_choice_getter,
     pay_getter,
     plan_getter,
 )
@@ -232,6 +233,18 @@ link_choice = Window(
     getter=with_window_banner(_BANNER_WINDOW, link_choice_getter),
 )
 
+new_choice = Window(
+    DynamicMedia("banner", when="banner"),
+    Format("{window_text}"),
+    SwitchTo(
+        Format("{confirm_text}"), style=LabelIcon("confirm_text"), id="new", state=Purchase.PLAN
+    ),
+    Cancel(Format("{cancel_text}"), style=LabelIcon("cancel_text")),
+    parse_mode=ParseMode.HTML,
+    state=Purchase.NEW_CHOICE,
+    getter=with_window_banner(_BANNER_WINDOW, new_choice_getter),
+)
+
 router = Dialog(
     plan,
     duration,
@@ -240,5 +253,6 @@ router = Dialog(
     confirm,
     pay,
     link_choice,
+    new_choice,
     on_start=on_purchase_start,
 )

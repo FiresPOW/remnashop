@@ -18,6 +18,7 @@ from app.core.enums import (
     PlanType,
     PurchaseChannel,
     PurchaseType,
+    SubscriptionStatus,
 )
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import (
@@ -27,7 +28,12 @@ from app.core.exceptions import (
     ValidationError,
 )
 from app.modules.dialogs import catalog
-from app.modules.subscriptions import CatalogDurationDto, CatalogPlanDto, PlanCatalogDto
+from app.modules.subscriptions import (
+    CatalogDurationDto,
+    CatalogPlanDto,
+    ListActivePlansDto,
+    PlanCatalogDto,
+)
 from app.modules.subscriptions.dto import CatalogPriceDto
 from app.modules.transactions import CreateCheckoutDto, PaymentMethodDto
 from app.modules.transactions.dto import CheckoutResultDto
@@ -39,6 +45,7 @@ from app.telegram.routers.purchase.handlers import (
     CUSTOMER_EMAIL_KEY,
     ORDER_ID_KEY,
     PAYMENT_URL_KEY,
+    RENEW_INSTEAD_KEY,
     checkout_error_key,
     on_confirm,
     on_email_input,
@@ -281,25 +288,72 @@ async def test_start_with_payments_off_joins_the_waitlist_and_closes(
     list_active_plans.assert_not_awaited()
 
 
-async def test_new_purchase_start_does_not_list_subscriptions() -> None:
+def _owned(
+    id: int = 1,
+    *,
+    trial: bool = False,
+    unlimited: bool = False,
+    status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
+) -> MagicMock:
+    return MagicMock(id=id, is_trial=trial, is_unlimited=unlimited, customer_status=status)
+
+
+async def _start_new(owned: list, closed: frozenset[int] = frozenset()) -> AsyncMock:
     manager = _manager(start_data={"purchase_type": "NEW"})
-    list_own = AsyncMock()
+    plans = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+    empty = PlanCatalogDto(plans=[], anchor_currency=Currency.RUB)
+
+    async def list_active_plans(user: object, query: ListActivePlansDto) -> PlanCatalogDto:
+        return empty if query.renew_subscription_id in closed else plans
 
     await on_purchase_start.__dishka_orig_func__(
         manager.start_data,
         manager,
-        list_active_plans=AsyncMock(
-            return_value=PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
-        ),
-        list_own_subscriptions=list_own,
+        list_active_plans=list_active_plans,
+        list_own_subscriptions=AsyncMock(return_value=owned),
         list_payment_methods=AsyncMock(),
         quote_checkout=_quote_checkout(),
         get_access_settings=_access(),
         join_payment_waitlist=AsyncMock(),
         i18n=_i18n(),
     )
+    return manager
 
-    list_own.assert_not_awaited()
+
+@pytest.mark.parametrize("status", [SubscriptionStatus.ACTIVE, SubscriptionStatus.LIMITED])
+async def test_new_purchase_with_a_running_paid_subscription_offers_its_renewal(
+    status: SubscriptionStatus,
+) -> None:
+    manager = await _start_new([_owned(1, trial=True), _owned(2, status=status)])
+
+    assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+
+
+async def test_new_purchase_offers_only_subscriptions_a_renewal_would_accept() -> None:
+    manager = await _start_new([_owned(1), _owned(2)], closed=frozenset({1}))
+
+    assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+
+
+@pytest.mark.parametrize(
+    ("owned", "closed"),
+    [
+        ([], frozenset()),
+        ([_owned(trial=True)], frozenset()),
+        ([_owned(unlimited=True)], frozenset()),
+        ([_owned(status=SubscriptionStatus.EXPIRED)], frozenset()),
+        ([_owned(status=SubscriptionStatus.DISABLED)], frozenset()),
+        ([_owned(1)], frozenset({1})),
+    ],
+)
+async def test_new_purchase_without_a_renewable_paid_subscription_opens_the_plans(
+    owned: list, closed: frozenset[int]
+) -> None:
+    manager = await _start_new(owned, closed)
+
+    assert manager.dialog_data[RENEW_INSTEAD_KEY] is False
     manager.switch_to.assert_awaited_once_with(Purchase.PLAN)
 
 

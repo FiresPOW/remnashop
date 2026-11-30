@@ -499,3 +499,17 @@ async def link_choice_getter(
         "has_plan": plan is not None,
         "menu_text": label_with_icon(runner, "btn-purchase.menu"),
     }
+
+
+@inject
+async def new_choice_getter(
+    dialog_manager: DialogManager,
+    i18n: FromDishka[TranslatorHub],
+    **kwargs: Any,
+) -> dict[str, Any]:
+    runner = _runner(dialog_manager, i18n)
+    return {
+        "window_text": render_window_text(runner, "msg-purchase-new-choice"),
+        "confirm_text": label_with_icon(runner, "btn-purchase.confirm-new"),
+        "cancel_text": label_with_icon(runner, "btn-purchase.cancel-new"),
+    }
