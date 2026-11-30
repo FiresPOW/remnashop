@@ -168,6 +168,7 @@ async def test_fetch_payment_counts_settled_statuses_as_paid(status: str) -> Non
         {"status": "waiting_payment"},
         {"status": "expired"},
         {"amountReceivedUsd": None},
+        {"fiatCurrency": None},
     ],
 )
 async def test_fetch_payment_does_not_claim_an_unpaid_or_unpriced_invoice(

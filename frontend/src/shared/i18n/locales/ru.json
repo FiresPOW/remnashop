@@ -1914,10 +1914,10 @@
       "fields": {
         "access_token": "Токен доступа",
         "api_key": "API-ключ",
-        "callback_secret": "Секрет колбэка",
         "api_secret": "API-секрет",
         "api_url": "Адрес API",
         "api_token": "API-токен",
+        "callback_secret": "Callback-секрет",
         "currency": "Валюта",
         "merchant_id": "ID мерчанта",
         "merchant_login": "Логин мерчанта",

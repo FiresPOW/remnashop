@@ -1830,10 +1830,10 @@
       "fields": {
         "access_token": "Access token",
         "api_key": "API key",
-        "callback_secret": "Callback secret",
         "api_secret": "API secret",
         "api_url": "API URL",
         "api_token": "API token",
+        "callback_secret": "Callback secret",
         "currency": "Currency",
         "merchant_id": "Merchant ID",
         "merchant_login": "Merchant login",

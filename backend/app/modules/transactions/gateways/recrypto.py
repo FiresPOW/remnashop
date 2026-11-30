@@ -1,8 +1,5 @@
 import time
-from decimal import Decimal, InvalidOperation
 from typing import Any, Final, Optional
-
-import orjson
 
 from app.core.enums import Currency, TransactionStatus
 from app.core.exceptions import PaymentGatewayError
@@ -16,25 +13,18 @@ from app.modules.transactions.gateways.base import (
 )
 from app.modules.transactions.gateways.common import (
     PROVIDER_API_TIMEOUT_S,
+    compact_json,
     hmac_hex,
     parse_json,
     safe_equals,
+    to_decimal,
 )
 
 _API_BASE: Final[str] = "https://api.recrypto.me"
 _EVENT_PAID: Final[str] = "invoice.paid"
 _EVENT_CANCELLED: Final[str] = "invoice.cancelled"
-# settlement_pending and settled come after paid: the funds are already received
+# settlement_pending and settled follow paid
 _PAID_STATUSES: Final[frozenset[str]] = frozenset({"paid", "settlement_pending", "settled"})
-
-
-def _decimal(value: object) -> Optional[Decimal]:
-    if not isinstance(value, (str, int, float)) or isinstance(value, bool):
-        return None
-    try:
-        return Decimal(str(value))
-    except InvalidOperation:
-        return None
 
 
 # Docs: https://app.recrypto.me/docs/api
@@ -43,8 +33,7 @@ class ReCryptoGateway(PaymentGateway[ReCryptoSettings]):
     currency = Currency.USD
 
     async def create_payment(self, order: TransactionDto, text: PaymentTextDto) -> PaymentIntent:
-        # orderId is the idempotency key: a repeated POST with it returns the same invoice,
-        # so a retried request cannot create a second one
+        # a repeated orderId returns the same invoice
         payload: dict[str, Any] = {
             "amount": float(f"{order.final_price:.2f}"),
             "currency": order.currency.value,
@@ -54,8 +43,8 @@ class ReCryptoGateway(PaymentGateway[ReCryptoSettings]):
             "failUrl": self._return_url,
             "returnUrl": self._return_url,
         }
-        # the signature covers these exact bytes, so they are what gets sent
-        raw = orjson.dumps(payload)
+        # signed bytes are the bytes sent
+        raw = compact_json(payload)
         response = await self._http.post(
             f"{_API_BASE}/api/v1/invoices",
             content=raw,
@@ -125,15 +114,16 @@ class ReCryptoGateway(PaymentGateway[ReCryptoSettings]):
         if not isinstance(data, dict):
             raise PaymentGatewayError("ReCrypto response missing 'data'")
 
-        # the amount that was actually received: an underpaid invoice accepted by
-        # hand is "paid" with less than the order price, and confirm() rejects it.
-        # Without an amount there is nothing to compare, so the payment is not claimed.
-        amount = _decimal(data.get("amountReceivedUsd"))
+        # underpaid but accepted by hand arrives as paid; confirm() rejects the short amount
+        amount = to_decimal(data.get("amountReceivedUsd"))
+        currency = data.get("fiatCurrency")
         return ProviderPayment(
-            paid=data.get("status") in _PAID_STATUSES and amount is not None,
+            paid=data.get("status") in _PAID_STATUSES
+            and amount is not None
+            and isinstance(currency, str),
             amount=amount,
             reference=str(data.get("merchantOrderId") or ""),
-            currency=data.get("fiatCurrency"),
+            currency=currency if isinstance(currency, str) else None,
             provider_payment_id=str(data.get("id") or invoice_id),
         )
 
