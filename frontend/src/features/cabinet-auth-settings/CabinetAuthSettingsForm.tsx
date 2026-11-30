@@ -291,79 +291,81 @@ export function CabinetAuthSettingsForm({ emailVersion }: { emailVersion: number
   };
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)}>
-      <Section
-        icon={DoorOpen}
-        title={t("settings.cabinetAuth.title")}
-        description={t("settings.cabinetAuth.description")}
-        footer={
-          state.kind === "ready" &&
-          (canManage || canManageOAuth) && <SaveFooter dirty={dirty} saving={isSubmitting} />
-        }
-      >
-        {state.kind === "loading" && <Spinner size="card" />}
-        {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
-        {state.kind === "ready" && draft && (
-          <>
-            <SectionRows>
-              {METHODS.filter((method) => method.label !== "email").map((method) => renderMethod(method, draft))}
-            </SectionRows>
+    <>
+      <form onSubmit={(event) => void handleSubmit(event)}>
+        <Section
+          icon={DoorOpen}
+          title={t("settings.cabinetAuth.title")}
+          description={t("settings.cabinetAuth.description")}
+          footer={
+            state.kind === "ready" &&
+            (canManage || canManageOAuth) && <SaveFooter dirty={dirty} saving={isSubmitting} />
+          }
+        >
+          {state.kind === "loading" && <Spinner size="card" />}
+          {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
+          {state.kind === "ready" && draft && (
+            <>
+              <SectionRows>
+                {METHODS.filter((method) => method.label !== "email").map((method) => renderMethod(method, draft))}
+              </SectionRows>
 
-            {/* the email sign-in and what guards it: one group */}
-            <SectionRows divided>
-              {METHODS.filter((method) => method.label === "email").map((method) => renderMethod(method, draft))}
-              <ProviderRow
-                icon={ShieldCheck}
-                label={t("settings.cabinetAuth.captcha.title")}
-                guide={<CabinetMethodGuideDialog method="captcha" />}
-                isConfigured={state.data.is_captcha_configured}
-                enabled={draft.captcha_enabled}
-                onEnabledChange={(next) => setFlag("captcha_enabled", next)}
-                canToggle={canManage}
-                canEdit={canManage}
-                extra={
-                  <Field label={t("settings.cabinetAuth.captcha.provider")}>
-                    <PillTabs
-                      items={CAPTCHA_PROVIDERS}
-                      activeKey={draft.captcha_provider}
-                      onSelect={(value) => setFlag("captcha_provider", value)}
-                      disabled={!canManage}
-                    />
-                  </Field>
-                }
-                fields={[
-                  {
-                    key: "captcha_site_key",
-                    label: t("settings.cabinetAuth.captcha.siteKey"),
-                    value: captchaSiteKey,
-                    onChange: setCaptchaSiteKey,
-                    error: captchaShown("siteKey"),
-                    onBlur: validation.touch("siteKey"),
-                  },
-                  {
-                    key: "captcha_secret_key",
-                    label: t("settings.cabinetAuth.captcha.secretKey"),
-                    value: captchaSecretKey,
-                    onChange: setCaptchaSecretKey,
-                    secret: true,
-                    error: captchaShown("secretKey"),
-                    onBlur: validation.touch("secretKey"),
-                  },
-                ]}
-              />
-            </SectionRows>
-
-            {isDomainsOpen && (
-              <AllowedDomainsDialog
-                domains={state.data.allowed_email_domains}
-                canManage={canManage}
-                onSaved={setData}
-                onClose={() => setIsDomainsOpen(false)}
-              />
-            )}
-          </>
-        )}
-      </Section>
-    </form>
+              {/* the email sign-in and what guards it: one group */}
+              <SectionRows divided>
+                {METHODS.filter((method) => method.label === "email").map((method) => renderMethod(method, draft))}
+                <ProviderRow
+                  icon={ShieldCheck}
+                  label={t("settings.cabinetAuth.captcha.title")}
+                  guide={<CabinetMethodGuideDialog method="captcha" />}
+                  isConfigured={state.data.is_captcha_configured}
+                  enabled={draft.captcha_enabled}
+                  onEnabledChange={(next) => setFlag("captcha_enabled", next)}
+                  canToggle={canManage}
+                  canEdit={canManage}
+                  extra={
+                    <Field label={t("settings.cabinetAuth.captcha.provider")}>
+                      <PillTabs
+                        items={CAPTCHA_PROVIDERS}
+                        activeKey={draft.captcha_provider}
+                        onSelect={(value) => setFlag("captcha_provider", value)}
+                        disabled={!canManage}
+                      />
+                    </Field>
+                  }
+                  fields={[
+                    {
+                      key: "captcha_site_key",
+                      label: t("settings.cabinetAuth.captcha.siteKey"),
+                      value: captchaSiteKey,
+                      onChange: setCaptchaSiteKey,
+                      error: captchaShown("siteKey"),
+                      onBlur: validation.touch("siteKey"),
+                    },
+                    {
+                      key: "captcha_secret_key",
+                      label: t("settings.cabinetAuth.captcha.secretKey"),
+                      value: captchaSecretKey,
+                      onChange: setCaptchaSecretKey,
+                      secret: true,
+                      error: captchaShown("secretKey"),
+                      onBlur: validation.touch("secretKey"),
+                    },
+                  ]}
+                />
+              </SectionRows>
+            </>
+          )}
+        </Section>
+      </form>
+      {/* outside the form: a dialog's own submit would bubble through the React tree into this form */}
+      {state.kind === "ready" && isDomainsOpen && (
+        <AllowedDomainsDialog
+          domains={state.data.allowed_email_domains}
+          canManage={canManage}
+          onSaved={setData}
+          onClose={() => setIsDomainsOpen(false)}
+        />
+      )}
+    </>
   );
 }
