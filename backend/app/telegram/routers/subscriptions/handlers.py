@@ -7,10 +7,19 @@ from aiogram_dialog.widgets.kbd import Button, Keyboard
 from dishka import AsyncContainer, FromDishka
 from dishka.integrations.aiogram_dialog import CONTAINER_NAME, inject
 from fluentogram import TranslatorHub, TranslatorRunner
+from redis.asyncio import Redis
 
 from app.core.constants import DEVICE_NAME_MAX_LENGTH, USER_KEY
+from app.core.enums import PurchaseChannel
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError, CooldownError, NotFoundError, ValidationError
+from app.modules.legal import ListVisibleLegalDocumentsUseCase
+from app.modules.recurring_payments import (
+    GetOwnRecurringPaymentDto,
+    GetOwnRecurringPaymentUseCase,
+    SetOwnRecurringPaymentUseCase,
+    SetRecurringPaymentDto,
+)
 from app.modules.settings import GetShopSettingsUseCase
 from app.modules.subscriptions import (
     DeleteAllDevicesUseCase,
@@ -28,6 +37,8 @@ from app.modules.users import UserDto
 from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY, selected_subscription_id
 from app.telegram.i18n import format_wait, get_translator
 from app.telegram.notice import answer_notice
+from app.telegram.recurring import consent_callback_id
+from app.telegram.routers.legal.handlers import send_recurring_terms
 from app.telegram.states import MainMenu, Subscriptions
 
 _GONE_CODES: Final[frozenset[ErrorCode]] = frozenset(
@@ -41,6 +52,95 @@ _RESET_DISABLED_CODES: Final[frozenset[ErrorCode]] = frozenset(
 # set by the menu's own "Devices" button, so "back" returns there
 DEVICES_FROM_MENU_KEY: Final[str] = "devices_from_menu"
 SELECTED_HWID_KEY: Final[str] = "selected_hwid"
+# turning auto-renewal off is a second step: the card first says what the customer gives up
+AUTO_RENEW_CONFIRM_OFF_KEY: Final[str] = "auto_renew_confirm_off"
+
+
+@inject
+async def on_auto_renew_terms(
+    callback: CallbackQuery,
+    widget: Button,
+    dialog_manager: DialogManager,
+    get_own_recurring_payment: FromDishka[GetOwnRecurringPaymentUseCase],
+    list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
+    i18n: FromDishka[TranslatorHub],
+    redis: FromDishka[Redis],
+) -> None:
+    user: UserDto = dialog_manager.middleware_data[USER_KEY]
+    runner = get_translator(i18n, user)
+    subscription_id = selected_subscription_id(dialog_manager)
+    terms = None
+    if subscription_id is not None:
+        state = await get_own_recurring_payment(
+            user,
+            GetOwnRecurringPaymentDto(subscription_id=subscription_id, channel=PurchaseChannel.BOT),
+        )
+        # the terms on offer while off, the accepted ones while on
+        terms = state.accepted_terms if state.enabled else (state.terms or state.accepted_terms)
+    if terms is None:
+        await answer_notice(callback, runner.get("ntf-recurring.unavailable"))
+        return
+    await send_recurring_terms(
+        callback, redis, user, runner, list_visible_legal_documents, terms.text
+    )
+    await callback.answer()
+
+
+async def on_auto_renew_off_step(
+    callback: CallbackQuery, widget: Button, dialog_manager: DialogManager
+) -> None:
+    if widget.widget_id == "auto_renew_off":
+        dialog_manager.dialog_data[AUTO_RENEW_CONFIRM_OFF_KEY] = True
+    else:
+        dialog_manager.dialog_data.pop(AUTO_RENEW_CONFIRM_OFF_KEY, None)
+
+
+@inject
+async def on_auto_renew(
+    callback: CallbackQuery,
+    widget: Button,
+    dialog_manager: DialogManager,
+    set_recurring: FromDishka[SetOwnRecurringPaymentUseCase],
+    i18n: FromDishka[TranslatorHub],
+) -> None:
+    user: UserDto = dialog_manager.middleware_data[USER_KEY]
+    runner = get_translator(i18n, user)
+    subscription_id = selected_subscription_id(dialog_manager)
+    if subscription_id is None:
+        return
+    if widget.widget_id not in {"auto_renew_on", "auto_renew_off_confirm"}:
+        return
+    dialog_manager.dialog_data.pop(AUTO_RENEW_CONFIRM_OFF_KEY, None)
+    if widget.widget_id == "auto_renew_on":
+        terms_id = dialog_manager.dialog_data.get("auto_renew_terms_id")
+        if terms_id is None or dialog_manager.item_id != consent_callback_id(terms_id):  # type: ignore[attr-defined]
+            await answer_notice(callback, runner.get("ntf-recurring.terms-changed"))
+            return
+    try:
+        result = await set_recurring(
+            user,
+            SetRecurringPaymentDto(
+                subscription_id=subscription_id,
+                enabled=widget.widget_id == "auto_renew_on",
+                terms_id=dialog_manager.dialog_data.get("auto_renew_terms_id"),
+                channel=PurchaseChannel.BOT,
+                event_id=callback.id,
+            ),
+        )
+    except AppError as error:
+        await answer_notice(
+            callback,
+            runner.get(
+                "ntf-recurring.terms-changed"
+                if error.code is ErrorCode.RECURRING_TERMS_CHANGED
+                else "ntf-recurring.unavailable"
+            ),
+        )
+        return
+    await answer_notice(
+        callback,
+        runner.get("ntf-recurring.enabled" if result.enabled else "ntf-recurring.disabled"),
+    )
 
 
 async def _only_subscription(manager: DialogManager, subscriptions: list[SubscriptionDto]) -> bool:

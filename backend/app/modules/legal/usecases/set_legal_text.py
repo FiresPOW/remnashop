@@ -17,6 +17,8 @@ from app.modules.translations import TranslationRepository
 
 MAX_MESSAGE_LENGTH: Final[int] = 32768
 MAX_TITLE_LENGTH: Final[int] = 160
+# the auto-renewal terms go out after the purchase's figures, in the same message
+RECURRING_FIGURES_RESERVE: Final[int] = 2000
 
 
 class SetLegalTextUseCase(UseCase[SetLegalTextDto, LegalRevisionDto]):
@@ -42,10 +44,10 @@ class SetLegalTextUseCase(UseCase[SetLegalTextDto, LegalRevisionDto]):
             )
         if not data.title.strip() or not data.body.strip():
             raise ValidationError("Title and body are required", code=ErrorCode.LEGAL_TEXT_REQUIRED)
-        if (
-            len(data.title) > MAX_TITLE_LENGTH
-            or len(f"# {data.title}\n\n{data.body}") > MAX_MESSAGE_LENGTH
-        ):
+        limit = MAX_MESSAGE_LENGTH - (
+            RECURRING_FIGURES_RESERVE if data.kind is LegalDocumentKind.RECURRING_TERMS else 0
+        )
+        if len(data.title) > MAX_TITLE_LENGTH or len(f"# {data.title}\n\n{data.body}") > limit:
             raise ValidationError("Legal text is too long", code=ErrorCode.LEGAL_TEXT_TOO_LONG)
 
         async with self._uow:

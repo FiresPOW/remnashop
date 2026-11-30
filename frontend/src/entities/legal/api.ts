@@ -13,7 +13,12 @@ type LegalDocumentFlags = Omit<LegalDocument, "texts" | "templates">;
 
 export type LegalDocumentsResponse = ApiSchema<"LegalDocumentsResponse">;
 
-export const LEGAL_KINDS = allValues<LegalKind>()(["OFFER", "USER_AGREEMENT", "PRIVACY_POLICY"]);
+export const LEGAL_KINDS = allValues<LegalKind>()([
+  "OFFER",
+  "USER_AGREEMENT",
+  "PRIVACY_POLICY",
+  "RECURRING_TERMS",
+]);
 
 export function listLegalDocuments(signal?: AbortSignal): Promise<LegalDocumentsResponse> {
   return apiGet<LegalDocumentsResponse>("/legal-documents", signal);

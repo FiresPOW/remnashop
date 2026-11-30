@@ -47,6 +47,8 @@ function parseNumber(text: string): ParsedNumber | null {
   const decimal = /[.,](\d{1,2})$/.exec(run);
   const fraction = decimal ? decimal[1].length : 0;
   const intPart = decimal ? run.slice(0, -(fraction + 1)) : run;
+  // grouping only ever splits off threes, so "27.11.2026" is a date shown as is
+  if (intPart.split(/\D/).slice(1).some((group) => group.length !== 3)) return null;
   return {
     prefix: text.slice(0, match.index),
     suffix: text.slice(match.index + run.length),

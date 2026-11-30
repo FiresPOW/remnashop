@@ -1,4 +1,5 @@
 from app.modules.legal.di import get_legal_providers
+from app.modules.legal.document_texts import LegalDocumentTexts
 from app.modules.legal.dto import (
     AcceptLegalDocumentsDto,
     LegalRevisionDto,
@@ -16,6 +17,7 @@ __all__ = [
     "AcceptLegalDocumentsUseCase",
     "GetPendingLegalDocumentsUseCase",
     "LegalAcceptanceRecorder",
+    "LegalDocumentTexts",
     "LegalRevisionDto",
     "ListVisibleLegalDocumentsUseCase",
     "PendingLegalDocumentsDto",

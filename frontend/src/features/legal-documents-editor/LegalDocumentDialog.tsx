@@ -14,6 +14,7 @@ import {
   draftKey,
   isChanged,
   isValid,
+  textLimit,
   KIND_ICONS,
   textSlot,
   type TextDraft,
@@ -214,6 +215,7 @@ function LegalDocumentDialogBody({ document, locales, canUpdate, canSet, canRemo
               onChange={(next) => setDrafts((prev) => ({ ...prev, [key]: next }))}
               lastReacceptanceAt={slot.own?.last_reacceptance_at ?? null}
               canSet={canSet}
+              limit={textLimit(document.kind)}
             />
           </div>
         </motion.div>
@@ -250,7 +252,7 @@ function LegalDocumentDialogBody({ document, locales, canUpdate, canSet, canRemo
           {(canSet || canUpdate) && (
             <Button
               variant="glassAccent"
-              disabled={(pending.length === 0 && !visibilityChanged) || pending.some(({ item }) => !isValid(item))}
+              disabled={(pending.length === 0 && !visibilityChanged) || pending.some(({ item }) => !isValid(item, document.kind))}
               isLoading={busy}
               onClick={() =>
                 // asked here, not by a switch in the form: below the editor it went unnoticed

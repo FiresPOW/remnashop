@@ -257,6 +257,36 @@ You can find out what data we hold about you, correct or delete it and withdraw 
 its processing. Write to {contacts}.
 """
 
+_RECURRING_TERMS_RU: Final[str] = """\
+## Порядок списаний
+
+Списания выполняются автоматически сохранённым способом оплаты через ЮKassa, без отдельного \
+подтверждения каждого платежа, в сроки и в пределах суммы, указанных выше. Разовая скидка на \
+продления не распространяется. Если стоимость превысит предел или изменятся условия тарифа, \
+автосписания остановятся. Уже отправленный платёж может завершиться позже.
+
+## Отказ от автопродления
+
+Отозвать согласие можно кнопкой «Отключить автопродление» в настройках подписки в боте или в \
+личном кабинете. Отказ прекращает новые попытки списания, оплаченный срок сохраняется. Сохранённый \
+способ оплаты удаляется в срок, указанный выше. Повторное подключение требует нового согласия.
+"""
+
+_RECURRING_TERMS_EN: Final[str] = """\
+## How charges work
+
+Charges are made automatically with the payment method saved with YooKassa, without confirming \
+each one, at the times and up to the amount stated above. One-time discounts do not apply to \
+renewals. If the price exceeds the limit or the plan's terms change, automatic charges stop. A \
+payment already submitted may complete later.
+
+## Withdrawing consent
+
+Withdraw consent with “Disable auto-renewal” in your subscription settings in the bot or the web \
+account. Withdrawal stops new charge attempts; the paid period is kept. The saved payment method \
+is deleted within the period stated above. Reconnecting requires fresh consent.
+"""
+
 LEGAL_TEMPLATES: Final[tuple[LegalTemplateDto, ...]] = (
     LegalTemplateDto(
         kind=LegalDocumentKind.OFFER, locale=Locale.RU, title="Публичная оферта", body=_OFFER_RU
@@ -287,5 +317,17 @@ LEGAL_TEMPLATES: Final[tuple[LegalTemplateDto, ...]] = (
         locale=Locale.EN,
         title="Privacy policy",
         body=_PRIVACY_POLICY_EN,
+    ),
+    LegalTemplateDto(
+        kind=LegalDocumentKind.RECURRING_TERMS,
+        locale=Locale.RU,
+        title="Условия автоплатежей",
+        body=_RECURRING_TERMS_RU,
+    ),
+    LegalTemplateDto(
+        kind=LegalDocumentKind.RECURRING_TERMS,
+        locale=Locale.EN,
+        title="Auto-renewal terms",
+        body=_RECURRING_TERMS_EN,
     ),
 )

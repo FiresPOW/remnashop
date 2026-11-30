@@ -21,6 +21,9 @@ from app.telegram.routers.subscriptions.getters import (
     subscriptions_list_getter,
 )
 from app.telegram.routers.subscriptions.handlers import (
+    on_auto_renew,
+    on_auto_renew_off_step,
+    on_auto_renew_terms,
     on_device_name_input,
     on_device_selected,
     on_subscription_selected,
@@ -52,6 +55,47 @@ subscriptions_list = Window(
 subscription_card = Window(
     DynamicMedia("banner", when="banner"),
     Format("{window_text}"),
+    Button(
+        Format("{auto_renew_text}"),
+        style=LabelIcon("auto_renew_text"),
+        id="auto_renew_off",
+        on_click=on_auto_renew_off_step,
+        when="auto_renew_off",
+    ),
+    Button(
+        Format("{auto_renew_keep_text}"),
+        style=LabelIcon("auto_renew_keep_text"),
+        id="auto_renew_keep",
+        on_click=on_auto_renew_off_step,
+        when="auto_renew_confirm_off",
+    ),
+    Button(
+        Format("{auto_renew_off_confirm_text}"),
+        style=LabelIcon("auto_renew_off_confirm_text"),
+        id="auto_renew_off_confirm",
+        on_click=on_auto_renew,
+        when="auto_renew_confirm_off",
+    ),
+    # a ListGroup hands its buttons {"data": <window data>, "item": ...}
+    ListGroup(
+        Button(
+            Format("{data[auto_renew_text]}"),
+            style=LabelIcon("data", "auto_renew_text"),
+            id="auto_renew_on",
+            on_click=on_auto_renew,
+        ),
+        id="renew_consent",
+        item_id_getter=lambda item: item["id"],
+        items="auto_renew_choices",
+        when="auto_renew_on",
+    ),
+    Button(
+        Format("{auto_renew_terms_text}"),
+        style=LabelIcon("auto_renew_terms_text"),
+        id="auto_renew_terms",
+        on_click=on_auto_renew_terms,
+        when="auto_renew_terms",
+    ),
     ConfigKeyboard(window_key="subscriptions.card"),
     parse_mode=ParseMode.HTML,
     state=Subscriptions.CARD,

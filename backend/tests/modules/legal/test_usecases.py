@@ -118,6 +118,26 @@ async def test_set_text_counts_title_in_limit(
         assert err.value.code == ErrorCode.LEGAL_TEXT_TOO_LONG
 
 
+async def test_the_terms_document_leaves_room_for_the_purchase_figures(
+    owner: UserDto,
+    legal_repository: LegalRepository,
+    translation_repository: TranslationRepository,
+    uow: UnitOfWork,
+) -> None:
+    await translation_repository.add_active_locale(Locale.EN)
+    use_case = _set_use_case(
+        legal_repository, translation_repository, uow, RecordingEventPublisher()
+    )
+    # fits any other document, not one sent after the figures
+    body = "x" * (LIMIT - 4 - len("Terms"))
+    await use_case(owner, _set(title="Terms", body=body))
+    with pytest.raises(ValidationError) as err:
+        await use_case(
+            owner, _set(title="Terms", body=body, kind=LegalDocumentKind.RECURRING_TERMS)
+        )
+    assert err.value.code == ErrorCode.LEGAL_TEXT_TOO_LONG
+
+
 @pytest.mark.parametrize(("title", "body"), [(" ", "text"), ("Offer", "  ")])
 async def test_set_text_refuses_blank_title_or_body(
     legal_repository: LegalRepository,

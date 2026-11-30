@@ -137,6 +137,7 @@ btn-legal =
     .OFFER = Public offer
     .USER_AGREEMENT = User agreement
     .PRIVACY_POLICY = Privacy policy
+    .RECURRING_TERMS = Auto-renewal terms
 
 msg-legal-list = Legal documents. Pick one to read it.
 msg-legal-gate =
@@ -199,6 +200,8 @@ msg-subscription-card =
     • <b>Expires</b>: { $expire_at_local }
     { $grace }
     </blockquote>
+
+    { $auto_renew }
 msg-referrals =
     <b>👥 Invite friends</b>
 
@@ -379,6 +382,7 @@ ntf-purchase =
     .limit-reached = ❌ You've reached the subscription limit.
     .method-unavailable = ❌ This payment method is unavailable right now.
     .discount-used = ⚠️ The discount has already been used — check the new price.
+    .price-changed = ⚠️ The price has changed — pick the duration again to see the new total.
     .failed = ❌ Couldn't create the payment. Please try again later.
     .no-plans = ❌ No plans are available.
     .no-methods = ❌ No payment methods are available.
@@ -454,14 +458,42 @@ msg-purchase-confirm =
     { $plan_changed_notice }
 
     { $terms_notice }
+
+    { $recurring_notice }
 frg-purchase-change-unlimited-notice = { $kind ->
         [credit] <i>⚠️ Your current subscription will be <u>replaced</u> with the chosen plan. What you paid for your current unlimited subscription is already taken off the price.</i>
        *[other] <i>⚠️ Your current subscription will be <u>replaced</u> with the chosen plan. The unused part of your payment <u>is not carried over</u>.</i>
     }
 frg-purchase-change-credit-days-notice = <i>⚠️ Your current subscription will be <u>replaced</u> with the chosen plan. The unused part of your payment adds <b>{ $days }</b> to the new term.</i>
 frg-purchase-terms-notice = <i>By paying you accept the terms — /terms</i>
+frg-subscription-recurring = <b>Auto-renewal on</b>
+frg-subscription-recurring-off = <b>Auto-renewal off</b>
+frg-subscription-recurring-paused = <b>Auto-renewal paused</b>
+btn-recurring =
+    .consent-off = Auto-renewal: off
+    .consent-off-icon = ⬜
+    .consent-on = Auto-renewal: on
+    .consent-on-icon = ✅
+    .terms = Auto-renewal terms
+    .terms-icon = 📄
+    .enable = Auto-renewal: off
+    .enable-icon = ⬜
+    .disable = Auto-renewal: on
+    .disable-icon = ✅
+    .keep = Keep auto-renewal
+    .keep-icon = ✅
+    .disable-anyway = Turn off anyway
+    .disable-anyway-icon = ❌
+ntf-recurring =
+    .consent-required = Consent to auto-renewal to pay with YooKassa, or choose another payment method.
+    .terms-changed = Payment or renewal terms changed. Select a duration and confirm your consent again.
+    .payment-in-progress = An automatic renewal payment for this subscription is already in progress. Wait for its result instead of paying again.
+    .enabled = Auto-renewal enabled.
+    .disabled = Auto-renewal disabled. No new charges will be sent; a payment already submitted may still complete.
+    .unavailable = Auto-renewal is unavailable. Pay for the subscription with YooKassa or contact support.
 msg-purchase-pay = Your order is ready. Tap the button below to pay.
 msg-purchase-link-choice = You already have a { $plan_name } subscription. Renew it or buy another one?
+msg-purchase-new-choice = You already have a paid subscription. Are you sure you want to buy another one instead of renewing it?
 
 btn-purchase =
     .duration = { $period } — { $is_free ->
@@ -485,6 +517,10 @@ btn-purchase =
     .link-renew-icon = 🔄
     .link-new = Buy a new one
     .link-new-icon = 💸
+    .confirm-new = Yes, buy a new one
+    .confirm-new-icon = ✅
+    .cancel-new = Cancel
+    .cancel-new-icon = ❌
 
 msg-payment-result-success =
     <b>✅ Payment successful!</b>
@@ -684,3 +720,21 @@ inline-invite =
 btn-inline-invite =
     .start = Join
     .start-icon = 🚀
+
+frg-purchase-recurring-required = This payment method works only with auto-renewal: turn it on to pay.
+
+frg-subscription-recurring-retrying = <b>Auto-payment failed</b>
+frg-subscription-recurring-keep =
+    <b>Turn off auto-renewal?</b>
+    While auto-renewal is on, the subscription renews by itself — no need to watch the date, and a notice with the amount comes before each charge.
+    Without it, access ends on { $expire_at } unless you renew by hand.
+frg-subscription-recurring-pending = <b>Auto-payment is processing</b>. Waiting for the bank to confirm. Turning off auto-renewal won't cancel this payment, only the next ones.
+frg-subscription-recurring-in-flight = <b>Auto-payment is processing</b>. Waiting for the bank to confirm. Turning off auto-renewal won't cancel this payment, only the next ones.
+frg-subscription-recurring-reason = Reason: { $reason }.
+frg-subscription-recurring-next-retry = We will try again on { $when }. You don't have to wait: renew the subscription by hand.
+frg-subscription-recurring-next-payment = Next payment: { $when }.
+frg-subscription-recurring-next-check = Next payment check: { $when }.
+
+frg-purchase-recurring-preserved = A one-time payment does not cancel auto-renewal you turned on earlier. You can turn it off on the subscription card.
+
+frg-purchase-recurring-plan-change = Changing the plan turns off auto-renewal of the previous subscription. The new plan needs separate consent.

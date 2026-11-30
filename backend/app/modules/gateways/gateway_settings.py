@@ -1,4 +1,4 @@
-from typing import Final, NewType, Optional, Self
+from typing import Any, Final, Literal, Mapping, NewType, Optional, Self, cast
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
 from pydantic.config import JsonDict
@@ -30,6 +30,10 @@ def _grouped(
     }
 
 
+# field metadata read by the dashboard catalog: hide the field while another one holds this value
+HIDDEN_WHEN_KEY: Final[str] = "hidden_when"
+
+
 class GatewaySettings(BaseModel):
     """A gateway's dashboard fields; the dashboard catalog is built from them."""
 
@@ -55,6 +59,63 @@ class GatewaySettings(BaseModel):
 
 class TelegramStarsSettings(GatewaySettings):
     require_paid_purchase: bool = False
+
+
+YooKassaPaymentMode = Literal["single", "recurring", "both"]
+
+
+def yookassa_payment_mode(values: dict[str, Any]) -> YooKassaPaymentMode:
+    mode = values.get("payment_mode")
+    if mode is not None:
+        return (
+            cast(YooKassaPaymentMode, mode) if mode in {"single", "recurring", "both"} else "single"
+        )
+    return "single"
+
+
+def yookassa_recurring_enabled(values: dict[str, Any]) -> bool:
+    return yookassa_payment_mode(values) != "single"
+
+
+def yookassa_recurring_required(values: dict[str, Any]) -> bool:
+    return yookassa_payment_mode(values) == "recurring"
+
+
+def yookassa_recurring_prechecked(values: dict[str, Any]) -> bool:
+    return (
+        yookassa_recurring_enabled(values) and values.get("recurring_consent_prechecked") == "true"
+    )
+
+
+# auto-renewal timings a shop may tune: default, minimum, maximum
+RECURRING_TIMINGS: Final[dict[str, tuple[int, int, int]]] = {
+    "recurring_lead_hours": (24, 0, 24),
+    "recurring_retry_minutes": (5, 1, 60),
+    "recurring_max_overdue_hours": (96, 1, 168),
+    "recurring_notice_lead_hours": (48, 0, 168),
+}
+
+
+def recurring_timing(values: Mapping[str, Any], key: str) -> int:
+    """A timing in effect: the stored value within its bounds, or the default."""
+    default, low, high = RECURRING_TIMINGS[key]
+    raw = values.get(key)
+    try:
+        number = int(str(raw).strip()) if raw not in (None, "") else default
+    except ValueError:
+        number = default
+    return min(max(number, low), high)
+
+
+def recurring_notice_precedes_charge(values: Mapping[str, Any]) -> bool:
+    # a notice later than the charge would arrive with the money already gone
+    return recurring_timing(values, "recurring_notice_lead_hours") >= recurring_timing(
+        values, "recurring_lead_hours"
+    )
+
+
+def _recurring_timing() -> Any:
+    return Field(default=None, json_schema_extra={HIDDEN_WHEN_KEY: ["payment_mode", "single"]})
 
 
 class YooKassaSettings(GatewaySettings):
@@ -83,10 +144,23 @@ class YooKassaSettings(GatewaySettings):
     relay_forward_secret: Optional[SecretStr] = Field(
         None, json_schema_extra=_grouped("relay_enabled")
     )
+    payment_mode: YooKassaPaymentMode = "single"
+    # the shop's call: the customer still sees the box and may untick it
+    recurring_consent_prechecked: bool = Field(
+        False, json_schema_extra={HIDDEN_WHEN_KEY: ["payment_mode", "single"]}
+    )
+    recurring_lead_hours: Optional[NumericStr] = _recurring_timing()
+    recurring_retry_minutes: Optional[NumericStr] = _recurring_timing()
+    recurring_max_overdue_hours: Optional[NumericStr] = _recurring_timing()
+    recurring_notice_lead_hours: Optional[NumericStr] = _recurring_timing()
 
     @property
     def splits_channels(self) -> bool:
         return self.cabinet_shop_enabled and not self.relay_enabled
+
+    @property
+    def recurring_enabled(self) -> bool:
+        return self.payment_mode != "single"
 
     @model_validator(mode="after")
     def _require_active_fields(self) -> Self:
@@ -131,7 +205,10 @@ class CryptomusSettings(GatewaySettings):
     currency: Optional[str] = None
 
 
-class HeleketSettings(CryptomusSettings): ...
+class HeleketSettings(CryptomusSettings):
+    # api.heleket.com doesn't resolve from some hosts; blank keeps it.
+    # No SSRF guard: only an admin with GATEWAYS_UPDATE sets it
+    api_url: Optional[HttpsUrlStr] = None
 
 
 class CryptoPaySettings(GatewaySettings):

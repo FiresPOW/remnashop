@@ -8,16 +8,29 @@ from dishka.integrations.aiogram_dialog import inject
 from fluentogram import TranslatorHub, TranslatorRunner
 
 from app.core.constants import USER_KEY
-from app.core.enums import Currency, DiscountSource, PurchaseChannel, PurchaseType
+from app.core.enums import (
+    Currency,
+    DiscountSource,
+    LegalDocumentKind,
+    PurchaseChannel,
+    PurchaseType,
+)
 from app.core.exceptions import AppError
 from app.modules.legal import ListVisibleLegalDocumentsUseCase
+from app.modules.recurring_payments import (
+    GetCheckoutRecurringTermsUseCase,
+    GetOwnRecurringPaymentDto,
+    GetOwnRecurringPaymentUseCase,
+)
 from app.modules.subscriptions import (
     CatalogPlanDto,
     ListActivePlansUseCase,
     ListOwnSubscriptionsUseCase,
     SubscriptionDto,
 )
-from app.modules.transactions import QuoteCheckoutUseCase
+from app.modules.transactions import (
+    QuoteCheckoutUseCase,
+)
 from app.modules.users import UserDto
 from app.telegram.dialogs.context import selected_subscription_id
 from app.telegram.dialogs.rendering import (
@@ -32,11 +45,17 @@ from app.telegram.i18n import (
     format_price,
     get_translator,
 )
+from app.telegram.recurring import consent_callback_id
 from app.telegram.routers.purchase.handlers import (
     PAYMENT_URL_KEY,
     PLAN_CODE_KEY,
+    RECURRING_ACCEPTED_KEY,
+    RECURRING_DECLINED_KEY,
+    RECURRING_TERMS_KEY,
     catalog_query,
+    checkout_data,
     checkout_quoter,
+    clear_recurring_choice,
     plans_for,
     price_in,
     selected_plan,
@@ -316,6 +335,8 @@ async def confirm_getter(
     list_active_plans: FromDishka[ListActivePlansUseCase],
     list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
+    get_recurring_terms: FromDishka[GetCheckoutRecurringTermsUseCase],
+    get_own_recurring_payment: FromDishka[GetOwnRecurringPaymentUseCase],
     i18n: FromDishka[TranslatorHub],
     **kwargs: Any,
 ) -> dict[str, Any]:
@@ -324,7 +345,10 @@ async def confirm_getter(
     user: UserDto = dialog_manager.middleware_data[USER_KEY]
     documents = await list_visible_legal_documents.execute(PurchaseChannel.BOT, user.language)
     terms_notice = (
-        TrustedHtml(render_window_text(runner, "frg-purchase-terms-notice")) if documents else ""
+        TrustedHtml(render_window_text(runner, "frg-purchase-terms-notice"))
+        # paying accepts these; the auto-renewal terms only with their own consent
+        if any(d.kind is not LegalDocumentKind.RECURRING_TERMS for d in documents)
+        else ""
     )
     catalog = await list_active_plans(user, catalog_query(dialog_manager))
     plan = selected_plan(catalog, data)
@@ -333,6 +357,44 @@ async def confirm_getter(
     # an empty value drops its line, as for a plan gone from the catalog
     traffic_limit: object = plan.traffic_limit if plan is not None else ""
     device_limit: object = plan.device_limit if plan is not None else ""
+    terms = None
+    prechecked = False
+    if data.get("recurring_available") and plan is not None:
+        try:
+            offer = await get_recurring_terms(user, checkout_data(dialog_manager))
+            terms, prechecked = offer.terms, offer.prechecked
+        except AppError:
+            terms = None
+    previous = data.get(RECURRING_TERMS_KEY, {})
+    if terms is None or previous.get("terms_id") != terms.terms_id:
+        clear_recurring_choice(data)
+    if terms is not None:
+        data[RECURRING_TERMS_KEY] = terms.model_dump(mode="json")
+        data["prices"][data["currency"]] = str(terms.initial_amount)
+        data.setdefault("base_prices", {})[data["currency"]] = str(terms.amount_limit)
+        if prechecked and not data.get(RECURRING_DECLINED_KEY):
+            # the shop starts the box ticked: these terms, until the customer unticks it
+            data.setdefault(RECURRING_ACCEPTED_KEY, terms.terms_id)
+    accepted = bool(terms and data.get(RECURRING_ACCEPTED_KEY) == terms.terms_id)
+    notices = [html.escape(terms.summary)] if terms else []
+    if data.get("recurring_required") and Decimal(data["prices"][data["currency"]]) > 0:
+        notices.append(render_window_text(runner, "frg-purchase-recurring-required"))
+    if (
+        renewed is not None
+        and purchase_type in {PurchaseType.RENEW, PurchaseType.CHANGE}
+        and not accepted
+        and not data.get("recurring_required")
+    ):
+        current_recurring = await get_own_recurring_payment(
+            user, GetOwnRecurringPaymentDto(subscription_id=renewed.id, channel=PurchaseChannel.BOT)
+        )
+        if current_recurring.enabled and not current_recurring.customer_disabled:
+            key = (
+                "frg-purchase-recurring-plan-change"
+                if purchase_type is PurchaseType.CHANGE
+                else "frg-purchase-recurring-preserved"
+            )
+            notices.append(render_window_text(runner, key))
     return {
         "window_text": render_window_text(
             runner,
@@ -355,7 +417,19 @@ async def confirm_getter(
             type_notice=_type_notice(runner, purchase_type, data),
             plan_changed_notice=_plan_changed_notice(runner, plan, renewed) if plan else "",
             terms_notice=terms_notice,
+            # the summary, then each warning after a blank line
+            recurring_notice=TrustedHtml("\n\n".join(notices)),
         ),
+        "recurring_choices": [{"id": consent_callback_id(terms.terms_id)}] if terms else [],
+        "recurring_on": terms is not None and not accepted,
+        "recurring_off": accepted,
+        "recurring_terms": terms is not None,
+        "can_pay": not data.get("recurring_required", False)
+        or accepted
+        or Decimal(data["prices"][data["currency"]]) == 0,
+        "recurring_on_text": label_with_icon(runner, "btn-recurring.consent-off"),
+        "recurring_off_text": label_with_icon(runner, "btn-recurring.consent-on"),
+        "recurring_terms_text": label_with_icon(runner, "btn-recurring.terms"),
         "pay_text": label_with_icon(runner, "btn-purchase.pay"),
         "back_text": label_with_icon(
             runner,
@@ -424,4 +498,18 @@ async def link_choice_getter(
         "new_text": label_with_icon(runner, "btn-purchase.link-new") if plan is not None else "",
         "has_plan": plan is not None,
         "menu_text": label_with_icon(runner, "btn-purchase.menu"),
+    }
+
+
+@inject
+async def new_choice_getter(
+    dialog_manager: DialogManager,
+    i18n: FromDishka[TranslatorHub],
+    **kwargs: Any,
+) -> dict[str, Any]:
+    runner = _runner(dialog_manager, i18n)
+    return {
+        "window_text": render_window_text(runner, "msg-purchase-new-choice"),
+        "confirm_text": label_with_icon(runner, "btn-purchase.confirm-new"),
+        "cancel_text": label_with_icon(runner, "btn-purchase.cancel-new"),
     }

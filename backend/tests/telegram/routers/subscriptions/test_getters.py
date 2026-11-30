@@ -1,13 +1,20 @@
 from datetime import datetime, timezone
+from decimal import Decimal
+from types import SimpleNamespace
 from typing import Any, Optional
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+import app.telegram.routers.subscriptions.getters as getters
+import app.telegram.routers.subscriptions.handlers as handlers
 from app.core.constants import USER_KEY
 from app.core.enums import Locale, SubscriptionStatus
 from app.modules.dialogs import catalog
 from app.modules.dialogs.flows.menu import register_menu_metadata
+from app.modules.recurring_payments import (
+    RecurringPaymentStateDto,
+)
 from app.modules.settings import CabinetAuthSettingsDto
 from app.modules.subscriptions import DeviceDto
 from app.telegram.dialogs.context import (
@@ -16,14 +23,21 @@ from app.telegram.dialogs.context import (
     menu_flags,
     selected_subscription_id,
 )
-from app.telegram.dialogs.rendering import UNAVAILABLE_BUTTONS_KEY
+from app.telegram.dialogs.rendering import UNAVAILABLE_BUTTONS_KEY, label_with_icon
+from app.telegram.i18n import build_translator_hub
+from app.telegram.routers.subscriptions.dialog import subscription_card
 from app.telegram.routers.subscriptions.getters import (
     DEVICE_HAS_NAME_KEY,
     DEVICE_TITLE_KEY,
+    _auto_renew_block,
     device_confirm_delete_getter,
     device_getter,
 )
-from app.telegram.routers.subscriptions.handlers import SELECTED_HWID_KEY
+from app.telegram.routers.subscriptions.handlers import (
+    AUTO_RENEW_CONFIRM_OFF_KEY,
+    SELECTED_HWID_KEY,
+)
+from tests.seeded_translations import seeded_fluent_source
 
 
 @pytest.fixture(autouse=True)
@@ -215,6 +229,212 @@ async def test_a_trial_is_not_offered_to_an_owner_of_a_subscription() -> None:
     assert owner["trial_available"] is False
     assert owner["trial_paid_available"] is False
     assert owner["subscriptions_count"] == 1
+
+
+@pytest.mark.parametrize(
+    ("enabled", "current", "accepted", "expected"),
+    [
+        (False, "Current terms before consent", None, "Current terms before consent"),
+        (True, "Changed terms", "Accepted terms", "Accepted terms"),
+        (False, None, "Accepted paused terms", "Accepted paused terms"),
+    ],
+)
+async def test_subscription_terms_can_be_read_before_enabling_and_while_paused(
+    monkeypatch,
+    enabled,
+    current,
+    accepted,
+    expected,
+):
+    manager = MagicMock()
+    manager.middleware_data = {USER_KEY: _user()}
+    manager.dialog_data = {SELECTED_SUBSCRIPTION_KEY: 7}
+    manager.start_data = {}
+    state = SimpleNamespace(
+        enabled=enabled,
+        terms=SimpleNamespace(text=current) if current else None,
+        accepted_terms=SimpleNamespace(text=accepted) if accepted else None,
+    )
+    hub = MagicMock()
+    hub.get_translator_by_locale.return_value = MagicMock(get=lambda key, **kwargs: key)
+    sent = AsyncMock()
+    monkeypatch.setattr(handlers, "send_recurring_terms", sent)
+    await handlers.on_auto_renew_terms.__dishka_orig_func__(
+        AsyncMock(),
+        MagicMock(),
+        manager,
+        get_own_recurring_payment=AsyncMock(return_value=state),
+        list_visible_legal_documents=None,
+        i18n=hub,
+        redis=None,
+    )
+    assert sent.await_args.args[5] == expected
+
+
+def test_retry_notice_shows_the_reason_and_actual_next_attempt():
+    hub = build_translator_hub([Locale.RU], {Locale.RU: seeded_fluent_source(Locale.RU)}, Locale.RU)
+    state = RecurringPaymentStateDto(
+        subscription_id=1,
+        enabled=True,
+        available=True,
+        retrying=True,
+        next_retry_at=datetime(2026, 11, 15, 13, 0, tzinfo=timezone.utc),
+        amount_limit=Decimal("500"),
+        currency="RUB",
+        duration_days=30,
+        last_error="insufficient_funds",
+    )
+    text = _auto_renew_block(state, hub.get_translator_by_locale(Locale.RU.value))
+    assert "Автоплатёж не прошёл" in text
+    assert "недостаточно средств" in text
+    assert "15.11.2026 13:00." in text
+    assert "продлить подписку вручную" in text
+
+
+async def test_paused_subscription_keeps_the_withdrawal_button(monkeypatch):
+    user = _user()
+    subscription = _subscription(7, "https://example.test/subscription")
+    subscription.expire_at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    subscription.grace_until = None
+    manager = MagicMock()
+    manager.middleware_data = {USER_KEY: user}
+    manager.dialog_data = {SELECTED_SUBSCRIPTION_KEY: subscription.id}
+    manager.start_data = {}
+    state = RecurringPaymentStateDto(
+        subscription_id=subscription.id,
+        enabled=False,
+        available=False,
+        can_disable=True,
+        paused=True,
+        last_error="payment_status_unknown",
+    )
+    monkeypatch.setattr(
+        getters, "build_condition_data", AsyncMock(return_value={"subscription": subscription})
+    )
+    monkeypatch.setattr(getters, "window_banner", AsyncMock(return_value=None))
+    monkeypatch.setattr(getters, "render_dialog_buttons", AsyncMock(return_value=[]))
+    monkeypatch.setattr(getters, "render_window_text", lambda *args, **kwargs: "Subscription")
+    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    result = await getters.subscription_card_getter.__dishka_orig_func__(
+        manager,
+        config=MagicMock(),
+        get_banner=AsyncMock(),
+        list_own_subscriptions=AsyncMock(return_value=[subscription]),
+        get_available_trial=AsyncMock(),
+        get_cabinet_auth_settings=AsyncMock(),
+        i18n=hub,
+        dialog_config_cache=MagicMock(),
+        get_own_recurring_payment=AsyncMock(return_value=state),
+        list_visible_legal_documents=None,
+    )
+    assert result["auto_renew_off"] is True and result["auto_renew_on"] is False
+    runner = hub.get_translator_by_locale(Locale.EN.value)
+    assert result["auto_renew_text"].text == label_with_icon(runner, "btn-recurring.disable").text
+
+
+@pytest.mark.parametrize("can_disable", [True, False])
+async def test_the_card_asks_to_keep_auto_renewal_before_turning_it_off(monkeypatch, can_disable):
+    user = _user()
+    subscription = _subscription(7, "https://example.test/subscription")
+    subscription.expire_at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    subscription.grace_until = None
+    manager = MagicMock()
+    manager.middleware_data = {USER_KEY: user}
+    manager.dialog_data = {
+        SELECTED_SUBSCRIPTION_KEY: subscription.id,
+        AUTO_RENEW_CONFIRM_OFF_KEY: True,
+    }
+    manager.start_data = {}
+    state = RecurringPaymentStateDto(
+        subscription_id=subscription.id, enabled=True, available=True, can_disable=can_disable
+    )
+    rendered: list[str] = []
+    monkeypatch.setattr(
+        getters, "build_condition_data", AsyncMock(return_value={"subscription": subscription})
+    )
+    monkeypatch.setattr(getters, "window_banner", AsyncMock(return_value=None))
+    monkeypatch.setattr(getters, "render_dialog_buttons", AsyncMock(return_value=[]))
+    monkeypatch.setattr(
+        getters, "render_window_text", lambda runner, key, **kwargs: rendered.append(key) or key
+    )
+    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    result = await getters.subscription_card_getter.__dishka_orig_func__(
+        manager,
+        config=MagicMock(),
+        get_banner=AsyncMock(),
+        list_own_subscriptions=AsyncMock(return_value=[subscription]),
+        get_available_trial=AsyncMock(),
+        get_cabinet_auth_settings=AsyncMock(),
+        i18n=hub,
+        dialog_config_cache=MagicMock(),
+        get_own_recurring_payment=AsyncMock(return_value=state),
+    )
+    assert result["auto_renew_confirm_off"] is can_disable
+    assert result["auto_renew_off"] is False
+    assert ("frg-subscription-recurring-keep" in rendered) is can_disable
+    # nothing left to turn off: the question is dropped
+    assert (AUTO_RENEW_CONFIRM_OFF_KEY in manager.dialog_data) is can_disable
+
+
+async def test_a_card_with_auto_renewal_off_draws_its_enable_button(monkeypatch):
+    user = _user()
+    subscription = _subscription(7, "https://example.test/subscription")
+    subscription.expire_at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    subscription.grace_until = None
+    manager = MagicMock()
+    manager.middleware_data = {USER_KEY: user}
+    manager.dialog_data = {SELECTED_SUBSCRIPTION_KEY: subscription.id}
+    manager.start_data = {}
+    manager.is_preview.return_value = False
+    manager.current_context.return_value.stack_id = ""
+    manager.current_context.return_value.id = "test"
+    terms = MagicMock(terms_id="a" * 64, summary="Terms summary")
+    state = RecurringPaymentStateDto(
+        subscription_id=subscription.id,
+        enabled=False,
+        available=True,
+        customer_disabled=True,
+        terms=terms,
+    )
+    monkeypatch.setattr(
+        getters, "build_condition_data", AsyncMock(return_value={"subscription": subscription})
+    )
+    monkeypatch.setattr(getters, "window_banner", AsyncMock(return_value=None))
+    monkeypatch.setattr(getters, "render_dialog_buttons", AsyncMock(return_value=[]))
+    monkeypatch.setattr(getters, "render_window_text", lambda *args, **kwargs: "Subscription")
+    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    data = await getters.subscription_card_getter.__dishka_orig_func__(
+        manager,
+        config=MagicMock(),
+        get_banner=AsyncMock(),
+        list_own_subscriptions=AsyncMock(return_value=[subscription]),
+        get_available_trial=AsyncMock(),
+        get_cabinet_auth_settings=AsyncMock(),
+        i18n=hub,
+        dialog_config_cache=MagicMock(),
+        get_own_recurring_payment=AsyncMock(return_value=state),
+    )
+    # the enable button sits in a ListGroup: it must still read the window's data
+    keyboard = await subscription_card.render_kbd(data, manager)
+    labels = [button.text for row in keyboard.inline_keyboard for button in row]
+    assert data["auto_renew_text"].text in labels
+
+
+def test_withdrawal_during_a_sent_payment_says_the_payment_may_complete() -> None:
+    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    state = RecurringPaymentStateDto(
+        subscription_id=7,
+        enabled=False,
+        available=True,
+        customer_disabled=True,
+        payment_pending=True,
+        payment_in_flight=True,
+        amount_limit=Decimal("500"),
+        currency="RUB",
+        duration_days=30,
+    )
+    text = _auto_renew_block(state, hub.get_translator_by_locale(Locale.EN.value))
+    assert "won't cancel this payment" in text
 
 
 def _device(hwid: str, name: Optional[str]) -> DeviceDto:
