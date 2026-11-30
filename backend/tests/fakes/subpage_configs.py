@@ -3,8 +3,10 @@ from typing import Any, Optional
 from uuid import UUID, uuid4
 
 from app.core.exceptions import RemnawavePanelUnavailableError
+from app.modules.connect_guide.branding import ShopBranding
 from app.modules.connect_guide.dto import (
     DEFAULT_PANEL_CONFIG_UUID,
+    PanelBrandingDto,
     PanelConfigRefDto,
     PanelSubpageConfigDto,
 )
@@ -67,3 +69,13 @@ class FakePanelSubpageConfigs(PanelSubpageConfigs):
         if self.unreachable:
             return None
         return self.squads.get(squad)
+
+
+class FakeShopBranding(ShopBranding):
+    """The shop's branding without settings rows: `branding` is what a push writes."""
+
+    def __init__(self, branding: Optional[PanelBrandingDto] = None) -> None:
+        self.branding = branding if branding is not None else PanelBrandingDto()
+
+    async def read(self) -> PanelBrandingDto:
+        return self.branding

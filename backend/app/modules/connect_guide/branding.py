@@ -1,0 +1,58 @@
+import base64
+import re
+from typing import Final, Optional
+
+from app.core.db.uow import UnitOfWork
+from app.core.exceptions import NotFoundError
+from app.modules.connect_guide.dto import PanelBrandingDto
+from app.modules.settings import (
+    AppearanceImageKind,
+    AppearanceTarget,
+    GetPublicAppearanceImageUseCase,
+    SettingsRepository,
+)
+
+# the subscription page sends the whole config to every browser that opens it:
+# a bigger logo stays out
+LOGO_INLINE_MAX_BYTES: Final[int] = 64 * 1024
+# the panel refuses a config whose supportUrl isn't a URL
+_URL: Final[re.Pattern[str]] = re.compile(r"^https?://\S+$")
+
+
+class ShopBranding:
+    """The web cabinet's name and logo and the shop's support link, as the panel config's branding.
+    The logo goes inline as a data URI: a link to it would name the shop's own address."""
+
+    def __init__(
+        self,
+        settings_repository: SettingsRepository,
+        appearance_image: GetPublicAppearanceImageUseCase,
+        uow: UnitOfWork,
+    ) -> None:
+        self._settings_repository = settings_repository
+        self._appearance_image = appearance_image
+        self._uow = uow
+
+    async def read(self) -> PanelBrandingDto:
+        async with self._uow:
+            appearance = await self._settings_repository.get_appearance_settings(
+                AppearanceTarget.CABINET
+            )
+            shop = await self._settings_repository.get_shop_settings()
+        support = shop.support_link
+        return PanelBrandingDto(
+            title=appearance.brand_name,
+            logo_url=await self._logo() if appearance.has_logo else None,
+            support_url=support if support and _URL.match(support) else None,
+        )
+
+    async def _logo(self) -> Optional[str]:
+        try:
+            image = await self._appearance_image.execute(
+                AppearanceTarget.CABINET, AppearanceImageKind.LOGO
+            )
+        except NotFoundError:
+            return None
+        if len(image.data) > LOGO_INLINE_MAX_BYTES:
+            return None
+        return f"data:{image.content_type};base64,{base64.b64encode(image.data).decode()}"

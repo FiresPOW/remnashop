@@ -7,7 +7,7 @@ import pytest
 from app.core.enums import Locale
 from app.modules.connect_guide.catalog import ConnectCatalog
 from app.modules.connect_guide.defaults import DEFAULT_CATALOG
-from app.modules.connect_guide.dto import ImportSkipReason, SkippedItemDto
+from app.modules.connect_guide.dto import ImportSkipReason, PanelBrandingDto, SkippedItemDto
 from app.modules.connect_guide.panel_format import (
     PLATFORM_NAMES,
     from_panel_config,
@@ -290,3 +290,20 @@ def test_import_skip_reason_by_cause() -> None:
     ]
     for button, reason in cases:
         assert [s.reason for s in _imported(button).skipped] == [reason]
+
+
+def test_branding_fills_what_the_shop_has_and_keeps_the_rest() -> None:
+    config = _panel_config()
+    config["brandingSettings"] = {
+        "title": "Panel",
+        "logoUrl": "https://panel/logo.svg",
+        "supportUrl": "https://panel/help",
+    }
+    branding = PanelBrandingDto(title="My VPN", support_url="https://t.me/my_support")
+    result = to_panel_config(config, _catalog(), branding)
+    assert result["brandingSettings"] == {
+        "title": "My VPN",
+        "logoUrl": "https://panel/logo.svg",
+        "supportUrl": "https://t.me/my_support",
+    }
+    assert to_panel_config(config, _catalog())["brandingSettings"] == config["brandingSettings"]
