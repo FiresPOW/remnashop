@@ -72,12 +72,14 @@ export function GatewaySettingsCard({
   const [values, setValues] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
-  const [isSavingChannels, setIsSavingChannels] = useState(false);
+  const [channelsDraft, setChannelsDraft] = useState<GatewayChannels>({});
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
 
   const label = t(`settings.gateways.types.${gateway.type}` as ParseKeys);
+  // channels wait for Save too; the tiles and warnings show the draft
+  const draftGateway = { ...gateway, ...channelsDraft };
   const fieldByKey = new Map(fields.map((field) => [field.key, field]));
   // switches come back in flags, the rest in values
   const stored = (key: string) =>
@@ -108,7 +110,7 @@ export function GatewaySettingsCard({
     .filter(
       (toggle) =>
         !toggle.requires_all_channels ||
-        (gateway.telegram_enabled && gateway.cabinet_enabled) ||
+        (draftGateway.telegram_enabled && draftGateway.cabinet_enabled) ||
         isGroupOn(toggle.key),
     )
     .map((toggle) => ({
@@ -125,7 +127,9 @@ export function GatewaySettingsCard({
   const changedValues = Object.fromEntries(
     Object.entries(values).filter(([key, value]) => value !== stored(key) && (value !== "" || clearable(key))),
   );
-  const dirty = Object.keys(changedValues).length > 0;
+  const settingsDirty = Object.keys(changedValues).length > 0;
+  const channelsDirty = Object.keys(channelsDraft).length > 0;
+  const dirty = settingsDirty || channelsDirty;
   const permissions = usePermissions();
   const canUpdate = permissions.includes("GATEWAYS_UPDATE");
   const canSetChannels = permissions.includes("GATEWAYS_CHANNELS_UPDATE");
@@ -133,7 +137,8 @@ export function GatewaySettingsCard({
   const bothChannels = gateway.telegram_enabled && gateway.cabinet_enabled;
   // both channels in one shop although the gateway could split them (a saved group would)
   const sharedShop =
-    bothChannels &&
+    draftGateway.telegram_enabled &&
+    draftGateway.cabinet_enabled &&
     gateway.is_configured &&
     groups.some((group) => group.toggle.requires_all_channels) &&
     !groups.some((group) => gateway.flags[group.toggle.key]);
@@ -147,8 +152,15 @@ export function GatewaySettingsCard({
 
     setIsSubmitting(true);
     try {
-      onChanged(await updateGatewaySettings(gateway.type, changedValues));
-      setValues({});
+      // two routes with their own permissions: channels go first, kept saved if the rest fails
+      if (channelsDirty) {
+        onChanged(await updateGatewayChannels(gateway.type, channelsDraft));
+        setChannelsDraft({});
+      }
+      if (settingsDirty) {
+        onChanged(await updateGatewaySettings(gateway.type, changedValues));
+        setValues({});
+      }
       toast.success(t("common.saved"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.errors.generic")));
@@ -164,16 +176,14 @@ export function GatewaySettingsCard({
       return value === stored(key) ? rest : { ...prev, [key]: value };
     });
 
-  const handleChannels = async (channels: GatewayChannels) => {
-    setIsSavingChannels(true);
-    try {
-      onChanged(await updateGatewayChannels(gateway.type, channels));
-    } catch (err) {
-      toast.error(getErrorMessage(err, t("common.errors.generic")));
-    } finally {
-      setIsSavingChannels(false);
-    }
-  };
+  const handleChannels = (channels: GatewayChannels) =>
+    setChannelsDraft((prev) => {
+      const next = { ...prev, ...channels };
+      for (const key of ["telegram_enabled", "cabinet_enabled"] as const) {
+        if (next[key] === gateway[key]) delete next[key];
+      }
+      return next;
+    });
 
   const handleToggle = async () => {
     setIsToggling(true);
@@ -381,9 +391,8 @@ export function GatewaySettingsCard({
       panel={
         <>
           <ChannelTiles
-            gateway={gateway}
-            // ignored mid-save rather than disabled: dimming both tiles reads as a flicker
-            onChange={(channels) => !isSavingChannels && void handleChannels(channels)}
+            gateway={draftGateway}
+            onChange={handleChannels}
             disabled={!canSetChannels}
             sharedShop={sharedShop}
           />
@@ -409,7 +418,7 @@ export function GatewaySettingsCard({
               </Collapse>
             </div>
           ))}
-          {fields.length > 0 && canUpdate ? (
+          {(fields.length > 0 && canUpdate) || canSetChannels ? (
             // 4px on the fold-out's 12px gap: 16px above Save, as in a Section's footer
             <div className="mt-1">
               <SaveFooter flush dirty={dirty} saving={isSubmitting} beside={testButton} />
