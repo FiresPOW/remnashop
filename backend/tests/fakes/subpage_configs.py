@@ -49,12 +49,12 @@ class FakePanelSubpageConfigs(PanelSubpageConfigs):
             return None
         return PanelSubpageConfigDto(uuid=uuid, name=row[0], config=deepcopy(row[1]))
 
-    async def clone_default(self, name: str) -> UUID:
+    async def clone_default(self, name: str) -> PanelSubpageConfigDto:
         self._check("clone_default")
         uuid = uuid4()
         default = self.configs.get(DEFAULT_PANEL_CONFIG_UUID, ("", {}))[1]
         self.configs[uuid] = (name, deepcopy(default))
-        return uuid
+        return PanelSubpageConfigDto(uuid=uuid, name=name, config=deepcopy(default))
 
     async def save_config(self, uuid: UUID, name: str, config: dict[str, Any]) -> None:
         self._check("save_config")

@@ -562,7 +562,7 @@ export function ConnectGuideSettingsPage() {
     try {
       const guide = await saveConnectGuide(saved.id, { name: name.trim(), catalog: toCatalog(draft) });
       apply(guide);
-      if (guide.panel_state === "SYNCED") toast.success(t("connectGuide.saved"));
+      if (guide.panel_state === "SYNCED") toast.success(t("connectGuide.pushed"));
       else toast.warning(t("connectGuide.savedNotPushed"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("connectGuide.error")));
@@ -670,8 +670,10 @@ export function ConnectGuideSettingsPage() {
     setIsResetConfirmOpen(false);
     setIsSaving(true);
     try {
-      open(await resetConnectGuide(saved.id));
-      toast.success(t("connectGuide.resetSuccess"));
+      const guide = await resetConnectGuide(saved.id);
+      open(guide);
+      if (guide.panel_state === "SYNCED") toast.success(t("connectGuide.pushed"));
+      else toast.success(t("connectGuide.resetSuccess"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("connectGuide.resetError")));
     } finally {

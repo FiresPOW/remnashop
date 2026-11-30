@@ -216,10 +216,44 @@ async def test_update_keeps_own_name(env: _Env, catalog: ConnectCatalog) -> None
     assert detail.panel_state == PanelState.SYNCED
 
 
+async def test_update_name_taken_during_the_panel_call(env: _Env, catalog: ConnectCatalog) -> None:
+    guide = await env.repository.create("Mine", uuid4(), None, None)
+    list_configs = env.panel.list_configs
+
+    async def racing_list_configs() -> Any:
+        await env.repository.create("Late", uuid4(), None, None)
+        return await list_configs()
+
+    env.panel.list_configs = racing_list_configs
+    with pytest.raises(ConflictError) as raised:
+        await env.update(
+            OWNER, UpdateConnectGuideDto(guide_id=guide.id, name="Late", catalog=catalog)
+        )
+    assert raised.value.code == ErrorCode.CONNECT_GUIDE_NAME_TAKEN
+
+
+@pytest.mark.parametrize("action", ["update", "reset"])
+async def test_save_without_push_permission_leaves_the_panel(
+    env: _Env, catalog: ConnectCatalog, action: str
+) -> None:
+    primary = await env.repository.get_or_create_primary()
+    actor = UserDto(name="owner", role=Role.OWNER, permission_revokes=["CONNECT_GUIDE_PUSH"])
+    before = env.panel.configs[DEFAULT_PANEL_CONFIG_UUID]
+    if action == "update":
+        detail = await env.update(
+            actor, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)
+        )
+        assert detail.catalog == catalog
+    else:
+        detail = await env.reset(actor, primary.id)
+    assert env.panel.configs[DEFAULT_PANEL_CONFIG_UUID] == before
+    assert detail.panel_state == PanelState.CHANGED_IN_PANEL
+
+
 async def test_state_table(env: _Env, catalog: ConnectCatalog) -> None:
     primary = await env.repository.get_or_create_primary()
-    # never pushed: a differing panel config is ours not sent yet, not an edit made there
-    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.NOT_PUSHED
+    # never pushed: the panel holds what the shop never wrote here (an upgraded shop's own Default)
+    assert (await env.get(OWNER, primary.id)).panel_state == PanelState.CHANGED_IN_PANEL
 
     await env.update(
         OWNER, UpdateConnectGuideDto(guide_id=primary.id, name="Default", catalog=catalog)

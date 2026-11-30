@@ -48,8 +48,9 @@ async def test_config_without_an_object_is_missing(redis: Redis) -> None:
 
 async def test_clone_default_renames(redis: Redis) -> None:
     configs = {_DEFAULT: {"name": "Default", "config": {"a": 1}}}
-    uuid = await _panel(redis, configs).clone_default("Premium")
-    assert configs[str(uuid)] == {"name": "Premium", "config": {"a": 1}}
+    clone = await _panel(redis, configs).clone_default("Premium")
+    assert configs[str(clone.uuid)] == {"name": "Premium", "config": {"a": 1}}
+    assert clone.config == {"a": 1}
 
 
 async def test_clone_whose_rename_fails_is_deleted(redis: Redis) -> None:
@@ -67,6 +68,24 @@ async def test_clone_whose_rename_fails_is_deleted(redis: Redis) -> None:
     with pytest.raises(RemnawaveApiError):
         await PanelSubpageConfigs(RemnawaveSDK(client=client), redis).clone_default("Premium")
     assert list(configs) == [_DEFAULT]
+
+
+async def test_clone_cleanup_failure_keeps_the_rename_error(redis: Redis) -> None:
+    configs = {_DEFAULT: {"name": "Default", "config": {"a": 1}}}
+    transport, _, _ = make_fake_remnawave_transport(subpage_configs=configs)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method == "PATCH":
+            return httpx.Response(500, json={"message": "boom"})
+        if request.method == "DELETE":
+            raise RuntimeError("cleanup broke")
+        return cast(httpx.Response, transport.handler(request))
+
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(handler), base_url="http://fake-panel.test/api"
+    )
+    with pytest.raises(RemnawaveApiError):
+        await PanelSubpageConfigs(RemnawaveSDK(client=client), redis).clone_default("Premium")
 
 
 async def test_save_config_replaces_config(redis: Redis) -> None:
@@ -129,6 +148,16 @@ async def test_corrupt_cache_with_panel_down_is_none(redis: Redis) -> None:
     await redis.set(f"{REDIS_KEY_PREFIX}connect_guide:squad_configs", "not json")
     client = httpx.AsyncClient(
         transport=httpx.MockTransport(lambda request: httpx.Response(500)),
+        base_url="http://fake-panel.test/api",
+    )
+    panel = PanelSubpageConfigs(RemnawaveSDK(client=client), redis)
+    assert await panel.config_for_squad(uuid4()) is None
+
+
+async def test_squad_map_unparseable_answer_is_none(redis: Redis) -> None:
+    await redis.delete(f"{REDIS_KEY_PREFIX}connect_guide:squad_configs")
+    client = httpx.AsyncClient(
+        transport=httpx.MockTransport(lambda request: httpx.Response(200, json={"odd": 1})),
         base_url="http://fake-panel.test/api",
     )
     panel = PanelSubpageConfigs(RemnawaveSDK(client=client), redis)

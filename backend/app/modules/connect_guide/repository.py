@@ -134,7 +134,16 @@ class ConnectGuideRepository:
             raise NotFoundError(f"Connect guide '{guide_id}' not found", code=ErrorCode.NOT_FOUND)
         row.name = name
         row.catalog = self._dump(catalog)
-        await self.session.flush()
+        try:
+            await self.session.flush()
+        except IntegrityError as error:
+            # a parallel rename or create won the race past the caller's check
+            if constraint_name(error) == "ux_connect_guides_name":
+                raise ConflictError(
+                    f"Connect guide name '{name}' is taken",
+                    code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
+                ) from error
+            raise
         return self._to_dto(row)
 
     async def set_pushed_hash(self, guide_id: int, pushed_hash: str) -> None:

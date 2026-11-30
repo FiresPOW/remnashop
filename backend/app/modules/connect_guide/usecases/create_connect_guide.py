@@ -14,6 +14,7 @@ from app.modules.connect_guide.dto import (
 )
 from app.modules.connect_guide.events import ConnectGuideChangedEvent
 from app.modules.connect_guide.panel import PanelSubpageConfigs
+from app.modules.connect_guide.panel_format import platforms_hash
 from app.modules.connect_guide.panel_sync import GuidePanelSync
 from app.modules.connect_guide.repository import ConnectGuideRepository
 
@@ -50,10 +51,12 @@ class CreateConnectGuideUseCase(UseCase[CreateConnectGuideDto, ConnectGuideDetai
                 f"Panel config name '{data.name}' is taken",
                 code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
             )
-        uuid = await self._panel.clone_default(data.name)
+        clone = await self._panel.clone_default(data.name)
+        uuid = clone.uuid
         try:
             async with self._uow:
-                guide = await repository.create(data.name, uuid, None, None)
+                # the clone's own platforms: a failed first push reads as not pushed yet
+                guide = await repository.create(data.name, uuid, None, platforms_hash(clone.config))
                 await self._event_publisher.publish(
                     ConnectGuideChangedEvent(actor=actor, action="create", guide_id=guide.id)
                 )

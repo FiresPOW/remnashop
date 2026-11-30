@@ -9,11 +9,17 @@ down_revision: Union[str, None] = "1047"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
-# the guide detail and the switch moved off these: whoever had, lacked or was scoped to the old one
-# keeps the same reach over the new one
-_SPLIT_PERMISSIONS: Final[dict[str, str]] = {
-    "CONNECT_GUIDE_VIEW": "CONNECT_GUIDE_DETAIL_VIEW",
-    "CONNECT_GUIDE_MANAGE": "CONNECT_GUIDE_SETTINGS_MANAGE",
+# routes moved off these: whoever had, lacked or was scoped to the old one keeps the same reach
+# over each new one
+_SPLIT_PERMISSIONS: Final[dict[str, list[str]]] = {
+    "CONNECT_GUIDE_VIEW": ["CONNECT_GUIDE_DETAIL_VIEW", "CONNECT_GUIDE_PANEL_CONFIGS_VIEW"],
+    "CONNECT_GUIDE_MANAGE": [
+        "CONNECT_GUIDE_SETTINGS_MANAGE",
+        "CONNECT_GUIDE_CREATE",
+        "CONNECT_GUIDE_LINK",
+        "CONNECT_GUIDE_DELETE",
+        "CONNECT_GUIDE_PUSH",
+    ],
 }
 _PERMISSION_COLUMNS: Final[tuple[tuple[str, str], ...]] = (
     ("users", "permission_grants"),
@@ -24,13 +30,15 @@ _SPLIT_UP: Final[list[str]] = [
     f"UPDATE {table} SET {column} = {column} || '[\"{new}\"]'::jsonb "
     f"WHERE {column} @> '[\"{old}\"]'::jsonb AND NOT {column} @> '[\"{new}\"]'::jsonb"
     for table, column in _PERMISSION_COLUMNS
-    for old, new in _SPLIT_PERMISSIONS.items()
+    for old, news in _SPLIT_PERMISSIONS.items()
+    for new in news
 ]
 # the new permissions exist only since this revision
 _SPLIT_DOWN: Final[list[str]] = [
     f"UPDATE {table} SET {column} = {column} - '{new}' WHERE {column} @> '[\"{new}\"]'::jsonb"
     for table, column in _PERMISSION_COLUMNS
-    for new in _SPLIT_PERMISSIONS.values()
+    for news in _SPLIT_PERMISSIONS.values()
+    for new in news
 ]
 
 

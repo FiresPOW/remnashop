@@ -5,7 +5,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError
 from app.core.ports import EventPublisher
-from app.core.security.permissions import Permission
+from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.modules.connect_guide.dto import (
     PRIMARY_GUIDE_NAME,
@@ -63,11 +63,21 @@ class UpdateConnectGuideUseCase(UseCase[UpdateConnectGuideDto, ConnectGuideDetai
                 code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
             )
         async with self._uow:
+            # a parallel rename may have taken the name during the panel call
+            same_name = await repository.find_by_name(data.name)
+            if same_name is not None and same_name.id != current.id:
+                raise ConflictError(
+                    f"Connect guide name '{data.name}' is taken",
+                    code=ErrorCode.CONNECT_GUIDE_NAME_TAKEN,
+                )
             guide = await repository.update(data.guide_id, data.name, data.catalog)
             await self._event_publisher.publish(
                 ConnectGuideChangedEvent(actor=actor, action="update", guide_id=guide.id)
             )
-        panel_state = await self._guide_panel_sync.try_push(guide)
+        if PermissionPolicy.has_permission(actor, Permission.CONNECT_GUIDE_PUSH):
+            panel_state = await self._guide_panel_sync.try_push(guide)
+        else:
+            panel_state = await self._guide_panel_sync.state(guide)
         async with self._uow:
             guide = await repository.get_by_id(guide.id)
         logger.info(f"{actor.log} Updated connect guide '{guide.id}'")

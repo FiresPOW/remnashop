@@ -63,3 +63,12 @@ async def test_create_race_is_a_conflict(session: AsyncSession, same: str, code:
             "Mine" if same == "name" else "Other", uuid if same == "uuid" else uuid4(), None, None
         )
     assert raised.value.code == code
+
+
+async def test_rename_race_is_a_conflict(session: AsyncSession) -> None:
+    repository = ConnectGuideRepository(session)
+    await repository.create("Taken", uuid4(), None, None)
+    guide = await repository.create("Mine", uuid4(), None, None)
+    with pytest.raises(ConflictError) as raised:
+        await repository.update(guide.id, "Taken", None)
+    assert raised.value.code == ErrorCode.CONNECT_GUIDE_NAME_TAKEN

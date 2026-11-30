@@ -15,6 +15,15 @@ _MIGRATION: Final[ModuleType] = importlib.import_module(
     "app.core.db.migrations.versions.1048_connect_guides"
 )
 
+_VIEW_SPLIT: Final[list[str]] = ["CONNECT_GUIDE_DETAIL_VIEW", "CONNECT_GUIDE_PANEL_CONFIGS_VIEW"]
+_MANAGE_SPLIT: Final[list[str]] = [
+    "CONNECT_GUIDE_SETTINGS_MANAGE",
+    "CONNECT_GUIDE_CREATE",
+    "CONNECT_GUIDE_LINK",
+    "CONNECT_GUIDE_DELETE",
+    "CONNECT_GUIDE_PUSH",
+]
+
 
 async def _user(
     repository: UserRepository, login: str, grants: Optional[list[str]], revokes: list[str]
@@ -44,7 +53,9 @@ async def test_split_permissions_follow_the_old_ones_and_go_back(
     granted = await _user(
         user_repository, "cgsplit1", ["CONNECT_GUIDE_VIEW", "CONNECT_GUIDE_MANAGE"], []
     )
-    revoked = await _user(user_repository, "cgsplit2", None, ["CONNECT_GUIDE_VIEW"])
+    revoked = await _user(
+        user_repository, "cgsplit2", None, ["CONNECT_GUIDE_VIEW", "CONNECT_GUIDE_MANAGE"]
+    )
     untouched = await _user(user_repository, "cgsplit3", ["PLANS_VIEW"], [])
     token = ApiToken(name="t", token_hash="cg-split-test", scopes=["CONNECT_GUIDE_MANAGE"])
     session.add(token)
@@ -66,18 +77,10 @@ async def test_split_permissions_follow_the_old_ones_and_go_back(
     # a second run adds nothing twice
     await _run(session, _MIGRATION._SPLIT_UP)
     assert await state() == [
-        (
-            [
-                "CONNECT_GUIDE_VIEW",
-                "CONNECT_GUIDE_MANAGE",
-                "CONNECT_GUIDE_DETAIL_VIEW",
-                "CONNECT_GUIDE_SETTINGS_MANAGE",
-            ],
-            [],
-        ),
-        (None, ["CONNECT_GUIDE_VIEW", "CONNECT_GUIDE_DETAIL_VIEW"]),
+        (["CONNECT_GUIDE_VIEW", "CONNECT_GUIDE_MANAGE", *_VIEW_SPLIT, *_MANAGE_SPLIT], []),
+        (None, ["CONNECT_GUIDE_VIEW", "CONNECT_GUIDE_MANAGE", *_VIEW_SPLIT, *_MANAGE_SPLIT]),
         (["PLANS_VIEW"], []),
-        ["CONNECT_GUIDE_MANAGE", "CONNECT_GUIDE_SETTINGS_MANAGE"],
+        ["CONNECT_GUIDE_MANAGE", *_MANAGE_SPLIT],
     ]
 
     await _run(session, _MIGRATION._SPLIT_DOWN)

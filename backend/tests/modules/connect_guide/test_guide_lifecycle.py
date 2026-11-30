@@ -2,6 +2,8 @@ from typing import Any
 from uuid import uuid4
 
 import pytest
+from remnapy.exceptions import ApiError as RemnawaveApiError
+from remnapy.exceptions import ApiErrorResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.uow import UnitOfWork
@@ -123,6 +125,13 @@ async def test_create_clones_default_and_pushes(env: _Env) -> None:
     assert detail.panel_state == PanelState.SYNCED
     assert env.panel.configs[detail.panel_config_uuid][0] == "Mine"
     assert env.publisher.events[0].action == "create"
+
+
+async def test_create_whose_first_push_fails_is_not_pushed(env: _Env) -> None:
+    env.panel.fail_on = "save_config"
+    env.panel.fail_with = RemnawaveApiError(400, ApiErrorResponse(message="bad"))
+    detail = await env.create(OWNER, CreateConnectGuideDto(name="Mine"))
+    assert detail.panel_state == PanelState.NOT_PUSHED
 
 
 async def test_create_refuses_a_name_the_panel_already_has(env: _Env) -> None:

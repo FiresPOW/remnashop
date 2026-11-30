@@ -3,7 +3,7 @@ from loguru import logger
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.ports import EventPublisher
-from app.core.security.permissions import Permission
+from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
 from app.modules.connect_guide.dto import ConnectGuideDetailDto
 from app.modules.connect_guide.events import ConnectGuideChangedEvent
@@ -34,7 +34,10 @@ class ResetConnectGuideUseCase(UseCase[int, ConnectGuideDetailDto]):
             await self._event_publisher.publish(
                 ConnectGuideChangedEvent(actor=actor, action="reset", guide_id=guide.id)
             )
-        panel_state = await self._guide_panel_sync.try_push(guide)
+        if PermissionPolicy.has_permission(actor, Permission.CONNECT_GUIDE_PUSH):
+            panel_state = await self._guide_panel_sync.try_push(guide)
+        else:
+            panel_state = await self._guide_panel_sync.state(guide)
         async with self._uow:
             guide = await repository.get_by_id(guide.id)
         logger.info(f"{actor.log} Reset connect guide '{guide.id}'")
