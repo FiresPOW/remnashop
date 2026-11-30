@@ -3,7 +3,7 @@ from typing import Any, Final, Optional
 from aiogram.enums import ButtonStyle, ParseMode
 from aiogram_dialog import Dialog, DialogManager, StartMode, Window
 from aiogram_dialog.widgets.input import MessageInput
-from aiogram_dialog.widgets.kbd import Button, Cancel, ListGroup, Row, Start, SwitchTo, Url
+from aiogram_dialog.widgets.kbd import Button, Cancel, ListGroup, Start, SwitchTo, Url
 from aiogram_dialog.widgets.media import DynamicMedia
 from aiogram_dialog.widgets.style import BaseStyle, Style
 from aiogram_dialog.widgets.text import Format
@@ -140,17 +140,12 @@ email = Window(
 confirm = Window(
     DynamicMedia("banner", when="banner"),
     Format("{window_text}"),
-    Row(
-        Button(
-            Format("{pay_text}"),
-            style=LabelIcon("pay_text"),
-            id="pay",
-            on_click=on_confirm,
-            when="can_pay",
-        ),
-        Button(
-            Format("{back_text}"), style=LabelIcon("back_text"), id="back", on_click=on_confirm_back
-        ),
+    Button(
+        Format("{pay_text}"),
+        style=LabelIcon("pay_text"),
+        id="pay",
+        on_click=on_confirm,
+        when="can_pay",
     ),
     # a ListGroup hands its buttons {"data": <window data>, "item": ...}
     ListGroup(
@@ -178,6 +173,9 @@ confirm = Window(
         id="recurring_terms",
         on_click=on_recurring_terms,
         when="recurring_terms",
+    ),
+    Button(
+        Format("{back_text}"), style=LabelIcon("back_text"), id="back", on_click=on_confirm_back
     ),
     parse_mode=ParseMode.HTML,
     state=Purchase.CONFIRM,
