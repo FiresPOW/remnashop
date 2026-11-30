@@ -739,7 +739,18 @@ export function ConnectGuideSettingsPage() {
   const leaveDraft = (action: () => void) => (dirty ? setPendingLeave(() => action) : action());
 
   const menuItems: ActionMenuItem[] = [
-    { label: t("dialogs.toolbar.export"), icon: Download, onClick: handleExport },
+    ...(canCreate
+      ? [{ label: t("common.create"), icon: Plus, disabled: isSaving, onClick: () => leaveDraft(() => setIsCreateOpen(true)) }]
+      : []),
+    ...(canLink
+      ? [{ label: t("connectGuide.link"), icon: Link, disabled: isSaving, onClick: () => leaveDraft(() => setIsLinkOpen(true)) }]
+      : []),
+    {
+      label: t("dialogs.toolbar.export"),
+      icon: Download,
+      separatorBefore: canCreate || canLink,
+      onClick: handleExport,
+    },
     ...(canManage
       ? [{ label: t("connectGuide.importFile"), icon: Upload, onClick: () => fileInputRef.current?.click() }]
       : []),
@@ -790,16 +801,6 @@ export function ConnectGuideSettingsPage() {
           aside={
             <>
               {guidePicker(saved.id, (id) => leaveDraft(() => void handleOpen(id)), isSaving)}
-              {canCreate && (
-                <Button variant="glass" icon={Plus} disabled={isSaving} onClick={() => leaveDraft(() => setIsCreateOpen(true))}>
-                  {t("common.create")}
-                </Button>
-              )}
-              {canLink && (
-                <Button variant="glass" icon={Link} disabled={isSaving} onClick={() => leaveDraft(() => setIsLinkOpen(true))}>
-                  {t("connectGuide.link")}
-                </Button>
-              )}
               <ActionMenu items={menuItems} />
               <input
                 ref={fileInputRef}
