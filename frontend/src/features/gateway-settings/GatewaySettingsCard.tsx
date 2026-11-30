@@ -72,19 +72,21 @@ export function GatewaySettingsCard({
   const [values, setValues] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
-  const [savingFlag, setSavingFlag] = useState<string | null>(null);
+  const [isSavingChannels, setIsSavingChannels] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
 
   const label = t(`settings.gateways.types.${gateway.type}` as ParseKeys);
-  const stored = (key: string) => gateway.values[key] ?? "";
-  const flagFields = fields.filter(
-    (field) =>
-      field.kind === "boolean" &&
-      field.group === null &&
-      (field.hidden_when === null || stored(field.hidden_when.field) !== field.hidden_when.value),
-  );
+  const fieldByKey = new Map(fields.map((field) => [field.key, field]));
+  // switches come back in flags, the rest in values
+  const stored = (key: string) =>
+    fieldByKey.get(key)?.kind === "boolean" ? String(gateway.flags[key] ?? false) : (gateway.values[key] ?? "");
+  // what the form shows: the draft over what is stored
+  const current = (key: string) => values[key] ?? stored(key);
+  const isShown = (field: GatewayFieldSpec) =>
+    field.hidden_when === null || current(field.hidden_when.field) !== field.hidden_when.value;
+  const flagFields = fields.filter((field) => field.kind === "boolean" && field.group === null && isShown(field));
   const valueFields = fields.filter((field) => field.kind !== "boolean" && field.kind !== "choice");
   // choices and values in catalog order, so a choice sits where its model declares it
   const ungroupedFields = fields.filter(
@@ -92,14 +94,13 @@ export function GatewaySettingsCard({
   );
   // conditional fields go under their own divider, named after the field they depend on
   const dependentFields = valueFields.filter(
-    (field) =>
-      field.group === null && field.hidden_when !== null && stored(field.hidden_when.field) !== field.hidden_when.value,
+    (field) => field.group === null && field.hidden_when !== null && isShown(field),
   );
   const dependsOn = dependentFields[0]?.hidden_when?.field;
   // the address the shop calls sits above the one the provider calls back
   const addressFields = ungroupedFields.filter((field) => field.kind === "url");
   const otherUngroupedFields = ungroupedFields.filter((field) => field.kind !== "url");
-  const isGroupOn = (key: string) => values[key] === "true" || Boolean(gateway.flags[key]);
+  const isGroupOn = (key: string) => current(key) === "true";
   // a group: its switch, then the fields it shows while on
   const groups = fields
     .filter((field) => field.kind === "boolean" && field.group === field.key)
@@ -116,7 +117,6 @@ export function GatewaySettingsCard({
     }));
   const docsUrl = GATEWAY_DOCS_URLS[gateway.type];
   const logoUrl = GATEWAY_LOGOS[gateway.type];
-  const fieldByKey = new Map(fields.map((field) => [field.key, field]));
   // a blank secret or required field keeps what is stored; a blank optional one clears it
   const clearable = (key: string) => {
     const field = fieldByKey.get(key);
@@ -157,36 +157,21 @@ export function GatewaySettingsCard({
     }
   };
 
-  const handleFlag = async (key: string, enabled: boolean) => {
-    setSavingFlag(key);
-    try {
-      onChanged(await updateGatewaySettings(gateway.type, { [key]: String(enabled) }));
-    } catch (err) {
-      toast.error(getErrorMessage(err, t("common.errors.generic")));
-    } finally {
-      setSavingFlag(null);
-    }
-  };
-
-  const handleChoice = async (key: string, value: string) => {
-    setSavingFlag(key);
-    try {
-      onChanged(await updateGatewaySettings(gateway.type, { [key]: value }));
-    } catch (err) {
-      toast.error(getErrorMessage(err, t("common.errors.generic")));
-    } finally {
-      setSavingFlag(null);
-    }
-  };
+  // switches and choices wait for Save like every other field
+  const setDraft = (key: string, value: string) =>
+    setValues((prev) => {
+      const { [key]: _, ...rest } = prev;
+      return value === stored(key) ? rest : { ...prev, [key]: value };
+    });
 
   const handleChannels = async (channels: GatewayChannels) => {
-    setSavingFlag("channels");
+    setIsSavingChannels(true);
     try {
       onChanged(await updateGatewayChannels(gateway.type, channels));
     } catch (err) {
       toast.error(getErrorMessage(err, t("common.errors.generic")));
     } finally {
-      setSavingFlag(null);
+      setIsSavingChannels(false);
     }
   };
 
@@ -275,24 +260,7 @@ export function GatewaySettingsCard({
     </>
   );
 
-  // switching a group on only opens its fields: the switch is saved with them,
-  // since the server refuses it alone on a working gateway
-  const handleGroupToggle = (key: string, enabled: boolean) => {
-    if (gateway.flags[key]) {
-      if (!enabled) void handleFlag(key, false);
-      return;
-    }
-    setValues((prev) => {
-      const { [key]: _, ...rest } = prev;
-      return enabled ? { ...prev, [key]: "true" } : rest;
-    });
-  };
-
-  const renderFlag = (
-    field: GatewayFieldSpec,
-    checked = gateway.flags[field.key] ?? false,
-    onChange: (enabled: boolean) => void = (enabled) => void handleFlag(field.key, enabled),
-  ) => (
+  const renderFlag = (field: GatewayFieldSpec) => (
     // 2px past the panel's 14px: the switch under the row's own (16px in)
     <div key={field.key} className="flex items-center gap-3 pr-0.5">
       <div className="min-w-0 flex-1">
@@ -305,9 +273,9 @@ export function GatewaySettingsCard({
       </div>
       {field.key === "relay_enabled" && <PaygateGuideDialog webhookUrl={webhookUrl} />}
       <Switch
-        checked={checked}
-        onChange={onChange}
-        disabled={!canUpdate || savingFlag === field.key}
+        checked={current(field.key) === "true"}
+        onChange={(enabled) => setDraft(field.key, String(enabled))}
+        disabled={!canUpdate}
       />
     </div>
   );
@@ -321,7 +289,7 @@ export function GatewaySettingsCard({
     >
       <SelectDropdown
         id={`gateway-${gateway.type}-${field.key}`}
-        value={stored(field.key)}
+        value={current(field.key)}
         options={field.options.map((value) => ({
           value,
           label: t(`settings.gateways.choices.${field.key}.${value}` as ParseKeys),
@@ -329,8 +297,8 @@ export function GatewaySettingsCard({
         placeholder={t(`settings.gateways.fields.${field.key}` as ParseKeys)}
         icon={SlidersHorizontal}
         variant="well"
-        onChange={(value) => void handleChoice(field.key, value)}
-        disabled={!canUpdate || savingFlag === field.key}
+        onChange={(value) => setDraft(field.key, value)}
+        disabled={!canUpdate}
       />
     </Field>
   );
@@ -415,7 +383,7 @@ export function GatewaySettingsCard({
           <ChannelTiles
             gateway={gateway}
             // ignored mid-save rather than disabled: dimming both tiles reads as a flicker
-            onChange={(channels) => savingFlag !== "channels" && void handleChannels(channels)}
+            onChange={(channels) => !isSavingChannels && void handleChannels(channels)}
             disabled={!canSetChannels}
             sharedShop={sharedShop}
           />
@@ -435,13 +403,13 @@ export function GatewaySettingsCard({
           {dependentFields.map(renderValueField)}
           {groups.map(({ toggle, fields: groupFields }) => (
             <div key={toggle.key} className="flex flex-col gap-3 border-t border-white/[0.08] pt-3">
-              {renderFlag(toggle, isGroupOn(toggle.key), (enabled) => handleGroupToggle(toggle.key, enabled))}
+              {renderFlag(toggle)}
               <Collapse open={isGroupOn(toggle.key)} className="flex flex-col gap-3">
                 {groupFields.map(renderValueField)}
               </Collapse>
             </div>
           ))}
-          {valueFields.length > 0 && canUpdate ? (
+          {fields.length > 0 && canUpdate ? (
             // 4px on the fold-out's 12px gap: 16px above Save, as in a Section's footer
             <div className="mt-1">
               <SaveFooter flush dirty={dirty} saving={isSubmitting} beside={testButton} />
