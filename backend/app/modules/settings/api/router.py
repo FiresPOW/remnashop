@@ -8,11 +8,17 @@ from fastapi import APIRouter, Depends, Response, status
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from app.api.dependencies.public import get_current_user
+from app.api.dependencies.rate_limit import rate_limit
 from app.api.errors import error_responses
 from app.core.config import AppConfig
+from app.core.constants import TIME_1M
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
-from app.modules.settings.api.schemas import AppearanceResponse, CabinetSettingsResponse
+from app.modules.settings.api.schemas import (
+    AppearanceResponse,
+    CabinetSettingsResponse,
+    ShopContactsResponse,
+)
 from app.modules.settings.branding import (
     appearance_manifest,
     link_preview_html,
@@ -23,6 +29,7 @@ from app.modules.settings.usecases import (
     GetCabinetSettingsUseCase,
     GetPublicAppearanceImageUseCase,
     GetPublicAppearanceUseCase,
+    GetShopContactsUseCase,
 )
 from app.modules.users import UserDto
 
@@ -143,3 +150,14 @@ async def get_public_shop_settings(
     actor: UserDto = Depends(get_current_user),
 ) -> CabinetSettingsResponse:
     return CabinetSettingsResponse.model_validate(await use_case(actor), from_attributes=True)
+
+
+# zero-session: the subscription page links to the bot and support without a cabinet session
+@shop_router.get(
+    "/contacts",
+    response_model=ShopContactsResponse,
+    dependencies=[Depends(rate_limit(key="shop_contacts", limit=30, window_seconds=TIME_1M))],
+)
+@inject
+async def get_shop_contacts(use_case: FromDishka[GetShopContactsUseCase]) -> ShopContactsResponse:
+    return ShopContactsResponse.model_validate(await use_case.execute(), from_attributes=True)

@@ -17226,6 +17226,48 @@
         "title": "SetTrialAvailabilityRequest",
         "type": "object"
       },
+      "ShopContactsResponse": {
+        "properties": {
+          "bot_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Username"
+          },
+          "purchases_open": {
+            "title": "Purchases Open",
+            "type": "boolean"
+          },
+          "service_open": {
+            "title": "Service Open",
+            "type": "boolean"
+          },
+          "support_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Url"
+          }
+        },
+        "required": [
+          "bot_username",
+          "support_url",
+          "service_open",
+          "purchases_open"
+        ],
+        "title": "ShopContactsResponse",
+        "type": "object"
+      },
       "ShopSettingsResponse": {
         "properties": {
           "device_all_reset_cooldown_hours": {
