@@ -4,6 +4,7 @@ from typing import Final, Optional
 
 from app.core.db.uow import UnitOfWork
 from app.core.exceptions import NotFoundError
+from app.core.utils.image import shrink_to_png
 from app.modules.connect_guide.dto import PanelBrandingDto
 from app.modules.settings import (
     AppearanceImageKind,
@@ -13,8 +14,10 @@ from app.modules.settings import (
 )
 
 # the subscription page sends the whole config to every browser that opens it:
-# a bigger logo stays out
+# a bigger logo is shrunk, one still too big stays out
 LOGO_INLINE_MAX_BYTES: Final[int] = 64 * 1024
+# the page shows the logo at about 40px: enough for a 3x screen
+LOGO_INLINE_SIDE: Final[int] = 256
 # the panel refuses a config whose supportUrl isn't a URL
 _URL: Final[re.Pattern[str]] = re.compile(r"^https?://\S+$")
 
@@ -53,6 +56,9 @@ class ShopBranding:
             )
         except NotFoundError:
             return None
-        if len(image.data) > LOGO_INLINE_MAX_BYTES:
+        data, content_type = image.data, image.content_type
+        if len(data) > LOGO_INLINE_MAX_BYTES:
+            data, content_type = shrink_to_png(data, LOGO_INLINE_SIDE) or b"", "image/png"
+        if not data or len(data) > LOGO_INLINE_MAX_BYTES:
             return None
-        return f"data:{image.content_type};base64,{base64.b64encode(image.data).decode()}"
+        return f"data:{content_type};base64,{base64.b64encode(data).decode()}"

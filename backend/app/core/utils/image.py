@@ -118,3 +118,15 @@ def svg_to_png(data: bytes, side: int) -> Optional[bytes]:
         )
     except (UnicodeDecodeError, ValueError):
         return None
+
+
+# A PNG at most `side` pixels on its longer edge; None when the data is not a raster image.
+def shrink_to_png(data: bytes, side: int) -> Optional[bytes]:
+    try:
+        with Image.open(BytesIO(data)) as image:
+            image.thumbnail((side, side))
+            out = BytesIO()
+            image.save(out, format="PNG", optimize=True)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
+        return None
+    return out.getvalue()

@@ -1,12 +1,19 @@
 import base64
+import os
+from io import BytesIO
 from typing import Optional
 
+from PIL import Image
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
-from app.modules.connect_guide.branding import LOGO_INLINE_MAX_BYTES, ShopBranding
+from app.modules.connect_guide.branding import (
+    LOGO_INLINE_MAX_BYTES,
+    LOGO_INLINE_SIDE,
+    ShopBranding,
+)
 from app.modules.connect_guide.dto import PanelBrandingDto
 from app.modules.settings import (
     AppearanceImageKind,
@@ -76,3 +83,15 @@ async def test_nothing_set_keeps_the_panel_s_branding(
     session: AsyncSession, uow: UnitOfWork
 ) -> None:
     assert await _branding(session, uow, None) == PanelBrandingDto()
+
+
+async def test_a_big_raster_logo_is_shrunk_to_fit(session: AsyncSession, uow: UnitOfWork) -> None:
+    await _set(session)
+    out = BytesIO()
+    # noise doesn't compress: 1024px of it is megabytes
+    Image.frombytes("L", (1024, 512), os.urandom(1024 * 512)).save(out, format="PNG")
+    assert len(out.getvalue()) > LOGO_INLINE_MAX_BYTES
+    logo = (await _branding(session, uow, out.getvalue())).logo_url
+    assert logo is not None and logo.startswith("data:image/png;base64,")
+    with Image.open(BytesIO(base64.b64decode(logo.split(",", 1)[1]))) as shrunk:
+        assert shrunk.size == (LOGO_INLINE_SIDE, LOGO_INLINE_SIDE // 2)
