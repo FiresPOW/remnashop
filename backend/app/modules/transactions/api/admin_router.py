@@ -302,5 +302,7 @@ async def refund_transaction(
         ),
     )
     return RefundTransactionResponse(
-        transaction=_to_response(result.transaction), rollback_failed=result.rollback_failed
+        transaction=_to_response(result.transaction),
+        rollback_failed=result.rollback_failed,
+        refund_pending=result.refund_pending,
     )

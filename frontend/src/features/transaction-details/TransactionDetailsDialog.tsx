@@ -147,7 +147,8 @@ function TransactionDetailsDialogBody({
       const result = await refundTransaction(order.id, rollbackSubscription);
       setOrder(result.transaction);
       onChanged?.(result.transaction);
-      if (result.rollback_failed) toast.warning(t("transactions.refund.rollbackFailed"));
+      if (result.refund_pending) toast.info(t("transactions.refund.pending"));
+      else if (result.rollback_failed) toast.warning(t("transactions.refund.rollbackFailed"));
       else toast.success(t("transactions.refund.done"));
     } catch (err) {
       toast.error(getErrorMessage(err, t("transactions.refund.error")));

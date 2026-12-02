@@ -1,27 +1,35 @@
-from typing import Optional
+from typing import Final, Optional
 
 from app.core.enums import PaymentGatewayType, PurchaseType, TransactionStatus
 from app.modules.subscriptions import PurchaseRollbackDto
-from app.modules.transactions.dto import TransactionDto
+from app.modules.transactions.dto import RefundRefusal, TransactionDto
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users import UserDto
+
+_REFUNDABLE_GATEWAYS: Final[frozenset[PaymentGatewayType]] = frozenset(
+    {PaymentGatewayType.TELEGRAM_STARS, PaymentGatewayType.YOOKASSA}
+)
 
 
 def refund_refusal(
     order: TransactionDto, payer: Optional[UserDto], bot_configured: bool
-) -> Optional[str]:
+) -> Optional[RefundRefusal]:
     if order.status is not TransactionStatus.PAID:
-        return "not_paid"
-    if order.gateway_type is not PaymentGatewayType.TELEGRAM_STARS:
-        return "not_stars"
+        return RefundRefusal.NOT_PAID
+    if order.gateway_type not in _REFUNDABLE_GATEWAYS:
+        return RefundRefusal.GATEWAY_NOT_SUPPORTED
     if order.is_test:
-        return "test_order"
+        return RefundRefusal.TEST_ORDER
     if not order.external_payment_id:
-        return "no_charge_id"
-    if payer is None or payer.telegram_id is None:
-        return "no_telegram_id"
+        return RefundRefusal.NO_CHARGE_ID
+    if payer is None:
+        return RefundRefusal.NO_PAYER
+    if order.gateway_type is not PaymentGatewayType.TELEGRAM_STARS:
+        return None
+    if payer.telegram_id is None:
+        return RefundRefusal.NO_TELEGRAM_ID
     if not bot_configured:
-        return "bot_not_configured"
+        return RefundRefusal.BOT_NOT_CONFIGURED
     return None
 
 
