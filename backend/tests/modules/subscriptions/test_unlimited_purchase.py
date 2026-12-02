@@ -13,7 +13,7 @@ from app.core.enums import Currency, PlanType, PurchaseType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
-from app.core.utils.time import datetime_now
+from app.core.utils.time import add_term, datetime_now
 from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
@@ -119,6 +119,12 @@ async def _buy(
             target_subscription_id=target_subscription_id,
         ),
     )
+
+
+def _month() -> timedelta:
+    # a 30-day plan is a calendar month: 28 to 31 days from now
+    now = datetime_now()
+    return add_term(now, 30) - now
 
 
 def _panel_expiry(store: FakeUserStore, subscription: SubscriptionDto) -> datetime:
@@ -253,7 +259,7 @@ async def test_renew_finite_with_unlimited_duration(
     credit = await credit_summary(subscription_repository.session, renewed.id)
     assert credit.replaced_expire_at == month.expire_at
     assert credit.superseded_paid == Decimal("500")
-    assert credit.superseded_days == 30
+    assert credit.superseded_days == _month().days
     assert credit.live_paid == Decimal("5000")
     assert credit.live_days == 0
 
@@ -385,7 +391,7 @@ async def test_change_unlimited_to_finite_has_zero_credit(
     )
 
     assert not changed.is_unlimited
-    assert changed.expire_at - datetime_now() < timedelta(days=30, minutes=1)
+    assert changed.expire_at - datetime_now() < _month() + timedelta(minutes=1)
     credit = await credit_summary(subscription_repository.session, changed.id)
     assert 28 <= credit.live_days <= 31  # a calendar month
 
@@ -425,7 +431,7 @@ async def test_a_subscription_made_unlimited_by_hand_changes_to_finite_without_c
 
     credit = await credit_summary(subscription_repository.session, changed.id)
     assert 28 <= credit.live_days <= 31  # a calendar month
-    assert changed.expire_at - datetime_now() < timedelta(days=30, minutes=1)
+    assert changed.expire_at - datetime_now() < _month() + timedelta(minutes=1)
 
 
 async def test_a_free_unlimited_to_unlimited_change_keeps_the_traffic_counter(
@@ -711,7 +717,7 @@ async def test_a_change_with_credit_off_adds_no_days(
         target_subscription_id=old.id,
     )
 
-    assert changed.expire_at - datetime_now() < timedelta(days=30, minutes=1)
+    assert changed.expire_at - datetime_now() < _month() + timedelta(minutes=1)
     credit = await credit_summary(subscription_repository.session, changed.id)
     assert credit.live_paid == Decimal("500")
     credit = await credit_summary(subscription_repository.session, changed.id)

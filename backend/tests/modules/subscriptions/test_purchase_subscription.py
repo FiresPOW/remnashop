@@ -1543,8 +1543,10 @@ async def test_change_from_trial_gives_no_credit(
     old_after = await subscription_repository.get_by_id(trial_subscription.id)
     assert old_after.status.value == "DELETED"
 
-    # no credit: expire_at is now + 30 days
-    assert (changed.expire_at - datetime_now()).days in (29, 30)
+    # no credit: expire_at is now + a calendar month
+    now = datetime_now()
+    month = (add_term(now, 30) - now).days
+    assert (changed.expire_at - now).days in (month - 1, month)
 
 
 class _NoopEventPublisher:
@@ -3127,7 +3129,9 @@ async def test_change_deducts_spent_traffic_from_the_credit(
 
     # 5% of the traffic left caps the credit at 15 => 1 day at 10/day,
     # instead of the 30 days the untouched term alone would give
-    assert (changed.expire_at - datetime_now()).days in (29, 30)
+    now = datetime_now()
+    month = (add_term(now, 30) - now).days
+    assert (changed.expire_at - now).days in (month - 1, month)
     used = remnawave_store[changed.remnawave_user_id]["userTraffic"]["usedTrafficBytes"]
     assert used == (0 if reset_traffic else spent)
 
