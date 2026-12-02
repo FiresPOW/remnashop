@@ -79,6 +79,9 @@ def register_menu_metadata() -> None:
         "cabinet_available", lambda data: bool(data.get("cabinet_available"))
     )
     catalog.register_condition("support_available", lambda data: bool(data.get("support_url")))
+    # staff-only links (the dashboard and the like); staff includes the owner
+    catalog.register_condition("is_staff", lambda data: bool(data.get("is_staff")))
+    catalog.register_condition("is_owner", lambda data: bool(data.get("is_owner")))
 
     # the first active subscription's; a user with several gets that one
     catalog.register_variable(

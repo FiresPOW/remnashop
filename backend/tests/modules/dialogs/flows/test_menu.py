@@ -52,6 +52,8 @@ def test_register_menu_metadata_populates_full_catalog() -> None:
         "has_device_limit",
         "connectable",
         "has_devices",
+        "is_staff",
+        "is_owner",
     } <= catalog.condition_keys()
     assert "subscription_url" in catalog.variable_keys()
     # no handler bound, yet the keys are visible, as the api process needs
