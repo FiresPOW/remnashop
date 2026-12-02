@@ -95,3 +95,16 @@ async def test_a_big_raster_logo_is_shrunk_to_fit(session: AsyncSession, uow: Un
     assert logo is not None and logo.startswith("data:image/png;base64,")
     with Image.open(BytesIO(base64.b64decode(logo.split(",", 1)[1]))) as shrunk:
         assert shrunk.size == (LOGO_INLINE_SIDE, LOGO_INLINE_SIDE // 2)
+
+
+async def test_a_cmyk_jpeg_logo_is_shrunk_too(session: AsyncSession, uow: UnitOfWork) -> None:
+    await _set(session)
+    out = BytesIO()
+    ramp = Image.linear_gradient("L").resize((1024, 1024))
+    black = Image.new("L", ramp.size, 0)
+    Image.merge("CMYK", (ramp, ramp.rotate(90), ramp.rotate(180), black)).save(
+        out, format="JPEG", quality=100
+    )
+    assert len(out.getvalue()) > LOGO_INLINE_MAX_BYTES
+    logo = (await _branding(session, uow, out.getvalue())).logo_url
+    assert logo is not None and logo.startswith("data:image/png;base64,")

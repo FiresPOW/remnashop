@@ -120,10 +120,15 @@ def svg_to_png(data: bytes, side: int) -> Optional[bytes]:
         return None
 
 
+_PNG_MODES: Final[frozenset[str]] = frozenset({"1", "L", "LA", "I", "I;16", "P", "RGB", "RGBA"})
+
+
 # A PNG at most `side` pixels on its longer edge; None when the data is not a raster image.
 def shrink_to_png(data: bytes, side: int) -> Optional[bytes]:
     try:
-        with Image.open(BytesIO(data)) as image:
+        with Image.open(BytesIO(data)) as opened:
+            # a CMYK JPEG has no PNG form
+            image = opened if opened.mode in _PNG_MODES else opened.convert("RGBA")
             image.thumbnail((side, side))
             out = BytesIO()
             image.save(out, format="PNG", optimize=True)
