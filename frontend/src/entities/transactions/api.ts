@@ -115,7 +115,8 @@ export function refundTransaction(transactionId: number, rollbackSubscription: b
 }
 
 export function canRefundTransaction(order: TransactionItem): boolean {
-  return order.status === "PAID" && order.gateway_type === "TELEGRAM_STARS" && !order.is_test;
+  const refundable = order.gateway_type === "TELEGRAM_STARS" || order.gateway_type === "YOOKASSA";
+  return order.status === "PAID" && refundable && !order.is_test;
 }
 
 export function canFulfillTransaction(order: TransactionItem): boolean {

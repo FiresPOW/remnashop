@@ -6,8 +6,10 @@ from urllib.parse import quote
 import httpx
 import orjson
 
+from app.core.constants import ZERO_AMOUNT
 from app.core.enums import Currency, TransactionStatus
-from app.core.exceptions import PaymentGatewayError
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ConflictError, PaymentGatewayError
 from app.modules.gateways import YooKassaSettings
 from app.modules.transactions.dto import PaymentTextDto, TransactionDto, WebhookRequest
 from app.modules.transactions.gateways.base import (
@@ -41,6 +43,9 @@ _REPORTED_EVENTS: Final[dict[str, TransactionStatus]] = {
     "refund.succeeded": TransactionStatus.REFUNDED,
 }
 _REFUND_EVENT_PREFIX: Final[str] = "refund."
+_REFUND_PENDING_STATUS: Final[str] = "pending"
+# the largest page the API gives; more refunds than that for one payment is no real case
+_REFUND_LIST_LIMIT: Final[int] = 100
 _PAYMENT_SUBJECT: Final[str] = "service"
 _PAYMENT_MODE: Final[str] = "full_payment"
 
@@ -252,6 +257,79 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
         if not isinstance(data, dict) or not isinstance(data.get("id"), str) or not data["id"]:
             raise PaymentGatewayError("YooKassa returned no payment ID")
         return data
+
+    async def refund(self, order: TransactionDto) -> bool:
+        """Refunds the whole payment; True once done, False while YooKassa is
+        still processing it (refund.succeeded finishes the order then)."""
+        payment_id = order.external_payment_id
+        if not payment_id:
+            raise PaymentGatewayError("YooKassa refund needs the payment ID")
+        try:
+            # the payment's own refunds decide, not our records: one may have gone through
+            # unrecorded, or been made in YooKassa's account
+            listed = await self._request(
+                "GET",
+                f"/refunds?payment_id={quote(payment_id, safe='')}&limit={_REFUND_LIST_LIMIT}",
+                order.gateway_account,
+                timeout=PROVIDER_API_TIMEOUT_S,
+            )
+            items = listed.get("items")
+            if not isinstance(items, list):
+                raise PaymentGatewayError("YooKassa returned a malformed refund list")
+            statuses = [item.get("status") for item in items if isinstance(item, dict)]
+            if _REFUND_PENDING_STATUS in statuses:
+                return False
+            refunded = sum(
+                (
+                    to_decimal((item.get("amount") or {}).get("value")) or ZERO_AMOUNT
+                    for item in items
+                    if isinstance(item, dict) and item.get("status") == _PAID_STATUS
+                ),
+                ZERO_AMOUNT,
+            )
+            if refunded >= order.final_price:
+                return True
+            if refunded > 0:
+                raise ConflictError(
+                    f"Order '{order.id}' is already partly refunded in YooKassa",
+                    code=ErrorCode.TRANSACTION_NOT_REFUNDABLE,
+                )
+            # YooKassa answers a repeated key with its first answer for 24 hours, so a
+            # declined refund would stay declined; a canceled one is final and moves
+            # the key on, while a request left unanswered keeps it
+            canceled = statuses.count(_CANCELED_STATUS)
+            data = await self._request(
+                "POST",
+                "/refunds",
+                order.gateway_account,
+                body={
+                    "payment_id": payment_id,
+                    "amount": {
+                        "value": f"{order.final_price:.2f}",
+                        "currency": order.currency.value,
+                    },
+                },
+                headers={"Idempotence-Key": f"refund-{order.idempotency_key}-{canceled}"},
+                timeout=PROVIDER_API_TIMEOUT_S,
+            )
+        except httpx.HTTPStatusError as error:
+            code = error.response.status_code
+            # a 5xx says nothing about the outcome; from None: the body is YooKassa's
+            outcome = "outcome unknown" if code >= 500 else "refused"
+            raise PaymentGatewayError(f"YooKassa refund {outcome}: HTTP {code}") from None
+        if data.get("payment_id") != payment_id:
+            raise PaymentGatewayError("YooKassa refunded a different payment")
+        status = data.get("status")
+        if status == _PAID_STATUS:
+            return True
+        if status == _REFUND_PENDING_STATUS:
+            return False
+        cancellation = data.get("cancellation_details")
+        reason = cancellation.get("reason") if isinstance(cancellation, dict) else None
+        raise ConflictError(
+            f"YooKassa declined the refund of order '{order.id}': {str(reason)[:64]}",
+            code=ErrorCode.TRANSACTION_REFUND_DECLINED,
+        )
 
     async def parse_webhook(self, request: WebhookRequest) -> Optional[WebhookSignal]:
         # YooKassa doesn't sign notifications (fetch_payment is the check); paygate does

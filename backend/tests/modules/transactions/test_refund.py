@@ -364,7 +364,9 @@ async def test_refund_retry_completes_after_a_failed_record(
     assert isinstance(manual, TransactionRefundedManuallyEvent)
 
 
-@pytest.mark.parametrize("variant", ["refunded", "not_stars", "test", "no_charge", "no_telegram"])
+@pytest.mark.parametrize(
+    "variant", ["refunded", "unsupported_gateway", "test", "no_charge", "no_telegram"]
+)
 async def test_refund_rejects_a_non_refundable_order(
     variant: str,
     refund: RefundTransactionUseCase,
@@ -380,8 +382,8 @@ async def test_refund_rejects_a_non_refundable_order(
     kwargs: dict[str, Any] = {}
     if variant == "refunded":
         kwargs["status"] = TransactionStatus.REFUNDED
-    elif variant == "not_stars":
-        kwargs["gateway_type"] = PaymentGatewayType.YOOKASSA
+    elif variant == "unsupported_gateway":
+        kwargs["gateway_type"] = PaymentGatewayType.CRYPTOMUS
     elif variant == "test":
         kwargs["is_test"] = True
     elif variant == "no_charge":
@@ -805,3 +807,176 @@ async def test_a_purchase_refunded_after_its_claim_waits_and_disables_its_panel_
     await _assert_not_provisioned(race, purchase_task)
     (panel_user,) = remnawave_store.values()
     assert panel_user["status"] == "DISABLED"
+
+
+class _FakeYooKassaGateway:
+    def __init__(self, calls: list[str]) -> None:
+        self.calls = calls
+        self.refunded: list[int] = []
+        self.done = True
+        self.error: Optional[Exception] = None
+        self.on_refund: Optional[Callable[[], Awaitable[None]]] = None
+
+    async def refund(self, order: TransactionDto) -> bool:
+        self.calls.append("refund")
+        if self.on_refund is not None:
+            await self.on_refund()
+        if self.error is not None:
+            raise self.error
+        self.refunded.append(order.id)
+        return self.done
+
+
+@pytest.fixture
+def yookassa(calls: list[str]) -> _FakeYooKassaGateway:
+    return _FakeYooKassaGateway(calls)
+
+
+@pytest.fixture
+def yookassa_refund(
+    transaction_repository: TransactionRepository,
+    user_repository: UserRepository,
+    gateway_repository: GatewayRepository,
+    settings_repository: SettingsRepository,
+    yookassa: _FakeYooKassaGateway,
+    preview_rollback: _StubPreview,
+    rollback: _StubRollback,
+    events: RecordingEventPublisher,
+    uow: UnitOfWork,
+    redis: Redis,
+) -> RefundTransactionUseCase:
+    return RefundTransactionUseCase(
+        transaction_repository,
+        user_repository,
+        gateway_repository,
+        settings_repository,
+        _FakeFactory(yookassa),  # type: ignore[arg-type]
+        _StubRollbackService(preview_rollback, rollback),  # type: ignore[arg-type]
+        events,
+        uow,
+        redis,
+        make_recurring_lifecycle(transaction_repository.session),
+    )
+
+
+@pytest.fixture
+async def paid_yookassa_order(
+    transaction_repository: TransactionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    plan_id: int,
+) -> TransactionDto:
+    # a card payer needs no Telegram account
+    payer = await user_repository.create(CreateUserDto(name="card-payer"))
+    return await _order(
+        transaction_repository,
+        uow,
+        user_id=payer.id,
+        plan_id=plan_id,
+        gateway_type=PaymentGatewayType.YOOKASSA,
+        charge_id="yk-1",
+    )
+
+
+async def test_yookassa_refund_marks_refunded_and_publishes(
+    yookassa_refund: RefundTransactionUseCase,
+    paid_yookassa_order: TransactionDto,
+    owner: UserDto,
+    yookassa: _FakeYooKassaGateway,
+    events: RecordingEventPublisher,
+    calls: list[str],
+) -> None:
+    result = await yookassa_refund(owner, _input(paid_yookassa_order, rollback_subscription=True))
+
+    assert result.transaction.order.status is TransactionStatus.REFUNDED
+    assert result.refund_pending is False
+    assert yookassa.refunded == [paid_yookassa_order.id]
+    assert calls == ["refund", "rollback"]
+    refunded, manual = events.events
+    assert isinstance(refunded, TransactionRefundedEvent)
+    assert refunded.gateway_type is PaymentGatewayType.YOOKASSA
+    assert isinstance(manual, TransactionRefundedManuallyEvent)
+
+
+async def test_yookassa_refund_in_processing_keeps_the_order_and_the_subscription(
+    yookassa_refund: RefundTransactionUseCase,
+    paid_yookassa_order: TransactionDto,
+    owner: UserDto,
+    yookassa: _FakeYooKassaGateway,
+    events: RecordingEventPublisher,
+    calls: list[str],
+) -> None:
+    yookassa.done = False
+
+    result = await yookassa_refund(owner, _input(paid_yookassa_order, rollback_subscription=True))
+
+    assert result.transaction.order.status is TransactionStatus.PAID
+    assert result.refund_pending is True
+    assert calls == ["refund"]
+    (manual,) = events.events
+    assert isinstance(manual, TransactionRefundedManuallyEvent)
+    assert manual.rollback_subscription is False
+
+
+async def test_yookassa_declined_refund_changes_nothing(
+    yookassa_refund: RefundTransactionUseCase,
+    paid_yookassa_order: TransactionDto,
+    owner: UserDto,
+    yookassa: _FakeYooKassaGateway,
+    events: RecordingEventPublisher,
+    transaction_repository: TransactionRepository,
+    uow: UnitOfWork,
+) -> None:
+    yookassa.error = ConflictError("declined", code=ErrorCode.TRANSACTION_REFUND_DECLINED)
+
+    with pytest.raises(ConflictError) as error:
+        await yookassa_refund(owner, _input(paid_yookassa_order))
+
+    assert error.value.code is ErrorCode.TRANSACTION_REFUND_DECLINED
+    async with uow:
+        order = await transaction_repository.get_by_id(paid_yookassa_order.id)
+    assert order.status is TransactionStatus.PAID
+    assert events.events == []
+
+
+async def test_yookassa_refund_after_the_webhook_marked_it_publishes_once(
+    yookassa_refund: RefundTransactionUseCase,
+    paid_yookassa_order: TransactionDto,
+    owner: UserDto,
+    yookassa: _FakeYooKassaGateway,
+    events: RecordingEventPublisher,
+    transaction_repository: TransactionRepository,
+    uow: UnitOfWork,
+) -> None:
+    async def webhook_first() -> None:
+        async with uow:
+            await transaction_repository.mark_status(
+                paid_yookassa_order.id, TransactionStatus.REFUNDED
+            )
+
+    yookassa.on_refund = webhook_first
+
+    result = await yookassa_refund(owner, _input(paid_yookassa_order))
+
+    assert result.transaction.order.status is TransactionStatus.REFUNDED
+    (manual,) = events.events
+    assert isinstance(manual, TransactionRefundedManuallyEvent)
+
+
+async def test_yookassa_refund_holds_no_row_lock_during_the_call(
+    yookassa_refund: RefundTransactionUseCase,
+    paid_yookassa_order: TransactionDto,
+    owner: UserDto,
+    yookassa: _FakeYooKassaGateway,
+    uow: UnitOfWork,
+) -> None:
+    depths: list[int] = []
+
+    async def check() -> None:
+        depths.append(uow._depth)
+
+    yookassa.on_refund = check
+
+    await yookassa_refund(owner, _input(paid_yookassa_order))
+
+    assert depths == [0]

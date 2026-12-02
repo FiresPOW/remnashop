@@ -2549,8 +2549,8 @@
     "TRANSACTIONS_GATEWAYS_VIEW": "View gateways used in transactions",
     "TRANSACTIONS_FULFILL": "Issue orders manually",
     "TRANSACTIONS_PAYMENT_CHECK": "Check payments with the gateway",
-    "TRANSACTIONS_REFUND": "Refund Telegram Stars",
-    "TRANSACTIONS_REFUND_PREVIEW": "Preview a Telegram Stars refund",
+    "TRANSACTIONS_REFUND": "Refund payments (Telegram Stars, YooKassa)",
+    "TRANSACTIONS_REFUND_PREVIEW": "Preview a payment refund",
     "TRANSACTIONS_UNRATED_VIEW": "View migrated payments without a currency rate",
     "TRANSACTIONS_UNRATED_RATE": "Convert migrated payments at current rates",
     "REFERRALS_VIEW": "View referrals",
@@ -3833,9 +3833,10 @@
       "error": "Failed to check the payment."
     },
     "refund": {
-      "button": "Refund Stars",
-      "title": "Refund Telegram Stars",
-      "amount": "{{amount}} ⭐ go back to the customer",
+      "button": "Refund payment",
+      "title": "Refund payment",
+      "amount": "{{amount}} goes back to the customer",
+      "yookassaFee": "YooKassa keeps its fee for this payment.",
       "rollbackLabel": "Roll back the subscription",
       "rollback": {
         "NEW": "The subscription from this purchase is deleted.",
@@ -3853,16 +3854,18 @@
       },
       "notRefundable": {
         "not_paid": "The transaction is not paid.",
-        "not_stars": "The transaction was not paid with Telegram Stars.",
+        "gateway_not_supported": "Refunds aren’t supported for this payment method.",
         "test_order": "A test order can’t be refunded.",
-        "no_charge_id": "The payment has no Telegram charge id.",
+        "no_charge_id": "The payment has no id in the payment system.",
+        "no_payer": "The customer was not found.",
         "no_telegram_id": "The customer has no Telegram account.",
         "bot_not_configured": "The bot isn’t configured."
       },
       "confirm": "Refund",
-      "done": "Stars refunded.",
-      "rollbackFailed": "Stars refunded, but the subscription was not rolled back — fix it manually.",
-      "error": "Failed to refund the Stars."
+      "done": "Payment refunded.",
+      "pending": "YooKassa is still processing the refund — the status updates on its own. The subscription was left as is.",
+      "rollbackFailed": "Payment refunded, but the subscription was not rolled back — fix it manually.",
+      "error": "Failed to refund the payment."
     },
     "filters": {
       "statusAll": "All statuses",
@@ -5013,6 +5016,7 @@
     "TEST_PAYMENT_NOT_FOUND": "Test payment not found.",
     "TOKEN_INVALID": "Your session expired — sign in again.",
     "TRANSACTION_NOT_REFUNDABLE": "This transaction can’t be refunded.",
+    "TRANSACTION_REFUND_DECLINED": "YooKassa declined the refund. The reason is in your YooKassa account; often the shop balance is too low.",
     "TRANSLATION_EXPORT_VERSION_UNSUPPORTED": "Unsupported export file version.",
     "TRANSLATION_HAS_NEWLINES": "The text can’t contain line breaks.",
     "TRANSLATION_HTML_INVALID": "The text has invalid formatting.",
