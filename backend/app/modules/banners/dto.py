@@ -11,6 +11,7 @@ class BannerFormat(StrEnum):
     PNG = auto()
     GIF = auto()
     WEBP = auto()
+    MP4 = auto()
 
 
 class BannerDto(BaseDto, TimestampMixin):

@@ -6,6 +6,7 @@ import { deleteBanner, restoreDefaultBanner, uploadBanner } from "@entities/bann
 import type { BannerMode, DialogWindow } from "@entities/dialogs/api";
 import { bannerMode, bannerNameForMode, resetWindow, updateWindow } from "@entities/dialogs/api";
 import { usePermissions } from "@entities/user/use-current-user";
+import { BannerMedia } from "@features/dialog-canvas-editor/BannerMedia";
 import { InspectorDivider, InspectorHeader, InspectorNote, SwitchRow } from "@features/dialog-canvas-editor/InspectorParts";
 import { getErrorMessage } from "@shared/api/http";
 import { localeLabel } from "@shared/i18n/locale-label";
@@ -18,7 +19,7 @@ import { Input } from "@shared/ui/glass/Input";
 import { Pressable } from "@shared/ui/Pressable";
 import { SegmentedPills } from "@shared/ui/SegmentedPills";
 
-const ACCEPTED_FILE_TYPES = "image/jpeg,image/png,image/gif,image/webp";
+const ACCEPTED_FILE_TYPES = "image/jpeg,image/png,image/gif,image/webp,video/mp4";
 
 const MODES: BannerMode[] = ["none", "shared", "own"];
 
@@ -27,6 +28,8 @@ export interface ShownBanner {
   url: string;
   name: string;
   locale: string;
+  /** an mp4: the bot sends it as an animation */
+  isVideo: boolean;
 }
 
 interface WindowInspectorProps {
@@ -249,7 +252,11 @@ export function WindowInspector({
             {/* the picture itself shows on the preview; here only enough to tell it is there */}
             <div className="flex aspect-video h-20 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/[0.04]">
               {banner ? (
-                <img src={banner.url} alt="" className={`size-full object-cover ${isOwnFile ? "" : "opacity-50"}`} />
+                <BannerMedia
+                  url={banner.url}
+                  isVideo={banner.isVideo}
+                  className={`size-full object-cover ${isOwnFile ? "" : "opacity-50"}`}
+                />
               ) : (
                 <ImageIcon className="size-4 text-muted-foreground" />
               )}

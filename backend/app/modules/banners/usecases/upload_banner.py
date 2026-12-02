@@ -25,6 +25,8 @@ _FORMAT_BY_CONTENT_TYPE: Final[dict[str, BannerFormat]] = {
     "image/png": BannerFormat.PNG,
     "image/gif": BannerFormat.GIF,
     "image/webp": BannerFormat.WEBP,
+    # sendAnimation takes H.264 MP4 without sound besides GIF
+    "video/mp4": BannerFormat.MP4,
 }
 
 

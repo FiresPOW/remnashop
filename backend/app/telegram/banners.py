@@ -1,4 +1,4 @@
-from typing import Any, Awaitable, Callable, Optional
+from typing import Any, Awaitable, Callable, Final, Optional
 
 from aiogram.enums import ContentType
 from aiogram_dialog import DialogManager
@@ -15,6 +15,8 @@ from app.telegram.dialogs.rendering import banner_within_caption
 
 WindowGetter = Callable[..., Awaitable[dict[str, Any]]]
 
+_ANIMATION_CONTENT_TYPES: Final[frozenset[str]] = frozenset({"image/gif", "video/mp4"})
+
 
 async def get_banner_media(
     get_banner: GetBannerForDisplayUseCase, config: AppConfig, user: UserDto, name: str
@@ -25,7 +27,9 @@ async def get_banner_media(
 
     path = banner_path(config.media_dir, banner.name, banner.locale, banner.extension)
     content_type = (
-        ContentType.ANIMATION if banner.content_type == "image/gif" else ContentType.PHOTO
+        ContentType.ANIMATION
+        if banner.content_type in _ANIMATION_CONTENT_TYPES
+        else ContentType.PHOTO
     )
     return MediaAttachment(type=content_type, path=path)
 

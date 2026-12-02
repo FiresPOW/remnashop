@@ -2,17 +2,19 @@ import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { DialogButtonItem, DialogWindow } from "@entities/dialogs/api";
+import { BannerMedia } from "@features/dialog-canvas-editor/BannerMedia";
 import type { Selection } from "@features/dialog-canvas-editor/DialogCanvasEditor";
 import { ButtonGrid } from "@features/dialog-canvas-editor/ButtonGrid";
 import { resolveSelects } from "@features/dialog-canvas-editor/fluent-select";
 import { TelegramHtml } from "@features/dialog-canvas-editor/TelegramHtml";
+import type { ShownBanner } from "@features/dialog-canvas-editor/WindowInspector";
 import { Pressable } from "@shared/ui/Pressable";
 
 interface DialogCanvasProps {
   window: DialogWindow;
   buttons: DialogButtonItem[];
   textByKey: Record<string, string>;
-  bannerUrl: string | null;
+  banner: ShownBanner | null;
   selection: Selection | null;
   /** null: the window itself */
   onSelect: (selection: Selection | null) => void;
@@ -26,7 +28,7 @@ export function DialogCanvas({
   window,
   buttons,
   textByKey,
-  bannerUrl,
+  banner,
   selection,
   onSelect,
   canEditButtons,
@@ -45,9 +47,9 @@ export function DialogCanvas({
           }`}
         >
           {/* whatever was uploaded shows whole, in its own ratio, the way Telegram sends it */}
-          {bannerUrl && (
+          {banner && (
             <Pressable as="div" onClick={() => onSelect(null)} className="cursor-pointer transition-opacity hover:opacity-90">
-              <img src={bannerUrl} alt="" className="block w-full" />
+              <BannerMedia url={banner.url} isVideo={banner.isVideo} className="block w-full" />
             </Pressable>
           )}
           <Pressable

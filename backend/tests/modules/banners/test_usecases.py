@@ -6,6 +6,7 @@ from app.core.config import AppConfig
 from app.core.constants import DEFAULT_BANNER_NAME
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, Role
+from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError, PermissionDeniedError, ValidationError
 from app.modules.banners.dto import BannerImageQueryDto, BannerKeyDto, UploadBannerFileDto
 from app.modules.banners.repository import BannerRepository
@@ -25,6 +26,7 @@ REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
 # instead of accidentally short-circuiting on it.
 FAKE_JPEG: bytes = b"\xff\xd8\xff" + b"fake-jpg-body"
 FAKE_PNG: bytes = b"\x89PNG\r\n\x1a\n" + b"fake-png-body"
+FAKE_MP4: bytes = b"\x00\x00\x00\x20ftypisom" + b"fake-mp4-body"
 
 
 def _config(config: AppConfig, tmp_path: Path) -> AppConfig:
@@ -359,3 +361,85 @@ async def test_upload_replaces_file_when_format_changes(
     assert banner.extension == "png"
     assert not (tmp_path / "banners" / "menu_ru.jpg").exists()
     assert (tmp_path / "banners" / "menu_ru.png").read_bytes() == FAKE_PNG
+
+
+async def test_owner_can_upload_an_mp4_banner(
+    banner_repository: BannerRepository,
+    translation_repository: TranslationRepository,
+    config: AppConfig,
+    uow: UnitOfWork,
+    tmp_path: Path,
+) -> None:
+    await _seed_locales(translation_repository)
+    use_case = UploadBannerUseCase(
+        banner_repository,
+        translation_repository,
+        _config(config, tmp_path),
+        uow,
+        RecordingEventPublisher(),
+    )
+
+    banner = await use_case(
+        OWNER,
+        UploadBannerFileDto(name="menu", locale=Locale.RU, content_type="video/mp4", data=FAKE_MP4),
+    )
+
+    assert banner.content_type == "video/mp4"
+    assert banner.extension == "mp4"
+    assert (tmp_path / "banners" / "menu_ru.mp4").read_bytes() == FAKE_MP4
+
+
+async def test_upload_rejects_an_mp4_without_an_ftyp_box(
+    banner_repository: BannerRepository,
+    translation_repository: TranslationRepository,
+    config: AppConfig,
+    uow: UnitOfWork,
+    tmp_path: Path,
+) -> None:
+    await _seed_locales(translation_repository)
+    use_case = UploadBannerUseCase(
+        banner_repository,
+        translation_repository,
+        _config(config, tmp_path),
+        uow,
+        RecordingEventPublisher(),
+    )
+
+    with pytest.raises(ValidationError) as excinfo:
+        await use_case(
+            OWNER,
+            UploadBannerFileDto(
+                name="menu", locale=Locale.RU, content_type="video/mp4", data=b"GIF89a-body"
+            ),
+        )
+
+    assert excinfo.value.code == ErrorCode.IMAGE_CONTENT_MISMATCH
+    assert await banner_repository.get("menu", Locale.RU) is None
+    assert not (tmp_path / "banners" / "menu_ru.mp4").exists()
+
+
+async def test_upload_rejects_other_video_types(
+    banner_repository: BannerRepository,
+    translation_repository: TranslationRepository,
+    config: AppConfig,
+    uow: UnitOfWork,
+    tmp_path: Path,
+) -> None:
+    await _seed_locales(translation_repository)
+    use_case = UploadBannerUseCase(
+        banner_repository,
+        translation_repository,
+        _config(config, tmp_path),
+        uow,
+        RecordingEventPublisher(),
+    )
+
+    with pytest.raises(ValidationError) as excinfo:
+        await use_case(
+            OWNER,
+            UploadBannerFileDto(
+                name="menu", locale=Locale.RU, content_type="video/quicktime", data=FAKE_MP4
+            ),
+        )
+
+    assert excinfo.value.code == ErrorCode.BANNER_UNSUPPORTED_TYPE
