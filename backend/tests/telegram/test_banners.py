@@ -18,6 +18,7 @@ from app.modules.banners.usecases import GetBannerForDisplayUseCase
 from app.modules.translations.repository import TranslationRepository
 from app.modules.users.dto import UserDto
 from app.telegram.banners import get_banner_media, with_window_banner
+from tests.fakes.mp4 import mp4, video_track
 
 USER = UserDto(id=1, name="u", language=Locale.RU)
 
@@ -81,6 +82,39 @@ async def test_get_banner_media_sends_gif_and_mp4_as_an_animation(
     assert media is not None
     assert media.type == expected
     assert media.path == tmp_path / "banners" / f"menu_ru.{extension}"
+
+
+async def test_get_banner_media_gives_telegram_the_size_of_an_mp4(
+    banner_repository: BannerRepository,
+    config: AppConfig,
+    uow: UnitOfWork,
+    tmp_path: Path,
+) -> None:
+    cfg = _config(config, tmp_path)
+    data = mp4(video_track(1280, 714))
+    await banner_repository.upsert(
+        UploadBannerDto(
+            name="menu",
+            locale=Locale.RU,
+            content_type="video/mp4",
+            extension="mp4",
+            size_bytes=len(data),
+        )
+    )
+    save_banner_file(cfg.media_dir, "menu", Locale.RU, "mp4", data)
+
+    media = await get_banner_media(
+        GetBannerForDisplayUseCase(
+            banner_repository, TranslationRepository(banner_repository.session), uow
+        ),
+        cfg,
+        USER,
+        "menu",
+    )
+
+    assert media is not None
+    assert media.type == ContentType.ANIMATION
+    assert media.kwargs == {"width": 1280, "height": 714, "duration": 24}
 
 
 async def _window_getter(**kwargs: object) -> dict[str, object]:

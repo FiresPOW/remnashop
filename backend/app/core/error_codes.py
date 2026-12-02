@@ -61,6 +61,8 @@ class ErrorCode(UpperStrEnum):
     BANNER_NOT_FOUND = auto()
     BANNER_TOO_LARGE = auto()
     BANNER_UNSUPPORTED_TYPE = auto()
+    BANNER_VIDEO_HAS_AUDIO = auto()
+    BANNER_VIDEO_UNSUPPORTED = auto()
     BLACKLIST_SOURCE_EXISTS = auto()
     BLACKLIST_SOURCE_NOT_FOUND = auto()
     BLACKLIST_VALUE_INVALID = auto()

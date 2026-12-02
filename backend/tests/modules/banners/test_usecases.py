@@ -18,6 +18,7 @@ from app.modules.banners.usecases import (
 from app.modules.translations.repository import TranslationRepository
 from app.modules.users.dto import UserDto
 from tests.fakes.events import RecordingEventPublisher
+from tests.fakes.mp4 import H264_HIGH_10, audio_track, avc1, mp4, video_track
 
 OWNER = UserDto(id=1, login="admin", name="admin", role=Role.OWNER, language=Locale.EN)
 REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
@@ -26,7 +27,7 @@ REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
 # instead of accidentally short-circuiting on it.
 FAKE_JPEG: bytes = b"\xff\xd8\xff" + b"fake-jpg-body"
 FAKE_PNG: bytes = b"\x89PNG\r\n\x1a\n" + b"fake-png-body"
-FAKE_MP4: bytes = b"\x00\x00\x00\x20ftypisom" + b"fake-mp4-body"
+FAKE_MP4: bytes = mp4(video_track())
 
 
 def _config(config: AppConfig, tmp_path: Path) -> AppConfig:
@@ -443,3 +444,42 @@ async def test_upload_rejects_other_video_types(
         )
 
     assert excinfo.value.code == ErrorCode.BANNER_UNSUPPORTED_TYPE
+
+
+@pytest.mark.parametrize(
+    ("tracks", "code"),
+    [
+        ((video_track(), audio_track()), ErrorCode.BANNER_VIDEO_HAS_AUDIO),
+        ((video_track(sample_entry=avc1(kind=b"hvc1")),), ErrorCode.BANNER_VIDEO_UNSUPPORTED),
+        ((video_track(sample_entry=avc1(H264_HIGH_10)),), ErrorCode.BANNER_VIDEO_UNSUPPORTED),
+        ((), ErrorCode.IMAGE_CONTENT_MISMATCH),
+    ],
+)
+async def test_upload_refuses_an_mp4_telegram_would_not_send_as_an_animation(
+    banner_repository: BannerRepository,
+    translation_repository: TranslationRepository,
+    config: AppConfig,
+    uow: UnitOfWork,
+    tmp_path: Path,
+    tracks: tuple[bytes, ...],
+    code: ErrorCode,
+) -> None:
+    await _seed_locales(translation_repository)
+    use_case = UploadBannerUseCase(
+        banner_repository,
+        translation_repository,
+        _config(config, tmp_path),
+        uow,
+        RecordingEventPublisher(),
+    )
+
+    with pytest.raises(ValidationError) as excinfo:
+        await use_case(
+            OWNER,
+            UploadBannerFileDto(
+                name="menu", locale=Locale.RU, content_type="video/mp4", data=mp4(*tracks)
+            ),
+        )
+
+    assert excinfo.value.code == code
+    assert not (tmp_path / "banners" / "menu_ru.mp4").exists()

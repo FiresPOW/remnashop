@@ -8,6 +8,7 @@ from dishka.integrations.aiogram_dialog import inject
 
 from app.core.config import AppConfig
 from app.core.constants import USER_KEY
+from app.core.utils.mp4 import video_meta
 from app.modules.banners import BannerKeyDto, GetBannerForDisplayUseCase, banner_path
 from app.modules.users import UserDto
 from app.telegram.dialogs.config_cache import DialogConfigCache
@@ -26,6 +27,16 @@ async def get_banner_media(
         return None
 
     path = banner_path(config.media_dir, banner.name, banner.locale, banner.extension)
+    meta = video_meta(path) if banner.content_type == "video/mp4" else None
+    if meta is not None:
+        # without them Telegram shows the animation as a square until a client downloads it
+        return MediaAttachment(
+            type=ContentType.ANIMATION,
+            path=path,
+            width=meta.width,
+            height=meta.height,
+            duration=meta.duration,
+        )
     content_type = (
         ContentType.ANIMATION
         if banner.content_type in _ANIMATION_CONTENT_TYPES

@@ -9,6 +9,7 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.core.utils.image import matches_image_magic_bytes
+from app.core.utils.mp4 import read_video_meta
 from app.modules.banners.dto import BannerDto, BannerFormat, UploadBannerDto, UploadBannerFileDto
 from app.modules.banners.events import BannerChangedEvent
 from app.modules.banners.repository import BannerRepository
@@ -28,6 +29,29 @@ _FORMAT_BY_CONTENT_TYPE: Final[dict[str, BannerFormat]] = {
     # sendAnimation takes H.264 MP4 without sound besides GIF
     "video/mp4": BannerFormat.MP4,
 }
+_H264_SAMPLE_ENTRIES: Final[frozenset[str]] = frozenset({"avc1", "avc3"})
+# Baseline, Main, High: 8-bit 4:2:0, what every client decodes; High 10, 4:2:2 and
+# 4:4:4 don't play on many phones
+_PLAYABLE_AVC_PROFILES: Final[frozenset[int]] = frozenset({66, 77, 100})
+
+
+def _check_animation(data: bytes) -> None:
+    meta = read_video_meta(data)
+    if meta is None:
+        raise ValidationError(
+            "File content does not match the declared image type",
+            code=ErrorCode.IMAGE_CONTENT_MISMATCH,
+        )
+    if meta.codec not in _H264_SAMPLE_ENTRIES or meta.avc_profile not in _PLAYABLE_AVC_PROFILES:
+        raise ValidationError(
+            f"An mp4 banner must be 8-bit H.264, got {meta.codec} profile {meta.avc_profile}",
+            code=ErrorCode.BANNER_VIDEO_UNSUPPORTED,
+        )
+    # sendAnimation takes video without sound only
+    if meta.has_audio:
+        raise ValidationError(
+            "An mp4 banner must have no sound track", code=ErrorCode.BANNER_VIDEO_HAS_AUDIO
+        )
 
 
 class UploadBannerUseCase(UseCase[UploadBannerFileDto, BannerDto]):
@@ -67,6 +91,8 @@ class UploadBannerUseCase(UseCase[UploadBannerFileDto, BannerDto]):
                 )
             if len(data.data) > MAX_BANNER_SIZE_BYTES:
                 raise ValidationError("Banner file is too large", code=ErrorCode.BANNER_TOO_LARGE)
+            if banner_format is BannerFormat.MP4:
+                _check_animation(data.data)
             active_locales = await self._translation_repository.list_active_locales()
             if data.locale not in active_locales:
                 raise ValidationError(

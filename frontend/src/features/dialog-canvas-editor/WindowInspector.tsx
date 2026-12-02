@@ -1,4 +1,4 @@
-import { EyeOff, Image as ImageIcon, RotateCcw, Trash2, Unlink, Upload } from "lucide-react";
+import { EyeOff, Image as ImageIcon, Info, RotateCcw, Trash2, Unlink, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -288,6 +288,7 @@ export function WindowInspector({
             )}
           </div>
         )}
+        {mode !== "none" && canUpload && <InspectorNote icon={Info} text={t("dialogs.inspector.bannerFormats")} />}
       </Field>
 
       {(canReset || canDelete) && (
