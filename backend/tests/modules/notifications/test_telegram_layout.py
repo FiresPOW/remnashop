@@ -240,6 +240,35 @@ def test_an_unlimited_purchase_card_says_no_end_date() -> None:
     assert not renderer.missing
 
 
+def test_a_tag_matched_import_with_an_end_date_shows_no_term() -> None:
+    # an import matched to a plan by its tag keeps the plan's id but 0 days, which isn't "forever"
+    renderer = _renderer(Locale.RU)
+    data = _data()
+    assert data.subscription is not None
+    subscription = data.subscription.model_copy(
+        update={"plan_snapshot": replace(_plan(), duration_days=0)}
+    )
+    args = notification_args(_PAYLOAD, None, Locale.EN)
+    title, body = renderer.render(Locale.RU, "SubscriptionRenewedEvent", args)
+
+    card = build_telegram_card(
+        renderer,
+        Locale.RU,
+        event_type="SubscriptionRenewedEvent",
+        payload=_PAYLOAD,
+        args=args,
+        data=replace(data, subscription=subscription),
+        build=_BUILD,
+        title=title,
+        body=body,
+        notes="",
+    )
+
+    assert "• <b>Осталось</b>: 30 дней" in card
+    assert "бессрочно" not in card
+    assert not renderer.missing
+
+
 def test_a_plan_change_shows_old_and_new_plan_side_by_side() -> None:
     renderer = _renderer(Locale.RU)
     previous = {"name": "Базовый", "traffic_limit": 0, "device_limit": 3, "duration_days": 30}

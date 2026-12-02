@@ -371,11 +371,13 @@ def _plan_type(traffic_limit: int, device_limit: int) -> str:
     return "DEVICES" if device_limit else "UNLIMITED"
 
 
-def _plan_values(card: _Card, plan: dict[str, Any]) -> list[str]:
+def _plan_values(card: _Card, plan: dict[str, Any], *, expires: bool = False) -> list[str]:
     traffic, devices = int(plan.get("traffic_limit") or 0), int(plan.get("device_limit") or 0)
     duration = plan.get("duration_days")
-    # a panel import (plan 0) stores 0 days with no term known
+    # a panel import stores 0 days with no term known: plan 0, or a plan matched by its tag,
+    # which a subscription with an end date gives away
     known = isinstance(duration, int) and plan.get("plan_id") != 0
+    known = known and not (duration == 0 and expires)
     return [
         str(plan.get("name") or ""),
         card.value("plan-type", _plan_type(traffic, devices)),
@@ -389,7 +391,7 @@ def _plan(card: _Card) -> Optional[CardBlock]:
     if card.data.subscription is None:
         return None
     plan = card.data.subscription.plan_snapshot
-    values = _plan_values(card, plan.to_json())
+    values = _plan_values(card, plan.to_json(), expires=not card.data.subscription.is_unlimited)
     previous = card.payload.get("previous_plan_snapshot")
     if isinstance(previous, dict):
         # a plan change shows what changed: "old → new"
