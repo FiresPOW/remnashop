@@ -94,6 +94,10 @@ class CheckTransactionPaymentUseCase(UseCase[CheckTransactionPaymentDto, Payment
                     await self._transaction_repository.remember_payment_method(
                         current.id, payment.saved_payment_method_id, payment.payment_method_shop_id
                     )
+                    if payment.payment_method is not None:
+                        await self._transaction_repository.fill_payment_method(
+                            current.id, payment.payment_method
+                        )
                     # a test order is never issued, nor held
                     issuable = not current.is_test and await clear_late_payment(
                         current,

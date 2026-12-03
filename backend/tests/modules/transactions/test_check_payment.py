@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 from typing import Optional
@@ -13,6 +14,7 @@ from app.core.enums import (
     DiscountSource,
     FulfillmentHold,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     Role,
@@ -376,3 +378,33 @@ async def test_the_expiry_sweep_cancels_a_free_order_without_a_call(
 
     assert gateway.calls == 0
     assert (await transaction_repository.get_by_id(order.id)).status is TransactionStatus.CANCELED
+
+
+async def test_a_checked_payment_records_the_method_it_was_paid_with(
+    session: AsyncSession,
+    transaction_repository: TransactionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    admin_actor: UserDto,
+    user_id: int,
+    plan_id: int,
+) -> None:
+    order = await _order(transaction_repository, uow, user_id=user_id, plan_id=plan_id)
+    paid = replace(_PAID, payment_method=PaymentMethodKind.SBP)
+    use_case = _use_case(
+        _StubGateway(paid),
+        session,
+        transaction_repository,
+        user_repository,
+        uow,
+        RecordingEventPublisher(),
+        RecordingDispatch(),
+    )
+
+    await use_case(
+        admin_actor, CheckTransactionPaymentDto(transaction_id=order.id, client_ip="10.0.0.1")
+    )
+
+    assert (await transaction_repository.get_by_id(order.id)).payment_method is (
+        PaymentMethodKind.SBP
+    )

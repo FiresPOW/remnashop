@@ -662,3 +662,21 @@ async def test_yookassa_payment_mode_enforces_checkout_consent(
         assert _YOOKASSA_REQUESTS[-1]["save_payment_method"] is consent
     else:
         assert len(_YOOKASSA_REQUESTS) == count
+
+
+@pytest.mark.parametrize(
+    ("query", "methods"), [("?split_methods=true", ["SBP", None]), ("", [None])]
+)
+async def test_checkout_methods_split_yookassa_only_when_asked(
+    query, methods, client, auth_headers, gateway_repository
+):
+    await gateway_repository.update_settings(
+        PaymentGatewayType.YOOKASSA,
+        {"shop_id": "1000", "api_key": "test_key", "payment_methods": "SBP,ALL"},
+    )
+    await gateway_repository.set_active(PaymentGatewayType.YOOKASSA, True)
+
+    response = await client.get(f"{API_V1}/checkout/methods{query}", headers=auth_headers)
+
+    items = [i for i in response.json()["items"] if i["gateway_type"] == "YOOKASSA"]
+    assert [i["method"] for i in items] == methods

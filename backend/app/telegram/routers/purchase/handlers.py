@@ -70,7 +70,7 @@ RECURRING_EVENT_KEY: Final[str] = "recurring_consent_event_id"
 # unticked by the customer: a box the shop starts ticked stays off for this purchase
 RECURRING_DECLINED_KEY: Final[str] = "recurring_declined"
 _EMAIL_ADAPTER: Final[TypeAdapter[str]] = TypeAdapter(EmailStr)
-_IN_BOT: Final[ListPaymentMethodsDto] = ListPaymentMethodsDto(in_telegram=True)
+_IN_BOT: Final[ListPaymentMethodsDto] = ListPaymentMethodsDto(in_telegram=True, split_methods=True)
 # the link offered renew-or-new, so its back buttons return there
 LINK_CHOICE_KEY: Final[str] = "link_choice"
 # a running paid subscription a renewal would accept: a new purchase asks first

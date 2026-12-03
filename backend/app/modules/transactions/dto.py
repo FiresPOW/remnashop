@@ -54,6 +54,8 @@ class PriceQuote:
 class ListPaymentMethodsDto:
     # the bot or a Mini App session, where Telegram's payment rules apply
     in_telegram: bool
+    # the client sends a row's method at checkout; one that doesn't gets one row per gateway
+    split_methods: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

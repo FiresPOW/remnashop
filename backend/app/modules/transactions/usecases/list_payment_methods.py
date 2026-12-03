@@ -80,7 +80,7 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                 )
                 kinds = (
                     yookassa_payment_methods(settings)
-                    if gateway.type is PaymentGatewayType.YOOKASSA
+                    if gateway.type is PaymentGatewayType.YOOKASSA and data.split_methods
                     else []
                 )
                 # the full page alone is the gateway's one row, named as the gateway

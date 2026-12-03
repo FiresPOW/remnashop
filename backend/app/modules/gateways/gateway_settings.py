@@ -176,7 +176,7 @@ class YooKassaSettings(GatewaySettings):
         None, json_schema_extra=_grouped("relay_enabled")
     )
     payment_mode: YooKassaPaymentMode = "single"
-    # empty: one row and the full payment page, as before the list existed
+    # empty: one row, the full payment page
     payment_methods: Optional[str] = Field(
         None, json_schema_extra={ORDERED_OPTIONS_KEY: _YOOKASSA_METHOD_OPTIONS}
     )

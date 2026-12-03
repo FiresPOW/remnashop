@@ -19,7 +19,8 @@ from app.modules.users import UserRepository
 from app.modules.users.dto import CreateUserDto, UserDto
 from tests.modules.transactions.test_repository import _order_dto
 
-_IN_CABINET = ListPaymentMethodsDto(in_telegram=False)
+_IN_CABINET = ListPaymentMethodsDto(in_telegram=False, split_methods=True)
+_IN_OLD_CABINET = ListPaymentMethodsDto(in_telegram=False)
 _IN_TELEGRAM = ListPaymentMethodsDto(in_telegram=True)
 
 
@@ -265,3 +266,18 @@ async def test_yookassa_with_only_all_methods_stays_the_gateway_row(
     methods = await use_case(actor, _IN_CABINET)
 
     assert [(m.method, m.name) for m in methods] == [(None, "YOOKASSA")]
+
+
+async def test_a_client_that_does_not_ask_for_methods_gets_one_yookassa_row(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="SBP,BANK_CARD")
+
+    methods = await use_case(actor, _IN_OLD_CABINET)
+
+    assert [(m.gateway_type, m.method, m.name) for m in methods] == [
+        (PaymentGatewayType.YOOKASSA, None, "YOOKASSA")
+    ]

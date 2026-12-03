@@ -18,6 +18,7 @@ import {
 } from "@entities/gateways/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
+import { allValues } from "@shared/lib/all-values";
 import { isHttpsUrl } from "@shared/lib/external-links";
 import { toast } from "@shared/lib/toast";
 import { Button } from "@shared/ui/Button";
@@ -56,6 +57,8 @@ const API_URL_HINT_GATEWAYS = new Set(["HELEKET"]);
 
 const TEST_PAYMENT_POLL_MS = 3000;
 
+const PAYMENT_METHOD_KINDS = allValues<PaymentMethodKind>()(["SBP", "BANK_CARD", "SBERPAY", "TPAY", "ALFA_PAY", "YOO_MONEY"]);
+
 interface GatewaySettingsCardProps {
   gateway: Gateway;
   fields: GatewayFieldSpec[];
@@ -78,8 +81,8 @@ export function GatewaySettingsCard({
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
-  // "" is the full payment page
-  const [testMethod, setTestMethod] = useState("");
+  // null: the full payment page
+  const [testMethod, setTestMethod] = useState<PaymentMethodKind | null>(null);
 
   const label = t(`settings.gateways.types.${gateway.type}` as ParseKeys);
   // channels wait for Save too; the tiles and warnings show the draft
@@ -225,7 +228,7 @@ export function GatewaySettingsCard({
       const { order_id, confirmation_url } = await createTestPayment(
         gateway.type,
         channel,
-        testMethod === "" ? null : (testMethod as PaymentMethodKind),
+        testMethod !== null && testMethods.includes(testMethod) ? testMethod : null,
       );
       setTestOrderId(order_id);
       setTestStatus("PENDING");
@@ -247,13 +250,15 @@ export function GatewaySettingsCard({
   // the saved methods a shop offers one by one, each checked against the shop's contract
   const testMethods = (gateway.values.payment_methods ?? "")
     .split(",")
-    .filter((value) => value !== "" && value !== "ALL");
+    .filter((value): value is PaymentMethodKind => PAYMENT_METHOD_KINDS.includes(value as PaymentMethodKind));
+  // a method taken off the list since it was picked: back to the full page
+  const testMethodShown = testMethod !== null && testMethods.includes(testMethod) ? testMethod : "";
   const testButton = canTest && (
     <>
       {testMethods.length > 0 && (
         <SelectDropdown
           id={`gateway-${gateway.type}-test-method`}
-          value={testMethod}
+          value={testMethodShown}
           options={["", ...testMethods].map((value) => ({
             value,
             label: t(`settings.gateways.choices.payment_methods.${value === "" ? "ALL" : value}` as ParseKeys),
@@ -261,7 +266,7 @@ export function GatewaySettingsCard({
           placeholder={t("settings.gateways.testPaymentMethod")}
           icon={SlidersHorizontal}
           size="compact"
-          onChange={setTestMethod}
+          onChange={(value) => setTestMethod(testMethods.find((method) => method === value) ?? null)}
           disabled={isTesting}
         />
       )}
