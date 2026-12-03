@@ -35,7 +35,7 @@ from app.modules.connect_guide.usecases import (
 )
 from app.modules.users.dto import UserDto
 from tests.fakes.events import RecordingEventPublisher
-from tests.fakes.subpage_configs import FakePanelSubpageConfigs
+from tests.fakes.subpage_configs import FakePanelSubpageConfigs, FakeShopBranding
 
 OWNER = UserDto(name="owner", role=Role.OWNER)
 
@@ -90,7 +90,7 @@ class _Env:
             configs={DEFAULT_PANEL_CONFIG_UUID: ("Default", _config(_COPY))}
         )
         self.publisher = RecordingEventPublisher()
-        sync = GuidePanelSync(self.panel, self.repository, uow)
+        sync = GuidePanelSync(self.panel, self.repository, uow, FakeShopBranding())
         repo, pub = self.repository, self.publisher
         self.list = ListConnectGuidesUseCase(repo, uow)
         self.settings = UpdateConnectGuideSettingsUseCase(repo, pub, uow)

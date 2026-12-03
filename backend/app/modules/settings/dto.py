@@ -540,3 +540,13 @@ class ReportBotStatusDto:
     detail: Optional[str] = None
     channel_id: Optional[int] = None
     uptime_seconds: Optional[int] = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ShopContactsDto:
+    """What a page outside the cabinet links to. A restricted shop names only its support."""
+
+    bot_username: Optional[str]
+    support_url: Optional[str]
+    service_open: bool
+    purchases_open: bool

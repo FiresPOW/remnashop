@@ -5296,6 +5296,17 @@ export interface components {
             /** Is Trial Available */
             is_trial_available: boolean;
         };
+        /** ShopContactsResponse */
+        ShopContactsResponse: {
+            /** Bot Username */
+            bot_username: string | null;
+            /** Purchases Open */
+            purchases_open: boolean;
+            /** Service Open */
+            service_open: boolean;
+            /** Support Url */
+            support_url: string | null;
+        };
         /** ShopSettingsResponse */
         ShopSettingsResponse: {
             /** Device All Reset Cooldown Hours */

@@ -428,6 +428,13 @@ class UpdateBotRequirementsRequest(BaseModel):
         return value
 
 
+class ShopContactsResponse(ResponseModel):
+    bot_username: Optional[str]
+    support_url: Optional[str]
+    service_open: bool
+    purchases_open: bool
+
+
 class CabinetSettingsResponse(ResponseModel):
     max_active_subscriptions: Optional[int]
     device_single_reset_enabled: bool

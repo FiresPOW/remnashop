@@ -18,6 +18,7 @@ from app.modules.settings.usecases.get_public_appearance import GetPublicAppeara
 from app.modules.settings.usecases.get_public_appearance_image import (
     GetPublicAppearanceImageUseCase,
 )
+from app.modules.settings.usecases.get_shop_contacts import GetShopContactsUseCase
 from app.modules.settings.usecases.get_shop_settings import GetShopSettingsUseCase
 from app.modules.settings.usecases.get_shop_timezone import GetShopTimezoneUseCase
 from app.modules.settings.usecases.remove_bot_proxy import RemoveBotProxyUseCase
@@ -62,6 +63,7 @@ __all__ = [
     "GetOAuthSettingsUseCase",
     "GetPublicAppearanceImageUseCase",
     "GetPublicAppearanceUseCase",
+    "GetShopContactsUseCase",
     "GetShopSettingsUseCase",
     "GetShopTimezoneUseCase",
     "RemoveBotProxyUseCase",

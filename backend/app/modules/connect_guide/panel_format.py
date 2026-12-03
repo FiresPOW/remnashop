@@ -32,7 +32,12 @@ from app.modules.connect_guide.catalog import (
     PlatformId,
     StepIcon,
 )
-from app.modules.connect_guide.dto import ImportedCatalogDto, ImportSkipReason, SkippedItemDto
+from app.modules.connect_guide.dto import (
+    ImportedCatalogDto,
+    ImportSkipReason,
+    PanelBrandingDto,
+    SkippedItemDto,
+)
 from app.modules.connect_guide.panel_icons import (
     BUTTON_ICON_KEYS,
     PANEL_SVG_LIBRARY,
@@ -103,8 +108,21 @@ def _block(step: ConnectStep, locales: list[str]) -> dict[str, Any]:
     }
 
 
-def to_panel_config(config: dict[str, Any], catalog: ConnectCatalog) -> dict[str, Any]:
+def to_panel_config(
+    config: dict[str, Any],
+    catalog: ConnectCatalog,
+    branding: Optional[PanelBrandingDto] = None,
+) -> dict[str, Any]:
     result = copy.deepcopy(config)
+    if branding is not None:
+        settings = result.setdefault("brandingSettings", {})
+        for key, value in (
+            ("title", branding.title),
+            ("logoUrl", branding.logo_url),
+            ("supportUrl", branding.support_url),
+        ):
+            if value:
+                settings[key] = value
     locales: list[str] = result["locales"]
     old_platforms: dict[str, Any] = result.get("platforms") or {}
     platforms: dict[str, Any] = {}
