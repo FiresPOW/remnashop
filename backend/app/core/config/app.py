@@ -13,6 +13,7 @@ from app.core.config.log import LogConfig
 from app.core.config.redis import RedisConfig
 from app.core.config.remnawave import RemnawaveConfig
 from app.core.config.validators import validate_not_change_me
+from app.core.config.worker import WorkerConfig
 from app.core.constants import API_V1, ASSETS_DIR, MEDIA_DIR, PAYMENTS_WEBHOOK_PATH
 from app.core.enums import PaymentGatewayType
 from app.core.types import StringList
@@ -42,6 +43,7 @@ class AppConfig(BaseConfig, env_prefix="APP_"):
     redis: RedisConfig = Field(default_factory=RedisConfig)
     build: BuildConfig = Field(default_factory=BuildConfig)
     log: LogConfig = Field(default_factory=LogConfig)
+    worker: WorkerConfig = Field(default_factory=WorkerConfig)
 
     @property
     def translations_dir(self) -> Path:

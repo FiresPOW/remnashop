@@ -173,6 +173,12 @@ class ListBackupRunsDto:
     page_size: int = DEFAULT_PAGE_SIZE
 
 
+class MediaCutoverPhase(UpperStrEnum):
+    MOVE_OLD = auto()
+    INSTALL = auto()
+    RESTORE_OLD = auto()
+
+
 class S3UploadMode(UpperStrEnum):
     SCHEDULED = auto()
     MANUAL = auto()

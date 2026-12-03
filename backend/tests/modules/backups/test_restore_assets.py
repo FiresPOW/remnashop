@@ -61,7 +61,7 @@ async def test_worker_can_recover_an_interrupted_cutover(tmp_path: Path) -> None
     (previous / "installed").write_text("original")
     (previous / "old-only").touch()
     journal = directory / MEDIA_CUTOVER_JOURNAL
-    journal.write_text(f'{{"restore_id":"{restore_id}","phase":"install"}}')
+    journal.write_text(f'{{"restore_id":"{restore_id}","phase":"INSTALL"}}')
 
     assert try_activity(tmp_path) is None
     assert not await recover_assets(tmp_path, directory, restore_id)

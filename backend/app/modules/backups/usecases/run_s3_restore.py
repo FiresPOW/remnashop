@@ -13,7 +13,7 @@ from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
 from app.core.enums import BackupKind
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.ports import EventPublisher
+from app.core.ports import BotSignals, EventPublisher
 from app.core.restore_gate import MEDIA_CUTOVER_JOURNAL
 from app.core.usecase import UseCase
 from app.modules.backups.dto import BackupSettingsDto, RestoreStatus, RunS3RestoreDto
@@ -32,9 +32,10 @@ from app.modules.backups.restore_store import RestoreStore
 from app.modules.backups.s3 import S3Error, download_backup_object, is_backup_key
 from app.modules.gateways import YooKassaPaymentMode
 
-# a run's own file, not the legacy-migration dump or a temporary one
-_RUN_FILE: Final[re.Pattern[str]] = re.compile(
-    r"(DATABASE|ASSETS)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\d+\.(dump|zip)"
+# a run's own dump, not the legacy-migration one, a temporary file or a media archive:
+# the kept pre-restore database holds what a newer dump did, nothing holds newer media
+_RUN_DUMP: Final[re.Pattern[str]] = re.compile(
+    r"DATABASE_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\d+\.dump"
 )
 
 
@@ -49,6 +50,7 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
         config: AppConfig,
         redis: Redis,
         event_publisher: EventPublisher,
+        bot_signals: BotSignals,
     ) -> None:
         self._backup_repository = backup_repository
         self._uow = uow
@@ -56,6 +58,7 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
         self._config = config
         self._redis = redis
         self._event_publisher = event_publisher
+        self._bot_signals = bot_signals
 
     async def _execute(self, actor: Actor, data: RunS3RestoreDto) -> None:
         # the api may still hold the job lock right after its enqueue
@@ -84,6 +87,8 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
             else:
                 if job.kind is BackupKind.DATABASE:
                     await self._drop_unlisted_backups()
+                    # the bot caches dialogs, texts and its token from the replaced database
+                    await self._bot_signals.restart()
                 self._store.update(job, RestoreStatus.COMPLETED)
                 logger.info(f"Backup restore '{job.id}' ('{job.kind.value}') completed")
                 async with self._uow:
@@ -98,12 +103,12 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
 
     async def _drop_unlisted_backups(self) -> None:
         # dumps made after the snapshot aren't in the restored history, so rotation
-        # would never reach them; the kept pre-restore database is newer than each
+        # would never reach them
         async with self._uow:
             listed = {Path(path).name for path in await self._backup_repository.list_file_paths()}
         try:
             for path in (self._config.media_dir / "backups").iterdir():
-                if _RUN_FILE.fullmatch(path.name) and path.name not in listed:
+                if _RUN_DUMP.fullmatch(path.name) and path.name not in listed:
                     path.unlink(missing_ok=True)
         except OSError:
             logger.warning("Could not remove the backups the restored history doesn't list")

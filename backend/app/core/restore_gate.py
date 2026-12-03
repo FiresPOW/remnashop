@@ -53,6 +53,14 @@ def try_activity(media_dir: Path) -> Optional[BinaryIO]:
         return try_lock(directory / "activity.lock", shared=True)
 
 
+def cutover_running(media_dir: Path) -> bool:
+    intent = try_lock(media_dir / RESTORE_DIRECTORY / "maintenance.lock", shared=True)
+    if intent is None:
+        return True
+    intent.close()
+    return False
+
+
 def try_activity_lease(media_dir: Path) -> Optional[BinaryIO]:
     # no maintenance check: a producer mid-activity finishes while the barrier drains
     return try_lock(media_dir / RESTORE_DIRECTORY / "activity.lock", shared=True)

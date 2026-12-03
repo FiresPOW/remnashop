@@ -3,12 +3,13 @@ import shutil
 import stat
 import zipfile
 from pathlib import Path
-from typing import Final, Literal, Optional
+from typing import Final, Optional
 from uuid import UUID
 
 from pydantic import BaseModel
 
 from app.core.restore_gate import MEDIA_CUTOVER_JOURNAL, RESTORE_DIRECTORY, restore_exclusively
+from app.modules.backups.dto import MediaCutoverPhase
 from app.modules.backups.restore_errors import BackupRestoreError
 
 _MAX_ENTRIES: Final[int] = 100_000
@@ -19,7 +20,7 @@ _PREVIOUS_PREFIX: Final[str] = "previous-"
 
 class _MediaCutover(BaseModel):
     restore_id: UUID
-    phase: Literal["move_old", "install", "restore_old"]
+    phase: MediaCutoverPhase
 
 
 def extract_assets(archive: Path, destination: Path) -> None:
@@ -84,7 +85,7 @@ def _write_cutover(path: Path, state: _MediaCutover) -> None:
 
 def _rollback_cutover(media_dir: Path, journal: Path, state: _MediaCutover) -> None:
     previous = _previous(journal.parent, state.restore_id)
-    if state.phase == "install":
+    if state.phase is MediaCutoverPhase.INSTALL:
         staged = asset_stage(journal.parent, state.restore_id)
         # the live directory holds only incoming paths at this phase
         for path in media_dir.iterdir():
@@ -92,7 +93,7 @@ def _rollback_cutover(media_dir: Path, journal: Path, state: _MediaCutover) -> N
                 target = staged / path.name
                 if not target.exists() and not target.is_symlink():
                     path.rename(target)
-        _write_cutover(journal, state.model_copy(update={"phase": "restore_old"}))
+        _write_cutover(journal, state.model_copy(update={"phase": MediaCutoverPhase.RESTORE_OLD}))
     if previous.exists():
         for path in previous.iterdir():
             path.rename(media_dir / path.name)
@@ -144,14 +145,14 @@ def _replace_assets(media_dir: Path, directory: Path, restore_id: UUID) -> None:
     staged = asset_stage(directory, restore_id)
     previous = _previous(directory, restore_id)
     journal = directory / MEDIA_CUTOVER_JOURNAL
-    state = _MediaCutover(restore_id=restore_id, phase="move_old")
+    state = _MediaCutover(restore_id=restore_id, phase=MediaCutoverPhase.MOVE_OLD)
     try:
         _write_cutover(journal, state)
         previous.mkdir()
         for path in media_dir.iterdir():
             if path.name not in _RESERVED:
                 path.rename(previous / path.name)
-        state = _MediaCutover(restore_id=restore_id, phase="install")
+        state = _MediaCutover(restore_id=restore_id, phase=MediaCutoverPhase.INSTALL)
         _write_cutover(journal, state)
         for path in staged.iterdir():
             path.rename(media_dir / path.name)

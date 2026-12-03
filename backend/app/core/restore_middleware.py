@@ -1,11 +1,15 @@
 import re
 from pathlib import Path
+from typing import Final
 
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.core.error_codes import ErrorCode
 from app.core.restore_gate import try_activity
+
+# probes: an unhealthy api keeps the worker that rolls a stuck cutover back from starting
+_ALWAYS_OPEN: Final[frozenset[str]] = frozenset({"/health", "/readyz", "/metrics"})
 
 
 class RestoreMaintenanceMiddleware:
@@ -18,7 +22,7 @@ class RestoreMaintenanceMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
-            or scope["path"] == "/health"
+            or scope["path"] in _ALWAYS_OPEN
             or (scope["method"] == "GET" and self._open_get_path.fullmatch(scope["path"]))
         ):
             await self._app(scope, receive, send)

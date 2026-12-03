@@ -31,6 +31,7 @@ from app.core.exceptions import ConflictError, NotFoundError
 from app.core.restore_gate import (
     MEDIA_CUTOVER_JOURNAL,
     RESTORE_DIRECTORY,
+    cutover_running,
     restore_exclusively,
     try_activity,
     try_lock,
@@ -166,7 +167,17 @@ def _run_s3_restore(
     redis: Redis,
     event_publisher,
 ) -> RunS3RestoreUseCase:
-    return RunS3RestoreUseCase(backup_repository, uow, store, config, redis, event_publisher)
+    return RunS3RestoreUseCase(
+        backup_repository, uow, store, config, redis, event_publisher, _BotSignals()
+    )
+
+
+class _BotSignals:
+    def __init__(self) -> None:
+        self.restarts = 0
+
+    async def restart(self) -> None:
+        self.restarts += 1
 
 
 async def _restored_events(session: AsyncSession) -> list[dict]:
@@ -185,19 +196,21 @@ async def test_database_restore_reports_the_paused_auto_renewal(
     event_publisher,
     session: AsyncSession,
 ) -> None:
+    bot_signals = _BotSignals()
     job = store.reserve(BackupKind.DATABASE)
     with (
         patch(f"{_RUN_S3_RESTORE}.download_backup_object", AsyncMock()),
         patch(f"{_RUN_S3_RESTORE}.restore_database_from_archive", AsyncMock(return_value="both")),
     ):
-        await _run_s3_restore(backup_repository, uow, store, config, redis, event_publisher).system(
-            RunS3RestoreDto(restore_id=job.id, key=_DATABASE_KEY, etag='"etag"')
-        )
+        await RunS3RestoreUseCase(
+            backup_repository, uow, store, config, redis, event_publisher, bot_signals
+        ).system(RunS3RestoreDto(restore_id=job.id, key=_DATABASE_KEY, etag='"etag"'))
 
     assert store.get(job.id).status is RestoreStatus.COMPLETED
     [payload] = await _restored_events(session)
     assert payload["restore_id"] == str(job.id)
     assert payload["paused_recurring_mode"] == "both"
+    assert bot_signals.restarts == 1
 
 
 async def test_failed_restore_is_reported_on_the_job_only(
@@ -249,6 +262,7 @@ async def _ok(_request) -> PlainTextResponse:
         ("GET", "/api/v1/users", True),
         ("POST", "/api/v1/users", True),
         ("GET", "/health", False),
+        ("GET", "/readyz", False),
         ("GET", f"/api/v1/backups/restores/{_RESTORE_ID}", False),
         ("POST", f"/api/v1/backups/restores/{_RESTORE_ID}", True),
     ],
@@ -330,21 +344,31 @@ async def test_broker_skips_a_kick_during_the_cutover(config, tmp_path: Path) ->
         kick.assert_awaited_once()
 
 
-async def _noop() -> None:
-    return None
+async def test_broker_leases_a_message_only_for_a_free_slot(config, tmp_path: Path) -> None:
+    broker = AckedStreamBroker(
+        config.redis.dsn, queue_name="test-restore-gate", media_dir=tmp_path, max_running=1
+    )
+    broker._running.add(b"1-0")  # a restore holding the only slot
 
+    waiting = asyncio.create_task(broker._lease("anything"))
+    await asyncio.sleep(0.2)
+    assert not waiting.done()
+    # no lease held while it waits: the cutover drains
+    async with restore_exclusively(tmp_path):
+        pass
 
-async def test_broker_reads_nothing_else_while_a_restore_runs(config, tmp_path: Path) -> None:
-    broker = AckedStreamBroker(config.redis.dsn, queue_name="test-restore-gate", media_dir=tmp_path)
-    restore = broker.register_task(_noop, "restore", backup_restore=True)
-
-    assert broker._lease(b"1-0", restore.task_name) == (True, None)
-    assert broker._lease(b"2-0", "anything") == (False, None)
     broker._finish_delivery(b"1-0", None)
-    runnable, lease = broker._lease(b"3-0", "anything")
+    runnable, lease = await asyncio.wait_for(waiting, 1)
     assert runnable
     assert lease is not None
     lease.close()
+
+
+async def test_broker_reads_nothing_during_the_cutover(tmp_path: Path) -> None:
+    assert not cutover_running(tmp_path)
+    async with restore_exclusively(tmp_path):
+        assert cutover_running(tmp_path)
+    assert not cutover_running(tmp_path)
 
 
 async def test_abandoned_media_cutover_is_rolled_back(
@@ -392,7 +416,8 @@ async def test_database_restore_drops_dumps_the_restored_history_doesnt_list(
     listed = backups / "DATABASE_2026-12-01_10-00-00_1.dump"
     newer = backups / "DATABASE_2026-12-02_10-00-00_2.dump"
     legacy = backups / "DATABASE_pre-legacy-migration_2026-11-01.dump"
-    for path in (listed, newer, legacy):
+    media = backups / "ASSETS_2026-12-02_10-00-00_3.zip"
+    for path in (listed, newer, legacy, media):
         path.write_bytes(b"dump")
     async with uow:
         run = await backup_repository.create_run(CreateBackupRunDto(kind=BackupKind.DATABASE))
@@ -411,4 +436,5 @@ async def test_database_restore_drops_dumps_the_restored_history_doesnt_list(
 
     assert listed.exists()
     assert legacy.exists()
+    assert media.exists()
     assert not newer.exists()
