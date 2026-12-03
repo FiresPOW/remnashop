@@ -117,6 +117,7 @@ export function S3SettingsCard({
       <Section
         icon={Cloud}
         title={t("backups.s3.title")}
+        description={t("backups.s3.description")}
         aside={
           <>
             {canRestore && (

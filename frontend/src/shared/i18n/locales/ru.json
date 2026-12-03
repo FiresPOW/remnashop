@@ -3062,6 +3062,7 @@
     },
     "s3": {
       "title": "Хранилище S3",
+      "description": "Копии во внешнем хранилище и восстановление из них",
       "enabled": "Выгружать копии в S3",
       "addressingStyle": "Тип адреса",
       "virtual": "Virtual-hosted",

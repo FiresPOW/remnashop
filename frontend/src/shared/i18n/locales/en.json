@@ -2966,6 +2966,7 @@
     },
     "s3": {
       "title": "S3 storage",
+      "description": "Backups in external storage and restores from them",
       "enabled": "Upload backups to S3",
       "addressingStyle": "Addressing style",
       "virtual": "Virtual-hosted",
