@@ -5532,6 +5532,16 @@
               }
             ]
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_code": {
             "anyOf": [
               {
@@ -5893,6 +5903,16 @@
           },
           "gateway_type": {
             "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [

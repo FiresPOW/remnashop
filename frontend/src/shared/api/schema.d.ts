@@ -1757,6 +1757,7 @@ export interface components {
             expected_price?: number | string | null;
             gateway_type?: components["schemas"]["PaymentGatewayType"] | null;
             legal_locale?: components["schemas"]["Locale"] | null;
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Code */
             plan_code?: string | null;
             /** Plan Id */
@@ -1874,6 +1875,7 @@ export interface components {
             /** @default BOT */
             channel?: components["schemas"]["PurchaseChannel"];
             gateway_type: components["schemas"]["PaymentGatewayType"];
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
         };
         /** CreatedApiTokenResponse */
         CreatedApiTokenResponse: {

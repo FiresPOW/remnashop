@@ -29,6 +29,8 @@ class CreateCheckoutRequest(BaseModel):
     purchase_type: PurchaseType
     # omitted: only for an order that costs nothing, recorded without a gateway
     gateway_type: Optional[PaymentGatewayType] = None
+    # a row's method from the checkout methods list; omitted: the gateway's own page
+    payment_method: Optional[PaymentMethodKind] = None
     target_subscription_id: Optional[int] = None
     customer_email: Optional[EmailStr] = None
     plan_code: Optional[str] = Field(default=None, max_length=64)
@@ -153,6 +155,7 @@ class UnratedAnchorCountListResponse(ResponseModel):
 class CreateTestPaymentRequest(BaseModel):
     gateway_type: PaymentGatewayType
     channel: PurchaseChannel = PurchaseChannel.BOT
+    payment_method: Optional[PaymentMethodKind] = None
 
 
 class TestPaymentResponse(ResponseModel):

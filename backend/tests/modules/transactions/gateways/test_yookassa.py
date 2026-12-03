@@ -9,7 +9,7 @@ from typing import Final, Optional
 import httpx
 import pytest
 
-from app.core.enums import PaymentGatewayType, TransactionStatus
+from app.core.enums import PaymentGatewayType, PaymentMethodKind, TransactionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, PaymentGatewayError, ValidationError
 from app.modules.gateways import is_gateway_configured
@@ -822,3 +822,44 @@ async def test_a_partly_refunded_payment_is_not_refunded_again() -> None:
 
     assert error.value.code is ErrorCode.TRANSACTION_NOT_REFUNDABLE
     assert [request.method for request in http.requests] == ["GET"]
+
+
+@pytest.mark.parametrize(
+    ("method", "code"),
+    [
+        (PaymentMethodKind.SBP, "sbp"),
+        (PaymentMethodKind.BANK_CARD, "bank_card"),
+        (PaymentMethodKind.SBERPAY, "sberbank"),
+        (PaymentMethodKind.TPAY, "tinkoff_bank"),
+        (PaymentMethodKind.ALFA_PAY, "alfa_pay"),
+        (PaymentMethodKind.YOO_MONEY, "yoo_money"),
+    ],
+)
+async def test_create_payment_sends_the_chosen_method(method: PaymentMethodKind, code: str) -> None:
+    http = HttpRecorder(
+        json_response({"id": "yk-1", "confirmation": {"confirmation_url": "https://pay/1"}})
+    )
+    gateway = YooKassaGateway(
+        settings={**_SETTINGS, "payment_mode": "both"},
+        webhook_url=WEBHOOK_URL,
+        return_url=RETURN_URL,
+        http=http.client,
+    )
+
+    await gateway.create_payment(
+        make_order(payment_method=method, recurring_consent_id=1), PAYMENT_TEXT
+    )
+
+    body = http.last_json()
+    assert body["payment_method_data"] == {"type": code}
+    assert body["save_payment_method"] is True
+
+
+async def test_create_payment_without_a_method_leaves_the_choice_to_yookassa() -> None:
+    http = HttpRecorder(
+        json_response({"id": "yk-1", "confirmation": {"confirmation_url": "https://pay/1"}})
+    )
+
+    await _gateway(http=http.client).create_payment(make_order(), PAYMENT_TEXT)
+
+    assert "payment_method_data" not in http.last_json()

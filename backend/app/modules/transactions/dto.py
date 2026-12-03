@@ -189,6 +189,8 @@ class CreateCheckoutDto:
     gateway_type: Optional[PaymentGatewayType]
     # the bot or a Mini App session, where Telegram's payment rules apply
     in_telegram: bool
+    # a method of a gateway split into methods; None: the gateway's own page
+    payment_method: Optional[PaymentMethodKind] = None
     target_subscription_id: Optional[int] = None
     customer_email: Optional[str] = None
     # required for a LINK plan: the link's code is what grants access to it
@@ -233,6 +235,7 @@ class CreateTestPaymentDto:
     gateway_type: PaymentGatewayType
     # the channel whose shop is tested, where a gateway has one per channel
     channel: PurchaseChannel
+    payment_method: Optional[PaymentMethodKind] = None
 
 
 @dataclass(frozen=True, kw_only=True)
