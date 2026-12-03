@@ -4768,7 +4768,7 @@
     "BANNER_NOT_FOUND": "Banner not found.",
     "BANNER_TOO_LARGE": "The banner file is too large.",
     "BANNER_UNSUPPORTED_TYPE": "Unsupported banner file type.",
-    "BANNER_VIDEO_HAS_AUDIO": "The MP4 banner has a sound track. Telegram sends animations without sound: remove the audio track.",
+    "BANNER_VIDEO_HAS_AUDIO": "The MP4 banner has a sound track: with it, Telegram sends the banner as a plain video, not a looping animation. Remove the audio track.",
     "BANNER_VIDEO_UNSUPPORTED": "An MP4 banner must be H.264 video: 8-bit, Baseline, Main or High profile.",
     "BLACKLIST_SOURCE_EXISTS": "This blacklist source already exists.",
     "BLACKLIST_SOURCE_NOT_FOUND": "Blacklist source not found.",

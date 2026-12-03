@@ -108,7 +108,9 @@ def _sample_entry(data: bytes, mdia: tuple[int, int]) -> tuple[Optional[str], Op
     kind, start, end = entry
     # a visual sample entry's own fields take 78 bytes before its child boxes
     avcc = _child(data, start + 78, end, b"avcC") if kind in (b"avc1", b"avc3") else None
-    return kind.decode("latin-1"), data[avcc[0] + 1] if avcc else None
+    # avcC: configurationVersion, then AVCProfileIndication
+    profile = data[avcc[0] + 1] if avcc and avcc[1] - avcc[0] >= 2 else None
+    return kind.decode("latin-1"), profile
 
 
 def _moov_meta(moov: bytes) -> Optional[VideoMeta]:
@@ -126,6 +128,9 @@ def _moov_meta(moov: bytes) -> Optional[VideoMeta]:
             if handler == b"soun":
                 has_audio = True
                 continue
+            # a subtitle or timecode track may come first, so the codec is the video track's
+            if mdia and handler == b"vide" and codec is None:
+                codec, avc_profile = _sample_entry(moov, mdia)
             tkhd = _child(moov, start, end, b"tkhd")
             if tkhd is None:
                 continue
@@ -133,8 +138,6 @@ def _moov_meta(moov: bytes) -> Optional[VideoMeta]:
             # the audio track's tkhd is 0x0
             if width and height and size is None:
                 size = (width, height)
-                if mdia:
-                    codec, avc_profile = _sample_entry(moov, mdia)
     if size is None:
         return None
     return VideoMeta(

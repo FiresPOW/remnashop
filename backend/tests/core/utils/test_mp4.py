@@ -1,12 +1,14 @@
 from pathlib import Path
 
 from app.core.utils.mp4 import VideoMeta, read_video_meta, video_meta
-from tests.fakes.mp4 import (
+from tests.core.utils.mp4_files import (
     H264_HIGH,
     H264_HIGH_10,
     QUARTER_TURN,
     audio_track,
     avc1,
+    box,
+    mdia,
     mp4,
     tkhd,
     video_track,
@@ -59,3 +61,19 @@ def test_a_codec_other_than_h264_has_no_profile() -> None:
 
 def test_not_an_mp4_in_memory() -> None:
     assert read_video_meta(b"GIF89a-body") is None
+
+
+def test_the_codec_comes_from_the_video_track_after_a_subtitle_track() -> None:
+    subtitles = tkhd(1280, 720) + mdia(b"sbtl", box(b"tx3g", bytes(40)))
+    meta = read_video_meta(mp4(subtitles, video_track()))
+
+    assert meta is not None
+    assert (meta.codec, meta.avc_profile) == ("avc1", H264_HIGH)
+
+
+def test_an_empty_avcc_has_no_profile() -> None:
+    entry = box(b"avc1", bytes(78) + box(b"avcC", b"") + box(b"btrt", bytes([0, 100]) + bytes(10)))
+    meta = read_video_meta(mp4(video_track(sample_entry=entry)))
+
+    assert meta is not None
+    assert (meta.codec, meta.avc_profile) == ("avc1", None)

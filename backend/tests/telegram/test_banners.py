@@ -18,7 +18,7 @@ from app.modules.banners.usecases import GetBannerForDisplayUseCase
 from app.modules.translations.repository import TranslationRepository
 from app.modules.users.dto import UserDto
 from app.telegram.banners import get_banner_media, with_window_banner
-from tests.fakes.mp4 import mp4, video_track
+from tests.core.utils.mp4_files import mp4, video_track
 
 USER = UserDto(id=1, name="u", language=Locale.RU)
 

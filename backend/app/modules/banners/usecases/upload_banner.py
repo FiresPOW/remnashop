@@ -44,7 +44,7 @@ def _check_animation(data: bytes) -> None:
         )
     if meta.codec not in _H264_SAMPLE_ENTRIES or meta.avc_profile not in _PLAYABLE_AVC_PROFILES:
         raise ValidationError(
-            f"An mp4 banner must be 8-bit H.264, got {meta.codec} profile {meta.avc_profile}",
+            "An mp4 banner must be 8-bit H.264 Baseline, Main or High",
             code=ErrorCode.BANNER_VIDEO_UNSUPPORTED,
         )
     # sendAnimation takes video without sound only

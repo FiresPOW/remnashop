@@ -17,8 +17,8 @@ from app.modules.banners.usecases import (
 )
 from app.modules.translations.repository import TranslationRepository
 from app.modules.users.dto import UserDto
+from tests.core.utils.mp4_files import H264_HIGH_10, audio_track, avc1, mp4, video_track
 from tests.fakes.events import RecordingEventPublisher
-from tests.fakes.mp4 import H264_HIGH_10, audio_track, avc1, mp4, video_track
 
 OWNER = UserDto(id=1, login="admin", name="admin", role=Role.OWNER, language=Locale.EN)
 REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
