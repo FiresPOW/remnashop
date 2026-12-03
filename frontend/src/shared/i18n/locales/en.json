@@ -2986,8 +2986,7 @@
       "saveBeforeRun": "Save the S3 settings before starting.",
       "runStarted": "S3 backups queued.",
       "runFailed": "Could not start the S3 backups.",
-      "uploaded": "Uploaded to S3",
-      "uploadFailed": "S3 upload failed",
+      "badge": "S3",
       "configured": "Configured",
       "notConfigured": "Not configured"
     },
