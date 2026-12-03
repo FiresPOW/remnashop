@@ -2619,7 +2619,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "text" | "secret" | "number" | "boolean" | "url" | "choice";
+            kind: "text" | "secret" | "number" | "boolean" | "url" | "choice" | "ordered_choices";
             /** Options */
             options: string[];
             /** Required */

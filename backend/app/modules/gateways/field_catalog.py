@@ -13,6 +13,7 @@ from app.modules.gateways.gateway_settings import (
     FIELD_GROUP_KEY,
     GATEWAY_SETTINGS,
     HIDDEN_WHEN_KEY,
+    ORDERED_OPTIONS_KEY,
     RECURRING_TIMINGS,
     REQUIRED_UNLESS_KEY,
     REQUIRES_ALL_CHANNELS_KEY,
@@ -36,6 +37,7 @@ class GatewayFieldKind(StrEnum):
     BOOLEAN = auto()
     URL = auto()
     CHOICE = auto()
+    ORDERED_CHOICES = auto()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -75,6 +77,15 @@ def _field_spec(key: str, field: FieldInfo) -> GatewayFieldSpec:
             required=field.is_required(),
             default=str(field.default),
             options=get_args(field.annotation),
+            hidden_when=hidden_when,
+        )
+    ordered_options = extra.get(ORDERED_OPTIONS_KEY)
+    if isinstance(ordered_options, list):
+        return GatewayFieldSpec(
+            key=key,
+            kind=GatewayFieldKind.ORDERED_CHOICES,
+            required=field.is_required(),
+            options=tuple(str(option) for option in ordered_options),
             hidden_when=hidden_when,
         )
     declared = [arg for arg in get_args(field.annotation) if arg is not type(None)]
@@ -145,7 +156,13 @@ def gateway_flags(gateway_type: PaymentGatewayType, values: dict[str, str]) -> d
 
 
 _READABLE_KINDS: Final[frozenset[GatewayFieldKind]] = frozenset(
-    {GatewayFieldKind.TEXT, GatewayFieldKind.NUMBER, GatewayFieldKind.CHOICE, GatewayFieldKind.URL}
+    {
+        GatewayFieldKind.TEXT,
+        GatewayFieldKind.NUMBER,
+        GatewayFieldKind.CHOICE,
+        GatewayFieldKind.ORDERED_CHOICES,
+        GatewayFieldKind.URL,
+    }
 )
 
 
@@ -189,7 +206,7 @@ def validate_gateway_field_values(gateway_type: PaymentGatewayType, values: dict
 def _validate_field_value(
     gateway_type: PaymentGatewayType, field_spec: GatewayFieldSpec, values: dict[str, str]
 ) -> None:
-    if field_spec.kind is GatewayFieldKind.CHOICE:
+    if field_spec.kind in (GatewayFieldKind.CHOICE, GatewayFieldKind.ORDERED_CHOICES):
         _validate_choice(field_spec, values.get(field_spec.key))
         return
     if field_spec.kind is GatewayFieldKind.BOOLEAN:
@@ -230,7 +247,11 @@ def _validate_field_value(
 
 
 def _validate_choice(field_spec: GatewayFieldSpec, raw_choice: Optional[str]) -> None:
-    if raw_choice is not None and raw_choice not in field_spec.options:
+    ordered = field_spec.kind is GatewayFieldKind.ORDERED_CHOICES
+    if raw_choice is None or (ordered and not raw_choice):
+        return
+    choices = raw_choice.split(",") if ordered else [raw_choice]
+    if len(set(choices)) != len(choices) or not set(choices) <= set(field_spec.options):
         raise ValidationError(
             f"Invalid choice for '{field_spec.key}'",
             code=ErrorCode.GATEWAY_FIELD_INVALID_CHOICE,

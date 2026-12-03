@@ -8573,7 +8573,8 @@
               "number",
               "boolean",
               "url",
-              "choice"
+              "choice",
+              "ordered_choices"
             ],
             "title": "Kind",
             "type": "string"
