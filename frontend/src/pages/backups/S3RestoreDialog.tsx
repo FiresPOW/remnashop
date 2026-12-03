@@ -32,7 +32,11 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
   const [starting, setStarting] = useState(false);
   const [job, setJob] = useState<BackupRestoreJob | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [objects, reloadObjects] = useAsyncResource((signal) => listS3Backups(kind, signal), { deps: [kind] });
+  // the other kind's list stays until this one arrives: the dialog keeps its height
+  const [objects, reloadObjects] = useAsyncResource(
+    (signal) => listS3Backups(kind, signal).then((list) => ({ kind, items: list.items })),
+    { deps: [kind], keepData: true },
+  );
   const watching = job?.status === "PENDING" || job?.status === "RUNNING";
   const jobId = job?.id;
 
@@ -79,6 +83,8 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
   const busy = starting || watching;
   const complete = job?.status === "COMPLETED";
   const items = objects.kind === "ready" ? objects.data.items : [];
+  const listedKind = objects.kind === "ready" ? objects.data.kind : kind;
+  const stale = listedKind !== kind;
   const close = () => {
     if (complete && job.kind === "DATABASE") window.location.reload();
     else onClose();
@@ -123,11 +129,11 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
                 <ListRow
                   key={item.key}
                   selected={isSelected}
-                  disabled={starting}
+                  disabled={starting || stale}
                   onClick={() => setSelected(item)}
-                  className="flex min-w-0 items-center gap-3"
+                  className={`flex min-w-0 items-center gap-3 transition-opacity ${stale ? "opacity-50" : ""}`}
                 >
-                  <IconCircle icon={KIND_ICON[kind]} />
+                  <IconCircle icon={KIND_ICON[listedKind]} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{item.key.split("/").at(-1)}</span>
                     <span className="text-xs text-muted-foreground">
