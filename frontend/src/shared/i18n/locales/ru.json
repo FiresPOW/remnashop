@@ -3062,7 +3062,7 @@
     },
     "s3": {
       "title": "Хранилище S3",
-      "enabled": "Копировать в S3",
+      "enabled": "Выгружать копии в S3",
       "addressingStyle": "Тип адреса",
       "virtual": "Virtual-hosted",
       "path": "Path",

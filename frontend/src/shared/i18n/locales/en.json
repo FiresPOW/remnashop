@@ -2966,7 +2966,7 @@
     },
     "s3": {
       "title": "S3 storage",
-      "enabled": "Back up to S3",
+      "enabled": "Upload backups to S3",
       "addressingStyle": "Addressing style",
       "virtual": "Virtual-hosted",
       "path": "Path",
