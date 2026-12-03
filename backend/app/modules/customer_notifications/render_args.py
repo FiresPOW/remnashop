@@ -9,6 +9,7 @@ from app.modules.subscriptions import (
     SubscriptionChangedEvent,
     SubscriptionGraceStartedEvent,
     SubscriptionGrantedEvent,
+    SubscriptionTrafficLimitedEvent,
     SubscriptionTrafficThresholdEvent,
 )
 
@@ -28,6 +29,7 @@ _DATE_ARGS: Final[dict[str, str]] = {
     "grace_until": DATE_FORMAT,
     "disable_date": DATE_FORMAT,
     "reset_date": DATE_FORMAT,
+    "reset_at": DATETIME_FORMAT,
     "scheduled_at": DATETIME_FORMAT,
     "next_attempt_at": DATETIME_FORMAT,
 }
@@ -71,6 +73,9 @@ def customer_render_args(
         rendered.setdefault("percent", 0)
         rendered.setdefault("reset_date", "none")
         rendered.setdefault("can_renew", "yes")
+    if event_type == SubscriptionTrafficLimitedEvent.__name__:
+        # a feed row stored before the reset time was has none
+        rendered.setdefault("reset_at", "none")
     if event_type == SubscriptionGraceStartedEvent.__name__:
         mb = args.get("traffic_limit_mb")
         if not isinstance(mb, int) or mb <= 0:
