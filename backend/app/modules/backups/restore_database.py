@@ -18,36 +18,34 @@ from app.core.config import AppConfig
 from app.core.constants import ALEMBIC_INI
 from app.core.db.crypt_key import assert_crypt_key_matches
 from app.core.db.standalone import connect_args, standalone_session
-from app.core.enums import PaymentGatewayType
+from app.core.enums import BackupKind
 from app.core.restore_gate import restore_exclusively, set_restore_generation
+from app.core.utils.time import datetime_now
+from app.modules.auth import revoke_restored_sessions
 from app.modules.backups.provenance import ProvenanceStatus, verify_backup_file
+from app.modules.backups.repository import BackupRepository
 from app.modules.backups.restore_errors import BackupRestoreError
-from app.modules.gateways import GatewayRepository, yookassa_payment_mode
+from app.modules.event_log import close_restored_outbox
+from app.modules.gateways import YooKassaPaymentMode
+from app.modules.recurring_payments import pause_restored_recurring
 
 _IMPORT_TIMEOUT: Final[int] = 45 * 60
 _MIGRATION_TIMEOUT: Final[int] = 15 * 60
+_INTERRUPTED_RUN_ERROR: Final[str] = "Interrupted by database restore"
+_PREVIOUS_DATABASE_PREFIX: Final[str] = "remnashop_before_"
 
 
-async def _prepare_restored_state(config: AppConfig) -> None:
+async def _prepare_restored_state(config: AppConfig) -> YooKassaPaymentMode:
+    # the staging database has no container: modules get the bare session
     async with standalone_session(config) as session:
-        gateways = GatewayRepository(session)
-        settings = await gateways.get_raw_settings(PaymentGatewayType.YOOKASSA)
-        if yookassa_payment_mode(settings) != "single":
-            await gateways.update_settings(PaymentGatewayType.YOOKASSA, {"payment_mode": "single"})
-        # events and jobs of the snapshot's own past
-        await session.execute(
-            text("UPDATE event_outbox SET processed_at = now() WHERE processed_at IS NULL")
-        )
-        await session.execute(
-            text("UPDATE user_sessions SET revoked_at = now() WHERE revoked_at IS NULL")
-        )
-        await session.execute(
-            text(
-                "UPDATE backup_runs SET status = 'FAILED', finished_at = now(), "
-                "error = 'Interrupted by database restore' WHERE status IN ('PENDING','RUNNING')"
-            )
-        )
+        paused_mode = await pause_restored_recurring(session)
+        await close_restored_outbox(session)
+        await revoke_restored_sessions(session)
+        backups = BackupRepository(session)
+        for kind in BackupKind:
+            await backups.fail_stale(kind, before=datetime_now(), error=_INTERRUPTED_RUN_ERROR)
         await session.commit()
+    return paused_mode
 
 
 def _identifier(name: str) -> str:
@@ -71,7 +69,7 @@ async def _command(*args: str, env: dict[str, str], timeout: int, failure: str) 
         raise BackupRestoreError(f"{failure} (exit code {status})")
 
 
-async def _prepare_stage(config: AppConfig, archive: Path) -> None:
+async def _prepare_stage(config: AppConfig, archive: Path) -> YooKassaPaymentMode:
     db = config.database
     env = {**os.environ, "PGPASSWORD": db.password.get_secret_value(), "DATABASE_NAME": db.name}
     await _command(
@@ -109,7 +107,7 @@ async def _prepare_stage(config: AppConfig, archive: Path) -> None:
         failure="Could not migrate the restored database",
     )
     await assert_crypt_key_matches(config)
-    await _prepare_restored_state(config)
+    return await _prepare_restored_state(config)
 
 
 async def _disconnect(con: AsyncConnection, db_name: str) -> None:
@@ -145,12 +143,31 @@ async def _database_exists(con: AsyncConnection, name: str) -> bool:
 
 
 def _previous_database(restore_id: UUID) -> str:
-    return f"remnashop_before_{restore_id.hex}"
+    return f"{_PREVIOUS_DATABASE_PREFIX}{restore_id.hex}"
+
+
+async def _drop_older_copies(config: AppConfig, keep: str) -> None:
+    # one copy is enough to roll back by hand; each is a whole database
+    try:
+        async with _admin_connection(config) as con:
+            await con.execution_options(isolation_level="AUTOCOMMIT")
+            names = await con.scalars(
+                text("SELECT datname FROM pg_database WHERE starts_with(datname, :prefix)"),
+                {"prefix": _PREVIOUS_DATABASE_PREFIX},
+            )
+            for name in names.all():
+                if name != keep:
+                    await con.exec_driver_sql(
+                        f"DROP DATABASE IF EXISTS {_identifier(name)} WITH (FORCE)"
+                    )
+    except SQLAlchemyError:
+        logger.warning("Could not remove the databases kept by earlier restores")
 
 
 async def restore_database_from_archive(
     config: AppConfig, redis: Redis, archive: Path, restore_id: UUID
-) -> None:
+) -> YooKassaPaymentMode:
+    """YooKassa's mode before the restore; "single" also on a redelivery after the switch."""
     signature = await asyncio.to_thread(
         verify_backup_file, archive, config.crypt_key.get_secret_value()
     )
@@ -171,7 +188,7 @@ async def restore_database_from_archive(
         async with _admin_connection(config) as con:
             await con.execution_options(isolation_level="AUTOCOMMIT")
             if await _database_exists(con, previous_name):
-                return
+                return "single"
             await con.exec_driver_sql(
                 f"DROP DATABASE IF EXISTS {_identifier(stage_name)} WITH (FORCE)"
             )
@@ -183,7 +200,7 @@ async def restore_database_from_archive(
             "Could not create a staging database. Check maintenance access and CREATEDB"
         ) from None
     try:
-        await _prepare_stage(stage, archive)
+        paused_mode = await _prepare_stage(stage, archive)
         async with restore_exclusively(config.media_dir), _admin_connection(config) as con:
             await _disconnect(con, name)
             async with con.begin():
@@ -213,3 +230,5 @@ async def restore_database_from_archive(
                 )
         except SQLAlchemyError:
             logger.warning(f"Could not remove staging database '{stage_name}'")
+    await _drop_older_copies(config, keep=previous_name)
+    return paused_mode

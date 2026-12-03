@@ -12,12 +12,15 @@ from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
 from app.core.enums import BackupKind
 from app.core.exceptions import ConflictError, NotFoundError
+from app.core.ports import EventPublisher
 from app.core.restore_gate import MEDIA_CUTOVER_JOURNAL
 from app.core.usecase import UseCase
 from app.modules.backups.dto import BackupSettingsDto, RestoreStatus, RunS3RestoreDto
+from app.modules.backups.events import BackupRestoredEvent
 from app.modules.backups.repository import BackupRepository
 from app.modules.backups.restore_assets import (
     asset_stage,
+    drop_older_previous,
     recover_assets,
     replace_assets,
     unpack_assets,
@@ -26,6 +29,7 @@ from app.modules.backups.restore_database import restore_database_from_archive
 from app.modules.backups.restore_errors import BackupRestoreError
 from app.modules.backups.restore_store import RestoreStore
 from app.modules.backups.s3 import S3Error, download_backup_object, is_backup_key
+from app.modules.gateways import YooKassaPaymentMode
 
 
 class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
@@ -38,12 +42,14 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
         restore_store: RestoreStore,
         config: AppConfig,
         redis: Redis,
+        event_publisher: EventPublisher,
     ) -> None:
         self._backup_repository = backup_repository
         self._uow = uow
         self._store = restore_store
         self._config = config
         self._redis = redis
+        self._event_publisher = event_publisher
 
     async def _execute(self, actor: Actor, data: RunS3RestoreDto) -> None:
         # the api may still hold the job lock right after its enqueue
@@ -56,7 +62,7 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
                 return
             self._store.update(job, RestoreStatus.RUNNING)
             try:
-                await self._restore(job.kind, data)
+                paused_mode = await self._restore(job.kind, data)
             except asyncio.CancelledError:
                 # the broker redelivers an interrupted restore
                 raise
@@ -71,6 +77,16 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
                 self._store.update(job, RestoreStatus.FAILED, error=detail)
             else:
                 self._store.update(job, RestoreStatus.COMPLETED)
+                logger.info(f"Backup restore '{job.id}' ('{job.kind.value}') completed")
+                async with self._uow:
+                    await self._event_publisher.publish(
+                        BackupRestoredEvent(
+                            restore_id=str(job.id),
+                            kind=job.kind,
+                            key=data.key,
+                            paused_recurring_mode=paused_mode,
+                        )
+                    )
 
     async def _claim(self) -> BinaryIO:
         async with asyncio.timeout(10):
@@ -80,18 +96,20 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
                 except ConflictError:
                     await asyncio.sleep(0.1)
 
-    async def _restore(self, kind: BackupKind, data: RunS3RestoreDto) -> None:
+    async def _restore(self, kind: BackupKind, data: RunS3RestoreDto) -> YooKassaPaymentMode:
         if not is_backup_key(data.key, kind):
             raise BackupRestoreError("Invalid S3 backup object")
         async with self._uow:
             settings = await self._backup_repository.get_settings()
         if kind is BackupKind.ASSETS:
             await self._restore_assets(settings, data)
-            return
+            return "single"
         with TemporaryDirectory(dir=self._store.directory) as working:
             archive = Path(working) / "download"
             await download_backup_object(settings, data.key, data.etag, archive)
-            await restore_database_from_archive(self._config, self._redis, archive, data.restore_id)
+            return await restore_database_from_archive(
+                self._config, self._redis, archive, data.restore_id
+            )
 
     async def _restore_assets(self, settings: BackupSettingsDto, data: RunS3RestoreDto) -> None:
         directory = self._store.directory
@@ -107,6 +125,7 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
             await download_backup_object(settings, data.key, data.etag, archive)
             await unpack_assets(archive, staged)
             await replace_assets(media_dir, directory, data.restore_id)
+            drop_older_previous(directory, keep=data.restore_id)
         finally:
             if not (directory / MEDIA_CUTOVER_JOURNAL).exists():
                 shutil.rmtree(staged.parent, ignore_errors=True)

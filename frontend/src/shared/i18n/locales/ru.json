@@ -917,6 +917,8 @@
       "TransactionPaymentConfirmedEvent": "Оплата подтверждена в шлюзе",
       "TransactionRefundedManuallyEvent": "Stars возвращены вручную",
       "BackupFailedEvent": "Ошибка резервного копирования",
+      "BackupRestoredEvent": "Резервная копия восстановлена",
+      "BackupS3UploadFailedEvent": "Ошибка выгрузки в S3",
       "BonusDaysRenewalStuckEvent": "Бонусные дни не применены",
       "BroadcastChangedEvent": "Рассылка изменена",
       "BroadcastStartedEvent": "Рассылка запущена",

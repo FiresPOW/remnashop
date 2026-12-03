@@ -14,6 +14,7 @@ from app.modules.backups.restore_errors import BackupRestoreError
 _MAX_ENTRIES: Final[int] = 100_000
 _RESERVED: Final[frozenset[str]] = frozenset({"backups", RESTORE_DIRECTORY})
 _CHUNK_SIZE: Final[int] = 1024 * 1024
+_PREVIOUS_PREFIX: Final[str] = "previous-"
 
 
 class _MediaCutover(BaseModel):
@@ -65,7 +66,14 @@ def asset_stage(directory: Path, restore_id: UUID) -> Path:
 
 
 def _previous(directory: Path, restore_id: UUID) -> Path:
-    return directory / f"previous-{restore_id}"
+    return directory / f"{_PREVIOUS_PREFIX}{restore_id}"
+
+
+def drop_older_previous(directory: Path, keep: UUID) -> None:
+    # one copy is enough to roll back by hand; each holds every media file
+    for path in directory.glob(f"{_PREVIOUS_PREFIX}*"):
+        if path != _previous(directory, keep):
+            shutil.rmtree(path, ignore_errors=True)
 
 
 def _write_cutover(path: Path, state: _MediaCutover) -> None:

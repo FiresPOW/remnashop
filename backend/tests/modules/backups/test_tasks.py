@@ -392,6 +392,14 @@ async def test_s3_result_keeps_completed_local_archive(
     assert result.file_path and Path(result.file_path).is_file()
     assert result.s3_error == (str(error) if fails else None)
     assert (result.s3_uploaded_at is None) is fails
+    upload_failures = (
+        await backup_repository.session.scalars(
+            select(EventOutboxEntry).where(
+                EventOutboxEntry.event_type == "BackupS3UploadFailedEvent"
+            )
+        )
+    ).all()
+    assert [entry.payload["run_id"] for entry in upload_failures] == ([run.id] if fails else [])
 
 
 async def _complete_run_at(
@@ -424,6 +432,32 @@ async def test_auto_backup_runs_when_last_run_older_than_interval(
     await RunScheduledBackupUseCase(backup_repository, uow, run_backup).system()
 
     assert len(run_backup.runs) == 1
+
+
+async def test_auto_backup_waits_out_the_interval_after_a_failed_upload(
+    backup_repository: BackupRepository, uow: UnitOfWork
+) -> None:
+    # retrying every hour would rotate the local history away while S3 is down
+    async with uow:
+        await backup_repository.update_settings(
+            UpdateBackupSettingsDto(
+                enabled=True,
+                interval_hours=6,
+                s3_enabled=True,
+                s3_database=True,
+                s3_endpoint="https://s3.example.test",
+                s3_bucket="shop-backups",
+                s3_region="us-east-1",
+                s3_access_key="test-key",
+                s3_secret_key="test-secret",
+            )
+        )
+    await _complete_run_at(backup_repository, uow, datetime_now() - timedelta(hours=1))
+
+    run_backup = _RecordingRunBackup()
+    await RunScheduledBackupUseCase(backup_repository, uow, run_backup).system()
+
+    assert run_backup.runs == []
 
 
 async def test_auto_backup_noops_when_last_run_younger_than_interval(

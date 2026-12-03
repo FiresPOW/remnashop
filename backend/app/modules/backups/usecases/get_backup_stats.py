@@ -40,12 +40,9 @@ class GetBackupStatsUseCase(UseCase[None, BackupStatsDto]):
             next_runs = []
             if settings.enabled:
                 for kind in scheduled_kinds(settings):
-                    upload = settings.uploads_to_s3(kind)
                     last_run = latest
-                    if upload:
-                        last_run = await self._backup_repository.find_latest_completed(
-                            kind, uploaded_to_s3=True
-                        )
+                    if kind is not BackupKind.DATABASE:
+                        last_run = await self._backup_repository.find_latest_completed(kind)
                     next_run = next_scheduled_run(settings, last_run, now)
                     if next_run is not None:
                         next_runs.append(next_run)

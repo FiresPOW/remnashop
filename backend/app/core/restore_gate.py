@@ -16,8 +16,17 @@ def restore_directory(media_dir: Path) -> Path:
     return directory
 
 
+def _open(path: Path) -> BinaryIO:
+    try:
+        return path.open("ab")
+    except FileNotFoundError:
+        # created on first use, so the hot path doesn't mkdir on every call
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return path.open("ab")
+
+
 def try_lock(path: Path, *, shared: bool = False) -> Optional[BinaryIO]:
-    handle = path.open("ab")
+    handle = _open(path)
     try:
         fcntl.flock(handle.fileno(), (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB)
     except BlockingIOError:
@@ -30,7 +39,7 @@ def try_lock(path: Path, *, shared: bool = False) -> Optional[BinaryIO]:
 
 
 def try_activity(media_dir: Path) -> Optional[BinaryIO]:
-    directory = restore_directory(media_dir)
+    directory = media_dir / RESTORE_DIRECTORY
     intent = try_lock(directory / "maintenance.lock", shared=True)
     if intent is None:
         return None
@@ -38,6 +47,11 @@ def try_activity(media_dir: Path) -> Optional[BinaryIO]:
         if (directory / MEDIA_CUTOVER_JOURNAL).exists():
             return None
         return try_lock(directory / "activity.lock", shared=True)
+
+
+def try_activity_lease(media_dir: Path) -> Optional[BinaryIO]:
+    # no maintenance check: a producer mid-activity finishes while the barrier drains
+    return try_lock(media_dir / RESTORE_DIRECTORY / "activity.lock", shared=True)
 
 
 def restore_generation(media_dir: Path) -> str:

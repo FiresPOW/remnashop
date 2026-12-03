@@ -40,9 +40,9 @@ class RunScheduledBackupUseCase(UseCase[None, None]):
         async with self._uow:
             await self._backup_repository.lock_kind(kind)
             now = datetime_now()
-            latest = await self._backup_repository.find_latest_completed(
-                kind, uploaded_to_s3=upload
-            )
+            # a failed upload doesn't make the run due again: the next one retries it,
+            # and local rotation keeps its history
+            latest = await self._backup_repository.find_latest_completed(kind)
             if backup_due_at(settings, latest, now) > now:
                 return
             if await self._backup_repository.has_active(kind, started_after=now - STALE_RUN_AFTER):

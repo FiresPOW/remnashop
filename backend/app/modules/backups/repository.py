@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Final, Optional
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import DEFAULT_PAGE_SIZE
@@ -105,7 +105,12 @@ class BackupRepository:
         return bool(count)
 
     async def fail_stale(
-        self, kind: BackupKind, *, before: datetime, error: str, exclude_run_id: int
+        self,
+        kind: BackupKind,
+        *,
+        before: datetime,
+        error: str,
+        exclude_run_id: Optional[int] = None,
     ) -> list[int]:
         rows = await self.session.scalars(
             update(BackupRun)
@@ -113,7 +118,7 @@ class BackupRepository:
                 BackupRun.kind == kind,
                 BackupRun.status.in_((BackupRunStatus.PENDING, BackupRunStatus.RUNNING)),
                 BackupRun.updated_at < before,
-                BackupRun.id != exclude_run_id,
+                BackupRun.id != exclude_run_id if exclude_run_id is not None else true(),
             )
             .values(status=BackupRunStatus.FAILED, error=error, finished_at=datetime_now())
             .returning(BackupRun.id)
@@ -218,17 +223,13 @@ class BackupRepository:
         rows = (await self.session.scalars(stmt)).all()
         return [self._to_run_dto(r) for r in rows]
 
-    async def find_latest_completed(
-        self, kind: BackupKind, *, uploaded_to_s3: bool = False
-    ) -> Optional[BackupRunDto]:
+    async def find_latest_completed(self, kind: BackupKind) -> Optional[BackupRunDto]:
         stmt = (
             select(BackupRun)
             .where(BackupRun.kind == kind, BackupRun.status == BackupRunStatus.COMPLETED)
             .order_by(BackupRun.created_at.desc(), BackupRun.id.desc())
             .limit(1)
         )
-        if uploaded_to_s3:
-            stmt = stmt.where(BackupRun.s3_uploaded_at.is_not(None))
         row = await self.session.scalar(stmt)
         return self._to_run_dto(row) if row is not None else None
 

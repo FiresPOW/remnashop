@@ -7,8 +7,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Final, Optional
 from uuid import uuid4
 
-from aiobotocore.config import AioConfig
-from aiobotocore.session import get_session
 from botocore.exceptions import (
     ClientError,
     ConnectTimeoutError,
@@ -67,6 +65,10 @@ async def _s3_client(settings: BackupSettingsDto) -> AsyncIterator[tuple["S3Clie
     secret_key = settings.s3_secret_key
     if not (bucket and access_key and secret_key and settings.s3_endpoint and settings.s3_region):
         raise S3Error("S3 connection settings are incomplete")
+
+    # imported here: aiobotocore adds ~55 MB to every process that loads it
+    from aiobotocore.config import AioConfig  # noqa: PLC0415
+    from aiobotocore.session import get_session  # noqa: PLC0415
 
     client_config = AioConfig(
         signature_version="s3v4",

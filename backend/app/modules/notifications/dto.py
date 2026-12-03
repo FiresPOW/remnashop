@@ -58,6 +58,7 @@ NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
     NotificationGroup.FAILURES: frozenset(
         {
             "BackupFailedEvent",
+            "BackupS3UploadFailedEvent",
             "BonusDaysRenewalStuckEvent",
             "RequiredChannelCheckFailedEvent",
             "TelegramWebhookFailedEvent",
@@ -65,6 +66,7 @@ NOTIFICATION_GROUPS: Final[dict[NotificationGroup, frozenset[str]]] = {
     ),
     NotificationGroup.INFRASTRUCTURE: frozenset(
         {
+            "BackupRestoredEvent",
             "NodeConnectionLostEvent",
             "NodeConnectionRestoredEvent",
             "NodeTrafficReachedEvent",

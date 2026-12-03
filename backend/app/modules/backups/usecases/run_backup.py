@@ -25,7 +25,11 @@ from app.modules.backups.dump import (
     create_assets_dump,
     create_signed_database_dump,
 )
-from app.modules.backups.events import BackupCompletedEvent, BackupFailedEvent
+from app.modules.backups.events import (
+    BackupCompletedEvent,
+    BackupFailedEvent,
+    BackupS3UploadFailedEvent,
+)
 from app.modules.backups.repository import BackupRepository
 from app.modules.backups.s3 import S3Error, upload_backup
 
@@ -148,18 +152,10 @@ class RunBackupUseCase(UseCase[RunBackupDto, None]):
             checksum = await asyncio.to_thread(_checksum, dest)
             size_bytes = dest.stat().st_size
 
-            s3_uploaded_at = None
-            s3_error = None
-            if data.s3_upload is not None:
-                try:
-                    canceled, s3_uploaded_at = await self._upload(data, dest)
-                except S3Error as error:
-                    s3_error = str(error)
-                    logger.warning(f"Backup run '{run_id}': {s3_error}")
-                else:
-                    if canceled:
-                        await self._cancel(data, dest)
-                        return
+            canceled, s3_uploaded_at, s3_error = await self._upload(data, dest)
+            if canceled:
+                await self._cancel(data, dest)
+                return
 
             async with self._uow:
                 await self._backup_repository.mark_completed(
@@ -173,6 +169,10 @@ class RunBackupUseCase(UseCase[RunBackupDto, None]):
                 await self._event_publisher.publish(
                     BackupCompletedEvent(run_id=run_id, kind=kind, size_bytes=size_bytes)
                 )
+                if s3_error is not None:
+                    await self._event_publisher.publish(
+                        BackupS3UploadFailedEvent(run_id=run_id, kind=kind, error=s3_error)
+                    )
             logger.info(f"Backup run '{run_id}' ('{kind.value}') completed: {dest}")
 
         except Exception as exc:
@@ -190,16 +190,27 @@ class RunBackupUseCase(UseCase[RunBackupDto, None]):
         except Exception:
             logger.exception(f"Backup run '{run_id}' ('{kind.value}') rotation failed")
 
-    async def _upload(self, data: RunBackupDto, path: Path) -> tuple[bool, Optional[datetime]]:
+    async def _upload(
+        self, data: RunBackupDto, path: Path
+    ) -> tuple[bool, Optional[datetime], Optional[str]]:
+        """(canceled, uploaded at, error)"""
+        if data.s3_upload is None:
+            return False, None, None
         # re-read: S3 may have been switched off during the dump
         async with self._uow:
             settings = await self._backup_repository.get_settings()
         if data.s3_upload is S3UploadMode.SCHEDULED and not settings.uploads_to_s3(data.kind):
-            return False, None
-        if not settings.s3_enabled:
-            raise S3Error("S3 backups are disabled")
-        canceled = await self._is_canceled_while(data.run_id, upload_backup(settings, path))
-        return canceled, None if canceled else datetime_now()
+            return False, None, None
+        error = "S3 backups are disabled"
+        if settings.s3_enabled:
+            try:
+                canceled = await self._is_canceled_while(data.run_id, upload_backup(settings, path))
+            except S3Error as exc:
+                error = str(exc)
+            else:
+                return canceled, None if canceled else datetime_now(), None
+        logger.warning(f"Backup run '{data.run_id}': {error}")
+        return False, None, error
 
     async def _cancel(self, data: RunBackupDto, path: Path) -> None:
         path.unlink(missing_ok=True)

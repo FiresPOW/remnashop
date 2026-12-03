@@ -845,6 +845,8 @@
       "TransactionPaymentConfirmedEvent": "Payment confirmed with the gateway",
       "TransactionRefundedManuallyEvent": "Stars refunded manually",
       "BackupFailedEvent": "Backup failed",
+      "BackupRestoredEvent": "Backup restored",
+      "BackupS3UploadFailedEvent": "S3 upload failed",
       "BonusDaysRenewalStuckEvent": "Bonus days not applied",
       "BroadcastChangedEvent": "Broadcast changed",
       "BroadcastStartedEvent": "Broadcast started",

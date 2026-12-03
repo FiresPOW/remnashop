@@ -13,7 +13,7 @@ from redis.exceptions import ResponseError
 from taskiq import AckableMessage, BrokerMessage
 from taskiq_redis import RedisStreamBroker
 
-from app.core.restore_gate import restore_directory, restore_generation, try_activity, try_lock
+from app.core.restore_gate import restore_generation, try_activity, try_activity_lease
 
 # the list ListQueueBroker pushed to; a worker moves what it holds into the stream
 # on start and every heartbeat, as processes from before the upgrade may still push
@@ -67,9 +67,10 @@ class AckedStreamBroker(RedisStreamBroker):
         if self._media_dir is None:
             await super().kick(message)
             return
-        # no maintenance check: a producer mid-activity finishes while the barrier drains
-        activity = try_lock(restore_directory(self._media_dir) / "activity.lock", shared=True)
+        activity = try_activity_lease(self._media_dir)
         if activity is None:
+            # api, bot and worker kick from inside an activity, which holds the barrier off:
+            # mid-cutover only a producer outside one gets here: the scheduler, whose cron repeats
             logger.info(f"Skipped task '{message.task_name}' during backup restore")
             return
         with activity:
