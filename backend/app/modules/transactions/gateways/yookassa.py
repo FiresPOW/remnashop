@@ -45,6 +45,9 @@ _METHOD_TYPES: Final[dict[PaymentMethodKind, str]] = {
     PaymentMethodKind.ALFA_PAY: "alfa_pay",
     PaymentMethodKind.YOO_MONEY: "yoo_money",
 }
+_METHOD_BY_TYPE: Final[dict[str, PaymentMethodKind]] = {
+    code: kind for kind, code in _METHOD_TYPES.items()
+}
 _CANCELED_STATUS: Final[str] = "canceled"
 _PAID_EVENT: Final[str] = "payment.succeeded"
 _REPORTED_EVENTS: Final[dict[str, TransactionStatus]] = {
@@ -399,7 +402,11 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
         )
         cancellation = data.get("cancellation_details")
         reason = cancellation.get("reason") if isinstance(cancellation, dict) else None
+        method_type = method.get("type")
         return ProviderPayment(
+            payment_method=_METHOD_BY_TYPE.get(method_type)
+            if isinstance(method_type, str)
+            else None,
             cancellation_reason=reason if isinstance(reason, str) and len(reason) <= 64 else None,
             paid=data.get("status") == _PAID_STATUS and data.get("paid") is True,
             amount=paid_amount,

@@ -863,3 +863,25 @@ async def test_create_payment_without_a_method_leaves_the_choice_to_yookassa() -
     await _gateway(http=http.client).create_payment(make_order(), PAYMENT_TEXT)
 
     assert "payment_method_data" not in http.last_json()
+
+
+@pytest.mark.parametrize(
+    ("code", "method"),
+    [("sbp", PaymentMethodKind.SBP), ("sberbank", PaymentMethodKind.SBERPAY), ("cash", None)],
+)
+async def test_confirm_reports_the_method_the_order_was_paid_with(
+    code: str, method: Optional[PaymentMethodKind]
+) -> None:
+    paid = _payment(payment_method={"type": code, "id": "pm-1", "saved": False})
+    http = HttpRecorder(json_response(paid))
+    signal = await _gateway(http=http.client).parse_webhook(
+        webhook({"event": "payment.succeeded", "object": paid})
+    )
+    assert signal is not None
+
+    confirmed = await _gateway(http=http.client).confirm(
+        make_order(external_payment_id="yk-1"), signal
+    )
+
+    assert confirmed is not None
+    assert confirmed.payment_method is method
