@@ -107,10 +107,14 @@ def _recover_cutover(media_dir: Path, directory: Path) -> None:
         _rollback_cutover(media_dir, journal, state)
 
 
-async def recover_assets(media_dir: Path, directory: Path, restore_id: UUID) -> bool:
+async def recover_cutover(media_dir: Path, directory: Path) -> None:
     if (directory / MEDIA_CUTOVER_JOURNAL).exists():
         async with restore_exclusively(media_dir):
             _recover_cutover(media_dir, directory)
+
+
+async def recover_assets(media_dir: Path, directory: Path, restore_id: UUID) -> bool:
+    await recover_cutover(media_dir, directory)
     # a worker may stop between installing the files and reporting success
     return _previous(directory, restore_id).exists()
 

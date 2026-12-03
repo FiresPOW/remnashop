@@ -2968,13 +2968,13 @@
       "title": "S3 storage",
       "enabled": "Back up to S3",
       "addressingStyle": "Addressing style",
-      "virtual": "vHosted",
-      "path": "Path-Style",
+      "virtual": "Virtual-hosted",
+      "path": "Path",
       "endpoint": "Endpoint",
       "bucket": "Bucket",
       "region": "Region",
-      "accessKey": "Access Key",
-      "secretKey": "Secret Key",
+      "accessKey": "Access key",
+      "secretKey": "Secret key",
       "savedKey": "Key saved",
       "content": "What to back up to S3",
       "testConnection": "Test connection",
@@ -2986,7 +2986,9 @@
       "runStarted": "S3 backups queued.",
       "runFailed": "Could not start the S3 backups.",
       "uploaded": "Uploaded to S3",
-      "uploadFailed": "S3 upload failed"
+      "uploadFailed": "S3 upload failed",
+      "configured": "Configured",
+      "notConfigured": "Not configured"
     },
     "restore": {
       "action": "Restore",
@@ -3000,10 +3002,10 @@
       "confirmAssets": "The current media files will be replaced with the contents of this backup.",
       "signInAgain": "Reopen the dashboard and sign in to the restored database.",
       "status": {
-        "pending": "Restore queued.",
-        "running": "Restoring the backup.",
-        "completed": "Restore completed.",
-        "failed": "Could not restore the backup."
+        "PENDING": "Restore queued.",
+        "RUNNING": "Restoring the backup.",
+        "COMPLETED": "Restore completed.",
+        "FAILED": "Could not restore the backup."
       }
     },
     "manual": {
@@ -4789,6 +4791,7 @@
     "BACKUP_S3_CONFIGURATION_INCOMPLETE": "Check the S3 connection settings and credentials.",
     "BACKUP_S3_CONTENT_REQUIRED": "Select at least one backup type for S3.",
     "BACKUP_S3_DISABLED": "Enable and save the S3 backup settings.",
+    "BACKUP_S3_KEYS_REQUIRED": "Enter the access key and secret key again for the new endpoint.",
     "BACKUP_S3_OBJECT_INVALID": "Select a valid S3 backup file.",
     "BACKUP_S3_LIST_FAILED": "Could not list S3 backups. {{detail}}",
     "BACKUP_RESTORE_IN_PROGRESS": "A backup restore is already in progress.",

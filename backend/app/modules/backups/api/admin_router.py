@@ -19,6 +19,7 @@ from app.modules.backups.api.schemas import (
     CreateBackupRunRequest,
     S3BackupListResponse,
     S3BackupObjectResponse,
+    S3BackupRunListResponse,
     S3ConnectionSettingsRequest,
     S3ConnectionTestResponse,
     StartS3RestoreRequest,
@@ -50,36 +51,6 @@ from app.modules.backups.usecases import (
 )
 
 router = APIRouter(prefix="/backups", tags=["backups"])
-
-
-@router.get("/s3/objects", response_model=S3BackupListResponse, responses=error_responses(400))
-@inject
-async def list_s3_backup_objects(
-    kind: BackupKind,
-    use_case: FromDishka[ListS3BackupsUseCase],
-    actor: Actor = Depends(require_admin),
-) -> S3BackupListResponse:
-    items, total = await use_case(actor, ListS3BackupsDto(kind=kind))
-    return S3BackupListResponse(
-        items=[S3BackupObjectResponse.model_validate(item, from_attributes=True) for item in items],
-        total=total,
-    )
-
-
-@router.post(
-    "/restores",
-    response_model=BackupRestoreJobResponse,
-    status_code=status.HTTP_202_ACCEPTED,
-    responses=error_responses(400, 409),
-)
-@inject
-async def start_s3_backup_restore(
-    body: StartS3RestoreRequest,
-    use_case: FromDishka[StartS3RestoreUseCase],
-    actor: Actor = Depends(require_admin),
-) -> BackupRestoreJobResponse:
-    result = await use_case(actor, StartS3RestoreDto(kind=body.kind, key=body.key, etag=body.etag))
-    return BackupRestoreJobResponse.model_validate(result, from_attributes=True)
 
 
 @router.get("/settings", response_model=BackupSettingsResponse)
@@ -190,7 +161,7 @@ async def create_backup_run(
 
 @router.post(
     "/runs/actions/run-s3",
-    response_model=BackupRunPageResponse,
+    response_model=S3BackupRunListResponse,
     status_code=status.HTTP_202_ACCEPTED,
     responses=error_responses(400, 409),
 )
@@ -198,11 +169,11 @@ async def create_backup_run(
 async def create_s3_backup_runs(
     use_case: FromDishka[CreateS3BackupRunsUseCase],
     actor: Actor = Depends(require_admin),
-) -> BackupRunPageResponse:
-    runs, total = await use_case(actor)
-    return BackupRunPageResponse(
+) -> S3BackupRunListResponse:
+    runs = await use_case(actor)
+    return S3BackupRunListResponse(
         items=[BackupRunResponse.model_validate(run, from_attributes=True) for run in runs],
-        total=total,
+        total=len(runs),
     )
 
 
@@ -272,3 +243,33 @@ async def delete_backup_run(
     actor: Actor = Depends(require_admin),
 ) -> None:
     await use_case(actor, run_id)
+
+
+@router.get("/s3/objects", response_model=S3BackupListResponse, responses=error_responses(400))
+@inject
+async def list_s3_backup_objects(
+    kind: BackupKind,
+    use_case: FromDishka[ListS3BackupsUseCase],
+    actor: Actor = Depends(require_admin),
+) -> S3BackupListResponse:
+    items, total = await use_case(actor, ListS3BackupsDto(kind=kind))
+    return S3BackupListResponse(
+        items=[S3BackupObjectResponse.model_validate(item, from_attributes=True) for item in items],
+        total=total,
+    )
+
+
+@router.post(
+    "/restores",
+    response_model=BackupRestoreJobResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=error_responses(400, 409),
+)
+@inject
+async def start_s3_backup_restore(
+    body: StartS3RestoreRequest,
+    use_case: FromDishka[StartS3RestoreUseCase],
+    actor: Actor = Depends(require_admin),
+) -> BackupRestoreJobResponse:
+    result = await use_case(actor, StartS3RestoreDto(kind=body.kind, key=body.key, etag=body.etag))
+    return BackupRestoreJobResponse.model_validate(result, from_attributes=True)

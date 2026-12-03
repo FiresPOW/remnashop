@@ -18,7 +18,7 @@ router = APIRouter(prefix="/backups/restores", tags=["backups"])
     response_model=BackupRestoreJobResponse,
     responses=error_responses(404),
     dependencies=[
-        Depends(rate_limit(key="backup_restore_status", limit=30, window_seconds=TIME_1M))
+        Depends(rate_limit(key="backup_restore_status", limit=60, window_seconds=TIME_1M))
     ],
 )
 @inject

@@ -10,6 +10,7 @@ from app.core.enums import BackupKind
 from app.core.utils.lock import cron_lock
 from app.modules.backups.dto import RunBackupDto, RunS3RestoreDto, S3UploadMode
 from app.modules.backups.usecases import (
+    RecoverMediaCutoverUseCase,
     RunBackupUseCase,
     RunS3RestoreUseCase,
     RunScheduledBackupUseCase,
@@ -24,6 +25,13 @@ async def restore_s3_task(
     restore_id: str, key: str, etag: str, use_case: FromDishka[RunS3RestoreUseCase]
 ) -> None:
     await use_case.system(RunS3RestoreDto(restore_id=UUID(restore_id), key=key, etag=etag))
+
+
+# labeled as a restore: the cutover journal holds every other task off
+@broker.task(backup_restore=True, schedule=[{"cron": "*/5 * * * *"}])
+@inject(patch_module=True)
+async def recover_media_cutover_task(use_case: FromDishka[RecoverMediaCutoverUseCase]) -> None:
+    await use_case.system()
 
 
 @broker.task

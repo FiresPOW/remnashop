@@ -116,7 +116,7 @@ async def _issue_token(
     session = await session_repository.create(
         CreateSessionDto(
             user_id=user_id,
-            refresh_token_hash=hash_refresh_token("test-refresh-token-backups"),
+            refresh_token_hash=hash_refresh_token(f"test-refresh-token-backups-{user_id}"),
             ip_address="127.0.0.1",
             user_agent=None,
             expires_at=datetime.datetime.now(timezone.utc) + timedelta(days=30),
@@ -267,6 +267,74 @@ async def test_s3_probe_uses_unsaved_connection_and_reuses_stored_keys(
     assert connection.s3_access_key.get_secret_value() == "test-key"
     assert connection.s3_secret_key.get_secret_value() == "test-secret"
     assert (await client.get(url, headers=owner_headers)).json() == saved.json()
+
+
+@pytest.mark.parametrize(
+    ("method", "path"), [("post", "/actions/test-s3-connection"), ("patch", "")]
+)
+async def test_saved_s3_keys_never_go_to_a_new_endpoint(
+    client: httpx.AsyncClient, owner_headers: dict[str, str], method: str, path: str
+) -> None:
+    url = f"{API_V1}/backups/settings"
+    assert (await client.patch(url, json=_S3_CONNECTION, headers=owner_headers)).status_code == 200
+    with patch(
+        "app.modules.backups.usecases.test_s3_connection.probe_bucket_write", AsyncMock()
+    ) as probe:
+        response = await client.request(
+            method,
+            f"{url}{path}",
+            json={"s3_endpoint": "https://elsewhere.example.test"},
+            headers=owner_headers,
+        )
+    assert response.status_code == 400
+    assert response.json()["code"] == "BACKUP_S3_KEYS_REQUIRED"
+    probe.assert_not_awaited()
+
+
+async def test_s3_endpoint_longer_than_its_column_is_refused(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    endpoint = "https://s3.example.test/" + "a" * 2048
+    response = await client.patch(
+        f"{API_V1}/backups/settings", json={"s3_endpoint": endpoint}, headers=owner_headers
+    )
+    assert response.status_code == 422
+
+
+async def test_s3_run_permission_alone_starts_s3_backups(
+    client: httpx.AsyncClient,
+    owner_headers: dict[str, str],
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    uow: UnitOfWork,
+    config: AppConfig,
+) -> None:
+    saved = await client.patch(
+        f"{API_V1}/backups/settings",
+        json={**_S3_CONNECTION, "s3_enabled": True},
+        headers=owner_headers,
+    )
+    assert saved.status_code == 200
+    async with uow:
+        admin = await user_repository.create(
+            CreateUserDto(
+                login="s3runner",
+                password_hash=await hash_password("x", config.crypt_key.get_secret_value()),
+                name="s3runner",
+                role=Role.ADMIN,
+                language=Locale.EN,
+                permission_grants=["BACKUPS_RUN_S3_CREATE"],
+            )
+        )
+        await uow.commit()
+    token = await _issue_token(admin.id, session_repository, config)
+
+    response = await client.post(
+        f"{API_V1}/backups/runs/actions/run-s3", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 202
+    assert [run["kind"] for run in response.json()["items"]] == ["DATABASE"]
 
 
 async def test_manual_s3_run_starts_both_saved_kinds_with_schedule_off(

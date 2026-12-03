@@ -3,6 +3,7 @@ from typing import Optional
 from sqlalchemy import Boolean, String
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.core.constants import S3_ENDPOINT_MAX_LENGTH
 from app.core.db.base import BaseSql
 from app.core.db.encrypted_string import EncryptedString
 from app.core.db.timestamp import TimestampMixin
@@ -22,7 +23,7 @@ class BackupSettings(BaseSql, TimestampMixin):
     s3_addressing_style: Mapped[S3AddressingStyle] = mapped_column(
         String(7), default=S3AddressingStyle.PATH, server_default=S3AddressingStyle.PATH
     )
-    s3_endpoint: Mapped[Optional[str]] = mapped_column(String(2048))
+    s3_endpoint: Mapped[Optional[str]] = mapped_column(String(S3_ENDPOINT_MAX_LENGTH))
     s3_bucket: Mapped[Optional[str]] = mapped_column(String(63))
     s3_region: Mapped[Optional[str]] = mapped_column(String(64))
     s3_access_key: Mapped[Optional[str]] = mapped_column(EncryptedString())

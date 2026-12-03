@@ -17,3 +17,16 @@ def require_s3_connection(settings: BackupSettingsDto) -> None:
             "S3 connection settings and credentials are required",
             code=ErrorCode.BACKUP_S3_CONFIGURATION_INCOMPLETE,
         )
+
+
+def require_keys_for_new_endpoint(saved: BackupSettingsDto, data: S3ConnectionSettingsDto) -> None:
+    # the saved keys sign requests only to the endpoint they were saved for
+    if (
+        data.s3_endpoint is not None
+        and data.s3_endpoint != saved.s3_endpoint
+        and (saved.s3_access_key or saved.s3_secret_key)
+        and (data.s3_access_key is None or data.s3_secret_key is None)
+    ):
+        raise ValidationError(
+            "Enter the S3 keys again for a new endpoint", code=ErrorCode.BACKUP_S3_KEYS_REQUIRED
+        )

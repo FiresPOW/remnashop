@@ -7,6 +7,7 @@ import pytest
 from botocore.exceptions import ClientError
 from pydantic import SecretStr
 
+from app.core.enums import S3AddressingStyle
 from app.modules.backups.dto import BackupSettingsDto
 from app.modules.backups.s3 import S3Error, _upload_multipart, probe_bucket_write
 
@@ -35,11 +36,15 @@ async def test_write_probe_cleans_only_its_own_version(fails: Optional[str]) -> 
         enabled=False,
         interval_hours=24,
         max_files=7,
+        s3_enabled=False,
+        s3_addressing_style=S3AddressingStyle.PATH,
         s3_endpoint="https://s3.example.test",
         s3_bucket="shop-backups",
         s3_region="us-east-1",
         s3_access_key=SecretStr("test-key"),
         s3_secret_key=SecretStr("test-secret"),
+        s3_database=True,
+        s3_assets=False,
     )
     client = AsyncMock()
     client.put_object.return_value = {"VersionId": "test-version"}

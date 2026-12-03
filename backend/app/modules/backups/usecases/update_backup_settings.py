@@ -13,7 +13,11 @@ from app.core.usecase import UseCase
 from app.modules.backups.dto import BackupSettingsDto, UpdateBackupSettingsDto
 from app.modules.backups.events import BackupChangedEvent
 from app.modules.backups.repository import BackupRepository
-from app.modules.backups.s3_settings import require_s3_connection, validate_s3_keys
+from app.modules.backups.s3_settings import (
+    require_keys_for_new_endpoint,
+    require_s3_connection,
+    validate_s3_keys,
+)
 
 
 class UpdateBackupSettingsUseCase(UseCase[UpdateBackupSettingsDto, BackupSettingsDto]):
@@ -30,6 +34,7 @@ class UpdateBackupSettingsUseCase(UseCase[UpdateBackupSettingsDto, BackupSetting
         validate_s3_keys(data)
         async with self._uow:
             before = await self._backup_repository.get_settings(for_update=True)
+            require_keys_for_new_endpoint(before, data)
             settings = await self._backup_repository.update_settings(data)
             if settings.s3_enabled:
                 require_s3_connection(settings)

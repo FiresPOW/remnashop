@@ -18,24 +18,22 @@ import { Field } from "@shared/ui/glass/Field";
 import { Input, PasswordInput } from "@shared/ui/glass/Input";
 import { Row } from "@shared/ui/glass/Row";
 import { Section, SectionFields, SectionRows } from "@shared/ui/glass/Section";
+import { StatusPill } from "@shared/ui/glass/StatusPill";
 import { Switch } from "@shared/ui/glass/Switch";
 import { PillTabs } from "@shared/ui/PillTabs";
 import { SaveFooter } from "@shared/ui/SaveFooter";
 
 const STYLES = allValues<BackupSettings["s3_addressing_style"]>()(["virtual", "path"]);
 const KIND_FIELDS = { DATABASE: "s3_database", ASSETS: "s3_assets" } as const;
-const FEEDBACK_COLOR = { success: "text-success", warning: "text-warning", error: "text-error" } as const;
 
 export function S3SettingsCard({
   saved,
-  visible,
   busy,
   saving,
   onSave,
   onRunStarted,
 }: {
   saved: BackupSettings;
-  visible: boolean;
   busy: boolean;
   saving: boolean;
   onSave: (patch: UpdateBackupSettingsRequest) => Promise<boolean>;
@@ -50,17 +48,11 @@ export function S3SettingsCard({
   const [draft, setDraft] = useState<S3Draft | null>(null);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [action, setAction] = useState<"test" | "run" | null>(null);
-  const [feedback, setFeedback] = useState<{ tone: keyof typeof FEEDBACK_COLOR; text: string } | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  if (!visible) return null;
 
   const original = s3DraftFromSettings(saved);
   const values = draft ?? original;
   const change = (patch: Partial<S3Draft>) => setDraft((previous) => ({ ...(previous ?? original), ...patch }));
-  const changeConnection = (patch: Partial<S3Draft>) => {
-    setFeedback(null);
-    change(patch);
-  };
   const actionsBusy = busy || action !== null;
   const disabled = !canManage || actionsBusy;
   const selected: BackupKind[] = [];
@@ -69,9 +61,7 @@ export function S3SettingsCard({
   const missingKind = values.s3_enabled && selected.length === 0;
   const dirty = values.s3_enabled !== original.s3_enabled ||
     (values.s3_enabled && JSON.stringify(values) !== JSON.stringify(original));
-  const savedConnection = saved.is_s3_access_key_configured && saved.is_s3_secret_key_configured &&
-    Boolean(saved.s3_endpoint && saved.s3_bucket && saved.s3_region);
-  const savedForRun = saved.s3_enabled && savedConnection;
+  const savedForRun = saved.s3_enabled && saved.is_s3_configured;
   const savedKey = t("backups.s3.savedKey");
 
   const handleSave = async (event: FormEvent) => {
@@ -90,28 +80,26 @@ export function S3SettingsCard({
   const handleTest = async () => {
     if (disabled || !formRef.current?.reportValidity()) return;
     setAction("test");
-    setFeedback(null);
     try {
       const result = await testS3Connection(s3ConnectionFromDraft(values));
-      if (!result.ok) {
-        setFeedback({ tone: "error", text: t("backups.s3.testFailedReason", { reason: result.error }) });
-      } else if (result.cleanup_error) {
-        setFeedback({ tone: "warning", text: t("backups.s3.testCleanupFailed", { reason: result.cleanup_error }) });
-      } else {
-        setFeedback({ tone: "success", text: t("backups.s3.testSuccess") });
-      }
+      if (!result.ok) toast.error(t("backups.s3.testFailedReason", { reason: result.error }));
+      else if (result.cleanup_error) toast.warning(t("backups.s3.testCleanupFailed", { reason: result.cleanup_error }));
+      else toast.success(t("backups.s3.testSuccess"));
     } catch (error) {
-      const reason = error instanceof ApiError && error.status === 422
+      toast.error(error instanceof ApiError && error.status === 422
         ? error.message
-        : getErrorMessage(error, t("backups.s3.testFailed"));
-      setFeedback({ tone: "error", text: reason });
+        : getErrorMessage(error, t("backups.s3.testFailed")));
     } finally {
       setAction(null);
     }
   };
 
   const handleRun = async () => {
-    if (!canRun || !savedForRun || dirty || missingKind || actionsBusy) return;
+    if (!canRun || actionsBusy) return;
+    if (!savedForRun || dirty) {
+      toast.warning(t("backups.s3.saveBeforeRun"));
+      return;
+    }
     setAction("run");
     try {
       const result = await createS3BackupRuns();
@@ -129,13 +117,42 @@ export function S3SettingsCard({
       <Section
         icon={Cloud}
         title={t("backups.s3.title")}
-        aside={canRestore && (
-          <Button variant="secondary" icon={RotateCcw} disabled={!savedConnection || actionsBusy}
-            onClick={() => setRestoreOpen(true)}>
-            {t("backups.restore.action")}
-          </Button>
+        aside={
+          <>
+            {canRestore && (
+              <Button variant="secondary" icon={RotateCcw} disabled={!saved.is_s3_configured || actionsBusy}
+                onClick={() => setRestoreOpen(true)}>
+                {t("backups.restore.action")}
+              </Button>
+            )}
+            <StatusPill tone={saved.is_s3_configured ? "success" : "warning"}>
+              {t(saved.is_s3_configured ? "backups.s3.configured" : "backups.s3.notConfigured")}
+            </StatusPill>
+          </>
+        }
+        footer={(canManage || canTest || canRun) && (
+          <SaveFooter
+            dirty={canManage && dirty}
+            saving={saving}
+            disabled={disabled || missingKind}
+            beside={values.s3_enabled && (
+              <>
+                {canTest && (
+                  <Button variant="glass" disabled={disabled} isLoading={action === "test"}
+                    onClick={() => void handleTest()}>
+                    {t("backups.s3.testConnection")}
+                  </Button>
+                )}
+                {canRun && (
+                  <Button variant="glass" icon={Play} isLoading={action === "run"}
+                    disabled={actionsBusy || missingKind} onClick={() => void handleRun()}>
+                    {t("backups.manual.runNow")}
+                  </Button>
+                )}
+              </>
+            )}
+          />
         )}
-        footer={canManage && <SaveFooter dirty={dirty} saving={saving} disabled={disabled || missingKind} />}
       >
         <SectionRows>
           <Row icon={Power} label={t("backups.s3.enabled")}>
@@ -153,7 +170,7 @@ export function S3SettingsCard({
                 <PillTabs
                   items={STYLES.map((style) => ({ key: style, label: t(`backups.s3.${style}`) }))}
                   activeKey={values.s3_addressing_style}
-                  onSelect={(style) => changeConnection({ s3_addressing_style: style })}
+                  onSelect={(style) => change({ s3_addressing_style: style })}
                   disabled={disabled}
                 />
               </Field>
@@ -163,7 +180,7 @@ export function S3SettingsCard({
                   type="url"
                   maxLength={2048}
                   value={values.s3_endpoint}
-                  onChange={(event) => changeConnection({ s3_endpoint: event.target.value })}
+                  onChange={(event) => change({ s3_endpoint: event.target.value })}
                 />
               </Field>
               <Field label={t("backups.s3.bucket")} htmlFor="s3-bucket" required>
@@ -171,7 +188,7 @@ export function S3SettingsCard({
                   id="s3-bucket"
                   maxLength={63}
                   value={values.s3_bucket}
-                  onChange={(event) => changeConnection({ s3_bucket: event.target.value })}
+                  onChange={(event) => change({ s3_bucket: event.target.value })}
                 />
               </Field>
               <Field label={t("backups.s3.region")} htmlFor="s3-region" required>
@@ -179,7 +196,7 @@ export function S3SettingsCard({
                   id="s3-region"
                   maxLength={64}
                   value={values.s3_region}
-                  onChange={(event) => changeConnection({ s3_region: event.target.value })}
+                  onChange={(event) => change({ s3_region: event.target.value })}
                 />
               </Field>
               <Field label={t("backups.s3.accessKey")} htmlFor="s3-access-key" required={!saved.is_s3_access_key_configured}>
@@ -189,7 +206,7 @@ export function S3SettingsCard({
                   autoComplete="new-password"
                   placeholder={saved.is_s3_access_key_configured ? savedKey : undefined}
                   value={values.s3_access_key}
-                  onChange={(event) => changeConnection({ s3_access_key: event.target.value })}
+                  onChange={(event) => change({ s3_access_key: event.target.value })}
                 />
               </Field>
               <Field label={t("backups.s3.secretKey")} htmlFor="s3-secret-key" required={!saved.is_s3_secret_key_configured}>
@@ -199,41 +216,20 @@ export function S3SettingsCard({
                   autoComplete="new-password"
                   placeholder={saved.is_s3_secret_key_configured ? savedKey : undefined}
                   value={values.s3_secret_key}
-                  onChange={(event) => changeConnection({ s3_secret_key: event.target.value })}
+                  onChange={(event) => change({ s3_secret_key: event.target.value })}
                 />
               </Field>
             </fieldset>
-            <fieldset className="min-w-0">
-              <legend className="mb-1.5 text-sm font-medium">{t("backups.s3.content")}</legend>
+            <Field
+              label={t("backups.s3.content")}
+              error={missingKind ? t("apiErrors.BACKUP_S3_CONTENT_REQUIRED") : undefined}
+            >
               <BackupKindPicker
                 selected={selected}
                 disabled={disabled}
                 onSelect={(kind) => change({ [KIND_FIELDS[kind]]: !values[KIND_FIELDS[kind]] })}
               />
-            </fieldset>
-            {missingKind && <p className="text-xs text-error">{t("apiErrors.BACKUP_S3_CONTENT_REQUIRED")}</p>}
-            {(canTest || canRun) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {canTest && (
-                  <Button variant="glass" disabled={disabled} isLoading={action === "test"}
-                    onClick={() => void handleTest()}>
-                    {t("backups.s3.testConnection")}
-                  </Button>
-                )}
-                {canRun && (
-                  <Button variant="glassAccent" icon={Play} isLoading={action === "run"}
-                    disabled={actionsBusy || !savedForRun || dirty || missingKind} onClick={() => void handleRun()}>
-                    {t("backups.manual.runNow")}
-                  </Button>
-                )}
-                {canRun && (!savedForRun || dirty) && (
-                  <span className="text-xs text-muted-foreground">{t("backups.s3.saveBeforeRun")}</span>
-                )}
-              </div>
-            )}
-            {feedback && (
-              <p className={`break-words text-sm ${FEEDBACK_COLOR[feedback.tone]}`}>{feedback.text}</p>
-            )}
+            </Field>
           </SectionFields>
         )}
       </Section>

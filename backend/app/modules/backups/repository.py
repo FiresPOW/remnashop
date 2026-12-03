@@ -223,6 +223,10 @@ class BackupRepository:
         rows = (await self.session.scalars(stmt)).all()
         return [self._to_run_dto(r) for r in rows]
 
+    async def list_file_paths(self) -> list[str]:
+        stmt = select(BackupRun.file_path).where(BackupRun.file_path.is_not(None))
+        return [path for path in (await self.session.scalars(stmt)).all() if path is not None]
+
     async def find_latest_completed(self, kind: BackupKind) -> Optional[BackupRunDto]:
         stmt = (
             select(BackupRun)

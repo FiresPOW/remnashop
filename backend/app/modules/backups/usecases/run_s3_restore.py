@@ -1,8 +1,9 @@
 import asyncio
+import re
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from typing import BinaryIO
+from typing import BinaryIO, Final
 
 from loguru import logger
 from redis.asyncio import Redis
@@ -30,6 +31,11 @@ from app.modules.backups.restore_errors import BackupRestoreError
 from app.modules.backups.restore_store import RestoreStore
 from app.modules.backups.s3 import S3Error, download_backup_object, is_backup_key
 from app.modules.gateways import YooKassaPaymentMode
+
+# a run's own file, not the legacy-migration dump or a temporary one
+_RUN_FILE: Final[re.Pattern[str]] = re.compile(
+    r"(DATABASE|ASSETS)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_\d+\.(dump|zip)"
+)
 
 
 class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
@@ -76,6 +82,8 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
                 logger.warning(f"Backup restore '{job.id}' failed: {detail}")
                 self._store.update(job, RestoreStatus.FAILED, error=detail)
             else:
+                if job.kind is BackupKind.DATABASE:
+                    await self._drop_unlisted_backups()
                 self._store.update(job, RestoreStatus.COMPLETED)
                 logger.info(f"Backup restore '{job.id}' ('{job.kind.value}') completed")
                 async with self._uow:
@@ -87,6 +95,18 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
                             paused_recurring_mode=paused_mode,
                         )
                     )
+
+    async def _drop_unlisted_backups(self) -> None:
+        # dumps made after the snapshot aren't in the restored history, so rotation
+        # would never reach them; the kept pre-restore database is newer than each
+        async with self._uow:
+            listed = {Path(path).name for path in await self._backup_repository.list_file_paths()}
+        try:
+            for path in (self._config.media_dir / "backups").iterdir():
+                if _RUN_FILE.fullmatch(path.name) and path.name not in listed:
+                    path.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Could not remove the backups the restored history doesn't list")
 
     async def _claim(self) -> BinaryIO:
         async with asyncio.timeout(10):

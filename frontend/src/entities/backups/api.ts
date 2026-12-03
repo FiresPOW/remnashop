@@ -68,8 +68,8 @@ export function createBackupRun(kind: BackupKind): Promise<BackupRun> {
   return apiPost<BackupRun, ApiSchema<"CreateBackupRunRequest">>("/backups/runs", { kind });
 }
 
-export function createS3BackupRuns(): Promise<BackupRunListPage> {
-  return apiPost<BackupRunListPage, Record<string, never>>("/backups/runs/actions/run-s3", {});
+export function createS3BackupRuns(): Promise<ApiSchema<"S3BackupRunListResponse">> {
+  return apiPost<ApiSchema<"S3BackupRunListResponse">, Record<string, never>>("/backups/runs/actions/run-s3", {});
 }
 
 export type S3BackupObject = ApiSchema<"S3BackupObjectResponse">;

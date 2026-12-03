@@ -7,7 +7,11 @@ from typing import BinaryIO, Final, Optional
 
 RESTORE_DIRECTORY: Final[str] = ".restore"
 MEDIA_CUTOVER_JOURNAL: Final[str] = "media-cutover.json"
-_DRAIN_TIMEOUT: Final[int] = 60
+# a task holds its lease to the end: a drain that misses gives the shop back before the next try
+_DRAIN_TIMEOUT: Final[int] = 15
+_DRAIN_PAUSE: Final[int] = 30
+_CUTOVER_TIMEOUT: Final[int] = 60 * 60
+_POLL_INTERVAL: Final[float] = 0.01
 
 
 def restore_directory(media_dir: Path) -> Path:
@@ -68,15 +72,30 @@ def set_restore_generation(media_dir: Path, generation: str) -> None:
     temporary.replace(directory / "generation")
 
 
+async def _wait_lock(path: Path) -> BinaryIO:
+    while (handle := try_lock(path)) is None:
+        await asyncio.sleep(_POLL_INTERVAL)
+    return handle
+
+
+async def _drain(directory: Path) -> tuple[BinaryIO, BinaryIO]:
+    while True:
+        # every request holds it shared for an instant
+        intent = await _wait_lock(directory / "maintenance.lock")
+        try:
+            async with asyncio.timeout(_DRAIN_TIMEOUT):
+                return intent, await _wait_lock(directory / "activity.lock")
+        except TimeoutError:
+            intent.close()
+        except BaseException:
+            intent.close()
+            raise
+        await asyncio.sleep(_DRAIN_PAUSE)
+
+
 @asynccontextmanager
 async def restore_exclusively(media_dir: Path) -> AsyncIterator[None]:
-    directory = restore_directory(media_dir)
-    intent = try_lock(directory / "maintenance.lock")
-    if intent is None:
-        raise RuntimeError("Another restore is in progress")
-    with intent:
-        async with asyncio.timeout(_DRAIN_TIMEOUT):
-            while (activity := try_lock(directory / "activity.lock")) is None:
-                await asyncio.sleep(0.1)
-        with activity:
-            yield
+    async with asyncio.timeout(_CUTOVER_TIMEOUT):
+        intent, activity = await _drain(restore_directory(media_dir))
+    with intent, activity:
+        yield

@@ -62,6 +62,9 @@ class AckedStreamBroker(RedisStreamBroker):
         # XAUTOCLAIM scans a bounded slice of the pending list per call: carried on
         self._reclaim_from: Union[str, bytes] = "0-0"
         self._media_dir = media_dir
+        # a restore running here: a message read now would wait for a slot holding its lease,
+        # and the cutover's drain waits for that lease
+        self._restoring: set[bytes] = set()
 
     async def kick(self, message: BrokerMessage) -> None:
         if self._media_dir is None:
@@ -95,6 +98,9 @@ class AckedStreamBroker(RedisStreamBroker):
         hand its tail to another consumer."""
         async with Redis(connection_pool=self.connection_pool) as redis:
             while True:
+                if self._restoring:
+                    await asyncio.sleep(1)
+                    continue
                 try:
                     generation = self._generation()
                     batch = await self._read_batch(redis)
@@ -115,16 +121,11 @@ class AckedStreamBroker(RedisStreamBroker):
                 for message_id, fields in batch:
                     name = self._runnable_name(fields[b"data"])
                     if name:
-                        lease = None
-                        task = self.find_task(name)
-                        if self._media_dir is not None and not (
-                            task is not None and task.labels.get("backup_restore")
-                        ):
-                            lease = try_activity(self._media_dir)
-                            if lease is None:
-                                # left pending: a redelivered restore still recovers the cutover
-                                self._release(message_id)
-                                continue
+                        runnable, lease = self._lease(message_id, name)
+                        if not runnable:
+                            # left pending: XAUTOCLAIM hands it out again after the restore
+                            self._release(message_id)
+                            continue
                         try:
                             missing = generation != self._generation() and not await redis.xrange(
                                 self.queue_name, min=message_id, max=message_id, count=1
@@ -148,10 +149,24 @@ class AckedStreamBroker(RedisStreamBroker):
                         # redelivered forever otherwise, and the stream never trimmed past it
                         await self._ack(message_id)
 
+    def _lease(self, message_id: bytes, name: str) -> tuple[bool, Optional[BinaryIO]]:
+        """Whether the message may start now, and the activity lease it runs under."""
+        if self._restoring:
+            return False, None
+        task = self.find_task(name)
+        if task is not None and task.labels.get("backup_restore"):
+            self._restoring.add(message_id)
+            return True, None
+        if self._media_dir is None:
+            return True, None
+        lease = try_activity(self._media_dir)
+        return lease is not None, lease
+
     def _generation(self) -> str:
         return "" if self._media_dir is None else restore_generation(self._media_dir)
 
     def _finish_delivery(self, message_id: bytes, lease: Optional[BinaryIO]) -> None:
+        self._restoring.discard(message_id)
         if lease is not None:
             lease.close()
         self._release(message_id)
@@ -160,6 +175,7 @@ class AckedStreamBroker(RedisStreamBroker):
         try:
             await self._ack(message_id)
         finally:
+            self._restoring.discard(message_id)
             if lease is not None:
                 lease.close()
 

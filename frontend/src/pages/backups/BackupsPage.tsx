@@ -83,7 +83,6 @@ export function BackupsPage() {
         <S3SettingsCard
           key={resetCount}
           saved={saved}
-          visible={enabled}
           busy={pending !== null}
           saving={pending === "s3"}
           onSave={(patch) => saveSettings("s3", patch)}

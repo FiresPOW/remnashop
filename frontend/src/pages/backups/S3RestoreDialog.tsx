@@ -21,7 +21,7 @@ import { Modal } from "@shared/ui/Modal";
 import { PillTabs } from "@shared/ui/PillTabs";
 import { Spinner } from "@shared/ui/Spinner";
 
-const STATUS_INTERVAL_MS = 1500;
+const STATUS_INTERVAL_MS = 2500;
 
 export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
   const { t, i18n } = useTranslation();
@@ -33,7 +33,7 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
   const [job, setJob] = useState<BackupRestoreJob | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [objects, reloadObjects] = useAsyncResource((signal) => listS3Backups(kind, signal), { deps: [kind] });
-  const watching = job?.status === "pending" || job?.status === "running";
+  const watching = job?.status === "PENDING" || job?.status === "RUNNING";
   const jobId = job?.id;
 
   useEffect(() => {
@@ -45,12 +45,12 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
         const status = await getS3RestoreStatus(jobId, controller.signal);
         if (controller.signal.aborted) return;
         setJob(status);
-        if (status.status === "completed" || status.status === "failed") return;
+        if (status.status === "COMPLETED" || status.status === "FAILED") return;
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 404) {
           setJob(null);
-          setError(getErrorMessage(error, ""));
+          setError(getErrorMessage(error, t("apiErrors.BACKUP_RESTORE_NOT_FOUND")));
           return;
         }
       }
@@ -61,7 +61,7 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [jobId, watching]);
+  }, [jobId, watching, t]);
 
   const start = async () => {
     if (!selected || starting || watching) return;
@@ -77,7 +77,7 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
     }
   };
   const busy = starting || watching;
-  const complete = job?.status === "completed";
+  const complete = job?.status === "COMPLETED";
   const items = objects.kind === "ready" ? objects.data.items : [];
   const close = () => {
     if (complete && job.kind === "DATABASE") window.location.reload();
@@ -88,12 +88,10 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
     <Modal onClose={close} size="lg" scrollable dismissable={!busy}>
       <DialogHeader icon={RotateCcw} title={t("backups.restore.title")} closable={!busy} />
       {job ? (
-        <div className="space-y-2 p-4 text-sm">
+        <div className="space-y-2 p-4 text-sm leading-relaxed text-foreground/80">
           <p>{t(`backups.restore.status.${job.status}`)}</p>
           {job.error && <p className="break-words text-error">{job.error}</p>}
-          {complete && job.kind === "DATABASE" && (
-            <p className="text-muted-foreground">{t("backups.restore.signInAgain")}</p>
-          )}
+          {complete && job.kind === "DATABASE" && <p>{t("backups.restore.signInAgain")}</p>}
         </div>
       ) : (
         <>
@@ -124,7 +122,6 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
               return (
                 <ListRow
                   key={item.key}
-                  data-selected={isSelected}
                   disabled={starting}
                   onClick={() => setSelected(item)}
                   className="flex min-w-0 items-center gap-3"

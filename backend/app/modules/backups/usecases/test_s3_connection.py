@@ -11,7 +11,11 @@ from app.modules.backups.dto import (
 )
 from app.modules.backups.repository import BackupRepository
 from app.modules.backups.s3 import S3Error, probe_bucket_write
-from app.modules.backups.s3_settings import require_s3_connection, validate_s3_keys
+from app.modules.backups.s3_settings import (
+    require_keys_for_new_endpoint,
+    require_s3_connection,
+    validate_s3_keys,
+)
 
 
 class TestS3ConnectionUseCase(UseCase[S3ConnectionSettingsDto, S3ConnectionTestDto]):
@@ -25,6 +29,7 @@ class TestS3ConnectionUseCase(UseCase[S3ConnectionSettingsDto, S3ConnectionTestD
         validate_s3_keys(data)
         async with self._uow:
             saved = await self._backup_repository.get_settings()
+        require_keys_for_new_endpoint(saved, data)
         values = {
             entry.name: value
             for entry in fields(data)

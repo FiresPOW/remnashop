@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, HttpUrl, SecretStr, StringConstraints, field_validator
 
+from app.core.constants import S3_ENDPOINT_MAX_LENGTH
 from app.core.dto import ResponseModel
 from app.core.enums import BackupKind, BackupRunStatus, S3AddressingStyle
 from app.modules.backups.dto import RestoreStatus
@@ -20,6 +21,7 @@ class BackupSettingsResponse(ResponseModel):
     s3_region: Optional[str]
     is_s3_access_key_configured: bool
     is_s3_secret_key_configured: bool
+    is_s3_configured: bool
     s3_database: bool
     s3_assets: bool
 
@@ -45,11 +47,15 @@ class S3ConnectionSettingsRequest(BaseModel):
     @field_validator("s3_endpoint")
     @classmethod
     def validate_s3_endpoint(cls, endpoint: Optional[HttpUrl]) -> Optional[HttpUrl]:
-        if endpoint is not None and any(
+        if endpoint is None:
+            return None
+        if any(
             part is not None
             for part in (endpoint.username, endpoint.password, endpoint.query, endpoint.fragment)
         ):
             raise ValueError("S3 endpoint must not contain credentials, a query or a fragment")
+        if len(str(endpoint)) > S3_ENDPOINT_MAX_LENGTH:
+            raise ValueError("S3 endpoint is too long")
         return endpoint
 
 
@@ -113,6 +119,11 @@ class BackupRunResponse(ResponseModel):
 
 
 class BackupRunPageResponse(ResponseModel):
+    items: list[BackupRunResponse]
+    total: int
+
+
+class S3BackupRunListResponse(ResponseModel):
     items: list[BackupRunResponse]
     total: int
 

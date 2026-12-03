@@ -2298,6 +2298,10 @@
             "title": "Is S3 Access Key Configured",
             "type": "boolean"
           },
+          "is_s3_configured": {
+            "title": "Is S3 Configured",
+            "type": "boolean"
+          },
           "is_s3_secret_key_configured": {
             "title": "Is S3 Secret Key Configured",
             "type": "boolean"
@@ -2366,6 +2370,7 @@
           "s3_region",
           "is_s3_access_key_configured",
           "is_s3_secret_key_configured",
+          "is_s3_configured",
           "s3_database",
           "s3_assets"
         ],
@@ -7595,13 +7600,14 @@
           "BACKUP_ALREADY_RUNNING",
           "BACKUP_FILE_MISSING",
           "BACKUP_NOT_READY",
-          "BACKUP_RUN_NOT_CANCELABLE",
-          "BACKUP_RUN_NOT_FOUND",
           "BACKUP_RESTORE_IN_PROGRESS",
           "BACKUP_RESTORE_NOT_FOUND",
+          "BACKUP_RUN_NOT_CANCELABLE",
+          "BACKUP_RUN_NOT_FOUND",
           "BACKUP_S3_CONFIGURATION_INCOMPLETE",
           "BACKUP_S3_CONTENT_REQUIRED",
           "BACKUP_S3_DISABLED",
+          "BACKUP_S3_KEYS_REQUIRED",
           "BACKUP_S3_LIST_FAILED",
           "BACKUP_S3_OBJECT_INVALID",
           "BROADCAST_NOT_FOUND",
@@ -16566,10 +16572,10 @@
       },
       "RestoreStatus": {
         "enum": [
-          "pending",
-          "running",
-          "completed",
-          "failed"
+          "PENDING",
+          "RUNNING",
+          "COMPLETED",
+          "FAILED"
         ],
         "title": "RestoreStatus",
         "type": "string"
@@ -17124,6 +17130,27 @@
           "etag"
         ],
         "title": "S3BackupObjectResponse",
+        "type": "object"
+      },
+      "S3BackupRunListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BackupRunResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "S3BackupRunListResponse",
         "type": "object"
       },
       "S3ConnectionSettingsRequest": {

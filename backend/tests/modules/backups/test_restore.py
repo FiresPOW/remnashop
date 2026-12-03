@@ -1,3 +1,4 @@
+import asyncio
 import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -27,7 +28,13 @@ from app.core.enums import (
 )
 from app.core.events import EventCategory
 from app.core.exceptions import ConflictError, NotFoundError
-from app.core.restore_gate import restore_exclusively, try_activity
+from app.core.restore_gate import (
+    MEDIA_CUTOVER_JOURNAL,
+    RESTORE_DIRECTORY,
+    restore_exclusively,
+    try_activity,
+    try_lock,
+)
 from app.core.restore_middleware import RestoreMaintenanceMiddleware
 from app.core.security import hash_refresh_token
 from app.core.stream_broker import AckedStreamBroker
@@ -41,10 +48,10 @@ from app.modules.backups.dto import (
     RunS3RestoreDto,
 )
 from app.modules.backups.repository import BackupRepository
-from app.modules.backups.restore_assets import drop_older_previous
+from app.modules.backups.restore_assets import drop_older_previous, replace_assets
 from app.modules.backups.restore_errors import BackupRestoreError
 from app.modules.backups.restore_store import RestoreStore
-from app.modules.backups.usecases import RunS3RestoreUseCase
+from app.modules.backups.usecases import RecoverMediaCutoverUseCase, RunS3RestoreUseCase
 from app.modules.event_log import close_restored_outbox
 from app.modules.gateways import GatewayRepository
 from app.modules.recurring_payments import pause_restored_recurring
@@ -263,13 +270,51 @@ async def test_maintenance_middleware_holds_requests_during_a_restore(
     assert response.status_code == (503 if held else 200)
 
 
-async def test_restore_waits_for_running_activity(tmp_path: Path) -> None:
+async def test_restore_gives_up_while_an_activity_never_ends(tmp_path: Path) -> None:
     activity = try_activity(tmp_path)
     assert activity is not None
-    with activity, patch("app.core.restore_gate._DRAIN_TIMEOUT", 0.3):
+    with (
+        activity,
+        patch("app.core.restore_gate._DRAIN_TIMEOUT", 0.05),
+        patch("app.core.restore_gate._DRAIN_PAUSE", 0.05),
+        patch("app.core.restore_gate._CUTOVER_TIMEOUT", 0.3),
+    ):
         with pytest.raises(TimeoutError):
             async with restore_exclusively(tmp_path):
                 pass
+    async with restore_exclusively(tmp_path):
+        assert try_activity(tmp_path) is None
+
+
+async def test_restore_serves_between_drains_and_retries(tmp_path: Path) -> None:
+    activity = try_activity(tmp_path)
+    assert activity is not None
+    served: list[bool] = []
+
+    async def finish_the_long_task() -> None:
+        await asyncio.sleep(0.15)  # inside the pause after the first drain
+        request = try_activity(tmp_path)
+        served.append(request is not None)
+        if request is not None:
+            request.close()
+        activity.close()
+
+    with (
+        patch("app.core.restore_gate._DRAIN_TIMEOUT", 0.1),
+        patch("app.core.restore_gate._DRAIN_PAUSE", 0.2),
+    ):
+        finishing = asyncio.create_task(finish_the_long_task())
+        async with restore_exclusively(tmp_path):
+            assert try_activity(tmp_path) is None
+        await finishing
+    assert served == [True]
+
+
+async def test_restore_waits_out_an_instant_shared_hold(tmp_path: Path) -> None:
+    held = try_lock(tmp_path / RESTORE_DIRECTORY / "maintenance.lock", shared=True)
+    assert held is not None
+    asyncio.get_running_loop().call_later(0.05, held.close)
+
     async with restore_exclusively(tmp_path):
         assert try_activity(tmp_path) is None
 
@@ -283,3 +328,87 @@ async def test_broker_skips_a_kick_during_the_cutover(config, tmp_path: Path) ->
         kick.assert_not_awaited()
         await broker.kick(message)
         kick.assert_awaited_once()
+
+
+async def _noop() -> None:
+    return None
+
+
+async def test_broker_reads_nothing_else_while_a_restore_runs(config, tmp_path: Path) -> None:
+    broker = AckedStreamBroker(config.redis.dsn, queue_name="test-restore-gate", media_dir=tmp_path)
+    restore = broker.register_task(_noop, "restore", backup_restore=True)
+
+    assert broker._lease(b"1-0", restore.task_name) == (True, None)
+    assert broker._lease(b"2-0", "anything") == (False, None)
+    broker._finish_delivery(b"1-0", None)
+    runnable, lease = broker._lease(b"3-0", "anything")
+    assert runnable
+    assert lease is not None
+    lease.close()
+
+
+async def test_abandoned_media_cutover_is_rolled_back(
+    store: RestoreStore, config, tmp_path: Path
+) -> None:
+    (tmp_path / "logo.png").write_bytes(b"old")
+    # no staged files: the install fails, then so does its rollback
+    with (
+        patch("app.modules.backups.restore_assets._recover_cutover", side_effect=OSError),
+        pytest.raises(OSError),
+    ):
+        await replace_assets(tmp_path, store.directory, uuid4())
+    assert (store.directory / MEDIA_CUTOVER_JOURNAL).exists()
+    assert try_activity(tmp_path) is None
+
+    await RecoverMediaCutoverUseCase(store, config).system()
+
+    assert not (store.directory / MEDIA_CUTOVER_JOURNAL).exists()
+    assert (tmp_path / "logo.png").read_bytes() == b"old"
+    activity = try_activity(tmp_path)
+    assert activity is not None
+    activity.close()
+
+
+async def test_recovery_leaves_a_running_restore_alone(store: RestoreStore, config) -> None:
+    (store.directory / MEDIA_CUTOVER_JOURNAL).write_text("{}")
+
+    with store.lock():
+        await RecoverMediaCutoverUseCase(store, config).system()
+
+    assert (store.directory / MEDIA_CUTOVER_JOURNAL).exists()
+
+
+async def test_database_restore_drops_dumps_the_restored_history_doesnt_list(
+    backup_repository: BackupRepository,
+    uow: UnitOfWork,
+    store: RestoreStore,
+    config,
+    redis: Redis,
+    event_publisher,
+    tmp_path: Path,
+) -> None:
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    listed = backups / "DATABASE_2026-12-01_10-00-00_1.dump"
+    newer = backups / "DATABASE_2026-12-02_10-00-00_2.dump"
+    legacy = backups / "DATABASE_pre-legacy-migration_2026-11-01.dump"
+    for path in (listed, newer, legacy):
+        path.write_bytes(b"dump")
+    async with uow:
+        run = await backup_repository.create_run(CreateBackupRunDto(kind=BackupKind.DATABASE))
+        await backup_repository.mark_running(run.id)
+        await backup_repository.mark_completed(
+            run.id, file_path="/elsewhere/" + listed.name, size_bytes=4, checksum_sha256="0" * 64
+        )
+    job = store.reserve(BackupKind.DATABASE)
+    with (
+        patch(f"{_RUN_S3_RESTORE}.download_backup_object", AsyncMock()),
+        patch(f"{_RUN_S3_RESTORE}.restore_database_from_archive", AsyncMock(return_value="single")),
+    ):
+        await _run_s3_restore(backup_repository, uow, store, config, redis, event_publisher).system(
+            RunS3RestoreDto(restore_id=job.id, key=_DATABASE_KEY, etag='"etag"')
+        )
+
+    assert listed.exists()
+    assert legacy.exists()
+    assert not newer.exists()

@@ -227,5 +227,8 @@ RECURRING_TERMS_ID_PATTERN: Final[str] = r"^[0-9a-f]{64}$"
 # a connect guide's name, also its column width
 CONNECT_GUIDE_NAME_MAX_LENGTH: Final[int] = 30
 
+# a backup S3 endpoint, also its column width
+S3_ENDPOINT_MAX_LENGTH: Final[int] = 2048
+
 # a customer's hidden price markup, in percent of the plan price
 MAX_MARKUP_PERCENT: Final[int] = 500

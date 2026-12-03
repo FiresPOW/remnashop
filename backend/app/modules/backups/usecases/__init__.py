@@ -9,6 +9,7 @@ from app.modules.backups.usecases.get_backup_settings import GetBackupSettingsUs
 from app.modules.backups.usecases.get_backup_stats import GetBackupStatsUseCase
 from app.modules.backups.usecases.list_backup_runs import ListBackupRunsUseCase
 from app.modules.backups.usecases.list_s3_backups import ListS3BackupsUseCase
+from app.modules.backups.usecases.recover_media_cutover import RecoverMediaCutoverUseCase
 from app.modules.backups.usecases.reset_backup_settings import ResetBackupSettingsUseCase
 from app.modules.backups.usecases.run_backup import RunBackupUseCase
 from app.modules.backups.usecases.run_s3_restore import RunS3RestoreUseCase
@@ -29,6 +30,7 @@ __all__ = [
     "GetBackupStatsUseCase",
     "ListBackupRunsUseCase",
     "ListS3BackupsUseCase",
+    "RecoverMediaCutoverUseCase",
     "ResetBackupSettingsUseCase",
     "RunBackupUseCase",
     "RunS3RestoreUseCase",

@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from enum import StrEnum
+from enum import auto
 from typing import Final, Optional
 from uuid import UUID
 
@@ -8,22 +8,22 @@ from pydantic import BaseModel, SecretStr
 
 from app.core.constants import DEFAULT_PAGE_SIZE
 from app.core.dto import BaseDto, TimestampMixin
-from app.core.enums import BackupKind, BackupRunStatus, S3AddressingStyle
+from app.core.enums import BackupKind, BackupRunStatus, S3AddressingStyle, UpperStrEnum
 
 
 class BackupSettingsDto(BaseDto, TimestampMixin):
     enabled: bool
     interval_hours: int
     max_files: int
-    s3_enabled: bool = False
-    s3_addressing_style: S3AddressingStyle = S3AddressingStyle.PATH
-    s3_endpoint: Optional[str] = None
-    s3_bucket: Optional[str] = None
-    s3_region: Optional[str] = None
-    s3_access_key: Optional[SecretStr] = None
-    s3_secret_key: Optional[SecretStr] = None
-    s3_database: bool = True
-    s3_assets: bool = False
+    s3_enabled: bool
+    s3_addressing_style: S3AddressingStyle
+    s3_endpoint: Optional[str]
+    s3_bucket: Optional[str]
+    s3_region: Optional[str]
+    s3_access_key: Optional[SecretStr]
+    s3_secret_key: Optional[SecretStr]
+    s3_database: bool
+    s3_assets: bool
 
     @property
     def is_s3_access_key_configured(self) -> bool:
@@ -115,11 +115,11 @@ class StartS3RestoreDto:
     etag: str
 
 
-class RestoreStatus(StrEnum):
-    PENDING = "pending"
-    RUNNING = "running"
-    COMPLETED = "completed"
-    FAILED = "failed"
+class RestoreStatus(UpperStrEnum):
+    PENDING = auto()
+    RUNNING = auto()
+    COMPLETED = auto()
+    FAILED = auto()
 
 
 class RestoreJobDto(BaseModel):
@@ -173,9 +173,9 @@ class ListBackupRunsDto:
     page_size: int = DEFAULT_PAGE_SIZE
 
 
-class S3UploadMode(StrEnum):
-    SCHEDULED = "scheduled"
-    MANUAL = "manual"
+class S3UploadMode(UpperStrEnum):
+    SCHEDULED = auto()
+    MANUAL = auto()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -188,7 +188,6 @@ class RunBackupDto:
 @dataclass(frozen=True, kw_only=True)
 class StartBackupRunDto:
     kind: BackupKind
-    upload_to_s3: bool = False
 
 
 # a run older than this was stranded by a killed worker; a real dump finishes well within it
