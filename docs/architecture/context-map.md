@@ -18,7 +18,7 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `translations` | Supporting | Fluent (`.ftl`) translation entries per locale, DB-editable, and the set of active locales (`/settings/locales` routes live here) |
 | `gateways` | Supporting | Payment gateway configuration (which providers are enabled, field-level settings) |
 | `blacklist` | Supporting | Telegram-id/email ban list, entries added manually or synced from external source lists |
-| `backups` | Generic | Postgres backup/restore — `pg_dump`/`pg_restore` wrapper with provenance verification, a solved ops problem rather than a product differentiator |
+| `backups` | Generic | Signed Postgres dumps, media archives, local rotation, S3 uploads and restore. S3 credentials are encrypted and the bucket controls remote retention. |
 | `advertising` | Supporting | Ad-link tracking — attribution codes, per-link conversion stats |
 | `pricing` | Core | FX pricing engine: currency rates, pricing settings (anchor currency), `price_for`/`resolve_price`/`round_amount`. Also the single home of `convert_for_report`, the display-only FX conversion every report goes through (analytics, overview, advertising, payment/promocode/referral summaries, referral percent rewards). Knows nothing about plans or add-ons |
 | `plans` | Core | The sellable catalog: plans with durations and squad access, add-ons, their base prices and per-currency overrides, and the price book over both (`/pricing` admin routes, anchor switch, base-price adjustment, change preview) |
@@ -44,6 +44,24 @@ What each module in `backend/app/modules/*` owns, and how they actually depend o
 | `legal` | Supporting | Legal documents (offer, user agreement, privacy policy): per-channel visibility flags, append-only per-locale revisions with optional BOT/CABINET override, the append-only acceptance journal (`LegalAcceptanceRecorder`, written by `transactions` at checkout and `cabinet_auth` at the first cabinet sign-in), public `/legal/documents` for the cabinet |
 
 Core/Supporting/Generic is a DDD strategic classification, not enforced anywhere in code — it's a judgment call to help prioritize where investment matters most (Core = differentiates the product; Supporting = necessary but replaceable; Generic = solved problem, not worth innovating on).
+
+### S3 restore
+
+The worker uses the saved S3 connection. Its bucket policy needs `s3:ListBucket`
+and `s3:GetObject` for the backup prefix. A database restore requires a signed
+Remnashop dump, the matching `APP_CRYPT_KEY`, and a PostgreSQL role that owns
+the application database, can connect to `postgres`, and has `CREATEDB`.
+
+The worker restores and migrates a staging database before draining activity and
+switching database names. The configured Redis database must be dedicated to
+Remnashop. The switch discards queued jobs from the previous state, revokes
+restored sessions, and pauses YooKassa auto-renewal. The previous database is
+kept as `remnashop_before_<restore_id>`.
+
+All Remnashop processes use the same media volume for the maintenance lock.
+A files restore replaces the media tree except for the backup and restore
+directories. The previous media tree is kept in `.restore/previous-<restore_id>`.
+Review disk usage and remove retained copies after the rollback window.
 
 ## Dependency graph
 
@@ -79,7 +97,8 @@ emoji_packs   -> settings
 event_log     -> notifications
 users         -> blacklist
 account_merge, announcements, gateways -> users
-api_tokens, backups, blacklist, connect_guide, pricing, translations -> (nothing)
+backups      -> gateways
+api_tokens, blacklist, connect_guide, pricing, translations -> (nothing)
 ```
 
 **There are no cycles.** The commerce core is layered `pricing → plans → subscriptions → transactions → referrals/promocodes`, each module importing only the ones to its left. Where a lower module needs something a higher one owns, it declares a port in its own `ports.py` (exported from `__init__.py`) and the higher module implements it through DI — e.g. `users.SessionRevoker`/`SubscriptionRevoker`/`PasskeyRevoker`/`OAuthIdentityLookup`/`SignInMethodCheck`/`PromocodeLiveness`, `auth.PasskeyCounter`, `plans.PlanReferenceCleaner`/`AnchorAmountRescaler`/`LoyaltyThresholdRescaler`, `subscriptions.ReferrerLookup`/`OrderFailer`/`OpenOrderCounter`, `transactions.PromocodeLiveness`/`PaymentsRestoredNotifier`/`RecurringCheckout`/`RecurringOrderHooks` (synchronous: they run in the transaction that moved the order's status, under its row lock), `subscriptions.RecurringPaymentCloser`, `recurring_payments.RecurringTermsTexts`, `settings.OidcIdentityCleaner`/`AudienceSessionRevoker`, `translations.DefaultBannerSeed`/`BotCommandsSync`. `core/ports.py` keeps only infrastructure ports (`EventPublisher`, `OutboxEntryDispatch`, `BotSignals`, the translator protocols). The less obvious ones:

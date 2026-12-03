@@ -163,6 +163,8 @@ const EVENT_ICONS: Record<string, LucideIcon> = {
   TransactionPaymentConfirmedEvent: SearchCheck,
   TransactionRefundedManuallyEvent: Undo2,
   BackupFailedEvent: TriangleAlert,
+  BackupRestoredEvent: RotateCcw,
+  BackupS3UploadFailedEvent: TriangleAlert,
   BonusDaysRenewalStuckEvent: TriangleAlert,
   BroadcastChangedEvent: Megaphone,
   BroadcastStartedEvent: Send,

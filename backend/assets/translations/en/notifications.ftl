@@ -24,6 +24,22 @@ ntf-backup-failed = { $kind ->
     } backup failed: { $error }
     .title = Backup failed!
     .emoji = ⚠️
+ntf-backup-s3-upload-failed = { $kind ->
+        [ASSETS] Files
+       *[DATABASE] Database
+    } backup was saved locally but not uploaded to S3: { $error }
+    .title = S3 upload failed!
+    .emoji = ⚠️
+ntf-backup-restored = { $kind ->
+        [ASSETS] Files were restored from { $key }.
+       *[DATABASE] The database was restored from { $key }. Everyone signs in again.
+    }{ $paused_recurring_mode ->
+        [recurring] {" "}YooKassa auto-renewal is paused: the gateway was in the “auto-renewal only” mode. Switch it back in the gateway settings.
+        [both] {" "}YooKassa auto-renewal is paused: the gateway was in the “one-time and auto-renewal” mode. Switch it back in the gateway settings.
+       *[single] {""}
+    }
+    .title = Backup restored
+    .emoji = ♻️
 ntf-bonus-days-renewal-stuck = { $days } bonus days of user #{ $user_id } were not applied to subscription #{ $subscription_id }: { $error }. Apply them by hand.
     .title = Bonus days not applied!
     .emoji = ⚠️
@@ -444,6 +460,7 @@ ntf-telegram-label =
     .user-agent = User agent
     .kind = Type
     .run = Run
+    .file = File
     .bonus-days = Bonus days
     .channel = Channel
     .error = Error

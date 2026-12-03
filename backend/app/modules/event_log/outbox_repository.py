@@ -54,6 +54,13 @@ class EventOutboxRepository:
             row.processed_at = datetime_now()
             await self.session.flush()
 
+    async def mark_all_processed(self, now: datetime) -> None:
+        await self.session.execute(
+            update(EventOutboxEntry)
+            .where(EventOutboxEntry.processed_at.is_(None))
+            .values(processed_at=now)
+        )
+
     async def delete_processed_before(self, cutoff: datetime) -> int:
         # event_log_entries.outbox_id is SET NULL, so the audit rows stay
         stmt = delete(EventOutboxEntry).where(

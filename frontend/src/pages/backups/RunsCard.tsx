@@ -1,4 +1,4 @@
-import { History, Loader2, Square, Trash2, X } from "lucide-react";
+import { Cloud, History, Loader2, Square, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -155,6 +155,14 @@ export function RunsCard({
                             {isRunning && <Loader2 className="size-3 animate-spin" />}
                             {t(`backups.status.${run.status}`)}
                           </Badge>
+                        )}
+                        {run.s3_uploaded_at && (
+                          <Badge tone="success"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
+                        )}
+                        {run.s3_error && (
+                          <FieldHint text={run.s3_error} error side="bottom" trigger={
+                            <Badge tone="error" className="cursor-help"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
+                          } />
                         )}
                         <Badge>
                           {run.triggered_by === null

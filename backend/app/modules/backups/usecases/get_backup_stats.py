@@ -9,6 +9,7 @@ from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.backups.dto import BackupRunDto, BackupSettingsDto, BackupStatsDto
 from app.modules.backups.repository import BackupRepository
+from app.modules.backups.schedule import backup_due_at, scheduled_kinds
 
 
 def next_scheduled_run(
@@ -18,9 +19,7 @@ def next_scheduled_run(
     # since the last completed database backup has elapsed
     if not settings.enabled:
         return None
-    due = now
-    if latest is not None and latest.finished_at is not None:
-        due = max(now, latest.finished_at + timedelta(hours=settings.interval_hours))
+    due = backup_due_at(settings, latest, now)
     tick = due.replace(minute=0, second=0, microsecond=0)
     return tick if tick == due else tick + timedelta(hours=1)
 
@@ -37,10 +36,20 @@ class GetBackupStatsUseCase(UseCase[None, BackupStatsDto]):
             settings = await self._backup_repository.get_settings()
             latest = await self._backup_repository.find_latest_completed(BackupKind.DATABASE)
             completed, failed, total_size = await self._backup_repository.count_by_status()
+            now = datetime_now()
+            next_runs = []
+            if settings.enabled:
+                for kind in scheduled_kinds(settings):
+                    last_run = latest
+                    if kind is not BackupKind.DATABASE:
+                        last_run = await self._backup_repository.find_latest_completed(kind)
+                    next_run = next_scheduled_run(settings, last_run, now)
+                    if next_run is not None:
+                        next_runs.append(next_run)
         return BackupStatsDto(
             completed_count=completed,
             failed_count=failed,
             total_size_bytes=total_size,
             last_database_backup=latest,
-            next_run_at=next_scheduled_run(settings, latest, datetime_now()),
+            next_run_at=min(next_runs, default=None),
         )

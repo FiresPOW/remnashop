@@ -2099,6 +2099,46 @@
         "title": "BackupKind",
         "type": "string"
       },
+      "BackupRestoreJobResponse": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackupKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RestoreStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "updated_at",
+          "error"
+        ],
+        "title": "BackupRestoreJobResponse",
+        "type": "object"
+      },
       "BackupRunPageResponse": {
         "properties": {
           "items": {
@@ -2168,6 +2208,29 @@
           "kind": {
             "$ref": "#/components/schemas/BackupKind"
           },
+          "s3_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Error"
+          },
+          "s3_uploaded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Uploaded At"
+          },
           "size_bytes": {
             "anyOf": [
               {
@@ -2203,7 +2266,9 @@
           "triggered_by",
           "error",
           "created_at",
-          "finished_at"
+          "finished_at",
+          "s3_uploaded_at",
+          "s3_error"
         ],
         "title": "BackupRunResponse",
         "type": "object"
@@ -2229,15 +2294,85 @@
             "title": "Interval Hours",
             "type": "integer"
           },
+          "is_s3_access_key_configured": {
+            "title": "Is S3 Access Key Configured",
+            "type": "boolean"
+          },
+          "is_s3_configured": {
+            "title": "Is S3 Configured",
+            "type": "boolean"
+          },
+          "is_s3_secret_key_configured": {
+            "title": "Is S3 Secret Key Configured",
+            "type": "boolean"
+          },
           "max_files": {
             "title": "Max Files",
             "type": "integer"
+          },
+          "s3_addressing_style": {
+            "$ref": "#/components/schemas/S3AddressingStyle"
+          },
+          "s3_assets": {
+            "title": "S3 Assets",
+            "type": "boolean"
+          },
+          "s3_bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Bucket"
+          },
+          "s3_database": {
+            "title": "S3 Database",
+            "type": "boolean"
+          },
+          "s3_enabled": {
+            "title": "S3 Enabled",
+            "type": "boolean"
+          },
+          "s3_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Endpoint"
+          },
+          "s3_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Region"
           }
         },
         "required": [
           "enabled",
           "interval_hours",
-          "max_files"
+          "max_files",
+          "s3_enabled",
+          "s3_addressing_style",
+          "s3_endpoint",
+          "s3_bucket",
+          "s3_region",
+          "is_s3_access_key_configured",
+          "is_s3_secret_key_configured",
+          "is_s3_configured",
+          "s3_database",
+          "s3_assets"
         ],
         "title": "BackupSettingsResponse",
         "type": "object"
@@ -7465,8 +7600,16 @@
           "BACKUP_ALREADY_RUNNING",
           "BACKUP_FILE_MISSING",
           "BACKUP_NOT_READY",
+          "BACKUP_RESTORE_IN_PROGRESS",
+          "BACKUP_RESTORE_NOT_FOUND",
           "BACKUP_RUN_NOT_CANCELABLE",
           "BACKUP_RUN_NOT_FOUND",
+          "BACKUP_S3_CONFIGURATION_INCOMPLETE",
+          "BACKUP_S3_CONTENT_REQUIRED",
+          "BACKUP_S3_DISABLED",
+          "BACKUP_S3_KEYS_REQUIRED",
+          "BACKUP_S3_LIST_FAILED",
+          "BACKUP_S3_OBJECT_INVALID",
           "BROADCAST_NOT_FOUND",
           "BROADCAST_INVALID_STATUS",
           "BROADCAST_HTML_INVALID",
@@ -12462,6 +12605,10 @@
           "BACKUPS_RUN_DELETE",
           "BACKUPS_RUN_CANCEL",
           "BACKUPS_STATS_VIEW",
+          "BACKUPS_RUN_S3_CREATE",
+          "BACKUPS_S3_OBJECTS_VIEW",
+          "BACKUPS_S3_CONNECTION_TEST",
+          "BACKUPS_RESTORE",
           "BLACKLIST_VIEW",
           "BLACKLIST_SOURCES_VIEW",
           "BLACKLIST_SOURCE_DETAIL_VIEW",
@@ -16425,6 +16572,16 @@
         "title": "RequestInvalidResponse",
         "type": "object"
       },
+      "RestoreStatus": {
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "title": "RestoreStatus",
+        "type": "string"
+      },
       "RetentionPointResponse": {
         "properties": {
           "eligible": {
@@ -16917,6 +17074,204 @@
           "event_loop_p99_ms"
         ],
         "title": "RuntimeProcessResponse",
+        "type": "object"
+      },
+      "S3AddressingStyle": {
+        "enum": [
+          "virtual",
+          "path"
+        ],
+        "title": "S3AddressingStyle",
+        "type": "string"
+      },
+      "S3BackupListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/S3BackupObjectResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "S3BackupListResponse",
+        "type": "object"
+      },
+      "S3BackupObjectResponse": {
+        "properties": {
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "modified_at": {
+            "format": "date-time",
+            "title": "Modified At",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "modified_at",
+          "size_bytes",
+          "etag"
+        ],
+        "title": "S3BackupObjectResponse",
+        "type": "object"
+      },
+      "S3BackupRunListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BackupRunResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "S3BackupRunListResponse",
+        "type": "object"
+      },
+      "S3ConnectionSettingsRequest": {
+        "properties": {
+          "s3_access_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Access Key",
+            "writeOnly": true
+          },
+          "s3_addressing_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/S3AddressingStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_bucket": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Bucket"
+          },
+          "s3_endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Endpoint"
+          },
+          "s3_region": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Region"
+          },
+          "s3_secret_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Secret Key",
+            "writeOnly": true
+          }
+        },
+        "title": "S3ConnectionSettingsRequest",
+        "type": "object"
+      },
+      "S3ConnectionTestResponse": {
+        "properties": {
+          "cleanup_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup Error"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "error",
+          "cleanup_error"
+        ],
+        "title": "S3ConnectionTestResponse",
         "type": "object"
       },
       "ScaledAmountResponse": {
@@ -17706,6 +18061,33 @@
           "top_referrers"
         ],
         "title": "SourcesResponse",
+        "type": "object"
+      },
+      "StartS3RestoreRequest": {
+        "properties": {
+          "etag": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[\"A-Za-z0-9_-]+$",
+            "title": "Etag",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackupKind"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "etag"
+        ],
+        "title": "StartS3RestoreRequest",
         "type": "object"
       },
       "StatusResponse": {
@@ -19990,6 +20372,115 @@
               }
             ],
             "title": "Max Files"
+          },
+          "s3_access_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Access Key",
+            "writeOnly": true
+          },
+          "s3_addressing_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/S3AddressingStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_assets": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Assets"
+          },
+          "s3_bucket": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Bucket"
+          },
+          "s3_database": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Database"
+          },
+          "s3_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Enabled"
+          },
+          "s3_endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Endpoint"
+          },
+          "s3_region": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Region"
+          },
+          "s3_secret_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Secret Key",
+            "writeOnly": true
           }
         },
         "title": "UpdateBackupSettingsRequest",

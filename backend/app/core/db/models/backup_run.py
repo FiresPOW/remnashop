@@ -23,3 +23,5 @@ class BackupRun(BaseSql, TimestampMixin):
     triggered_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     error: Mapped[Optional[str]]
     finished_at: Mapped[Optional[datetime]]
+    s3_uploaded_at: Mapped[Optional[datetime]]
+    s3_error: Mapped[Optional[str]]

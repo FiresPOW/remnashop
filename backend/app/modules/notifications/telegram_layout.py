@@ -203,6 +203,19 @@ LAYOUTS: Final[dict[str, CardLayout]] = {
             _ERROR,
         )
     ),
+    "BackupS3UploadFailedEvent": CardLayout(
+        details=(
+            ("kind", _enum("backup-kind", "kind"), False),
+            ("run", _arg("run_id"), True),
+            _ERROR,
+        )
+    ),
+    "BackupRestoredEvent": CardLayout(
+        details=(
+            ("kind", _enum("backup-kind", "kind"), False),
+            ("file", _arg("key"), True),
+        )
+    ),
     "BonusDaysRenewalStuckEvent": CardLayout(
         details=(
             ("subscription", _arg("subscription_id"), True),

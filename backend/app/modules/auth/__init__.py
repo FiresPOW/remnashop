@@ -3,6 +3,7 @@ from app.modules.auth.dto import RevokeOtherSessionsDto
 from app.modules.auth.events import RescueCliAction, RescueCliUsedEvent
 from app.modules.auth.ports import PasskeyCounter
 from app.modules.auth.repository import SessionRepository
+from app.modules.auth.restored_database import revoke_restored_sessions
 from app.modules.auth.session_cookies import (
     DEEPLINK_BINDING_COOKIE,
     OAUTH_BINDING_COOKIE,
@@ -31,6 +32,7 @@ __all__ = [
     "SignInMethodGuard",
     "clear_oauth_binding_cookie",
     "get_auth_providers",
+    "revoke_restored_sessions",
     "set_audience_cookies",
     "set_oauth_binding_cookie",
     "set_session_cookies",

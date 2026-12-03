@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Final, Optional
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, true, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.constants import DEFAULT_PAGE_SIZE
@@ -34,8 +34,10 @@ class BackupRepository:
     def _to_run_dto(self, row: BackupRun) -> BackupRunDto:
         return BackupRunDto.model_validate(row, from_attributes=True)
 
-    async def get_settings(self) -> BackupSettingsDto:
+    async def get_settings(self, *, for_update: bool = False) -> BackupSettingsDto:
         row = await get_or_create_singleton(self.session, BackupSettings, SINGLETON_ID)
+        if for_update:
+            await self.session.refresh(row, with_for_update=True)
         return self._to_settings_dto(row)
 
     async def update_settings(self, data: UpdateBackupSettingsDto) -> BackupSettingsDto:
@@ -103,7 +105,12 @@ class BackupRepository:
         return bool(count)
 
     async def fail_stale(
-        self, kind: BackupKind, *, before: datetime, error: str, exclude_run_id: int
+        self,
+        kind: BackupKind,
+        *,
+        before: datetime,
+        error: str,
+        exclude_run_id: Optional[int] = None,
     ) -> list[int]:
         rows = await self.session.scalars(
             update(BackupRun)
@@ -111,7 +118,7 @@ class BackupRepository:
                 BackupRun.kind == kind,
                 BackupRun.status.in_((BackupRunStatus.PENDING, BackupRunStatus.RUNNING)),
                 BackupRun.updated_at < before,
-                BackupRun.id != exclude_run_id,
+                BackupRun.id != exclude_run_id if exclude_run_id is not None else true(),
             )
             .values(status=BackupRunStatus.FAILED, error=error, finished_at=datetime_now())
             .returning(BackupRun.id)
@@ -129,7 +136,14 @@ class BackupRepository:
         return True
 
     async def mark_completed(
-        self, run_id: int, *, file_path: str, size_bytes: int, checksum_sha256: str
+        self,
+        run_id: int,
+        *,
+        file_path: str,
+        size_bytes: int,
+        checksum_sha256: str,
+        s3_uploaded_at: Optional[datetime] = None,
+        s3_error: Optional[str] = None,
     ) -> BackupRunDto:
         row = await self._get_row(run_id)
         row.status = BackupRunStatus.COMPLETED
@@ -138,6 +152,8 @@ class BackupRepository:
         row.checksum_sha256 = checksum_sha256
         row.error = None
         row.finished_at = datetime_now()
+        row.s3_uploaded_at = s3_uploaded_at
+        row.s3_error = s3_error
         await self.session.flush()
         await self.session.refresh(row)
         return self._to_run_dto(row)
@@ -206,6 +222,10 @@ class BackupRepository:
         )
         rows = (await self.session.scalars(stmt)).all()
         return [self._to_run_dto(r) for r in rows]
+
+    async def list_file_paths(self) -> list[str]:
+        stmt = select(BackupRun.file_path).where(BackupRun.file_path.is_not(None))
+        return [path for path in (await self.session.scalars(stmt)).all() if path is not None]
 
     async def find_latest_completed(self, kind: BackupKind) -> Optional[BackupRunDto]:
         stmt = (

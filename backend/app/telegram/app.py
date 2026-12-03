@@ -27,7 +27,9 @@ def get_app(
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    endpoint = TelegramWebhookEndpoint(dispatcher=dispatcher, secret_token=secret_token)
+    endpoint = TelegramWebhookEndpoint(
+        dispatcher=dispatcher, secret_token=secret_token, media_dir=config.media_dir
+    )
     endpoint.register(app=app, path=config.bot.webhook_path)
 
     app.state.telegram_webhook_endpoint = endpoint

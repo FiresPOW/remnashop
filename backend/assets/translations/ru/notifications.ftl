@@ -24,6 +24,22 @@ ntf-backup-failed = Резервная копия { $kind ->
     } не создана: { $error }
     .title = Ошибка резервного копирования!
     .emoji = ⚠️
+ntf-backup-s3-upload-failed = Резервная копия { $kind ->
+        [ASSETS] файлов
+       *[DATABASE] базы данных
+    } сохранена локально, но не выгружена в S3: { $error }
+    .title = Ошибка выгрузки в S3!
+    .emoji = ⚠️
+ntf-backup-restored = { $kind ->
+        [ASSETS] Файлы восстановлены из { $key }.
+       *[DATABASE] База данных восстановлена из { $key }. Всем нужно войти заново.
+    }{ $paused_recurring_mode ->
+        [recurring] {" "}Автопродление ЮKassa приостановлено: шлюз был в режиме «только автопродление». Верните режим в настройках шлюза.
+        [both] {" "}Автопродление ЮKassa приостановлено: шлюз был в режиме «разовые и автопродление». Верните режим в настройках шлюза.
+       *[single] {""}
+    }
+    .title = Резервная копия восстановлена
+    .emoji = ♻️
 ntf-bonus-days-renewal-stuck = Бонус-дни ({ $days }) пользователя #{ $user_id } не применены к подписке #{ $subscription_id }: { $error }. Примените вручную.
     .title = Бонусные дни не применены!
     .emoji = ⚠️
@@ -449,6 +465,7 @@ ntf-telegram-label =
     .user-agent = User-Agent
     .kind = Тип
     .run = Запуск
+    .file = Файл
     .bonus-days = Бонус-дни
     .channel = Канал
     .error = Ошибка

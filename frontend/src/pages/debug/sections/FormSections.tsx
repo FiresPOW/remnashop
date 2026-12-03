@@ -1,4 +1,4 @@
-import { Copy, Globe, Hash, Layers, Receipt, RefreshCw, Settings, TrendingUp, User } from "lucide-react";
+import { Check, Copy, Database, Globe, Hash, Layers, Receipt, RefreshCw, Settings, TrendingUp, User } from "lucide-react";
 import { useState } from "react";
 
 import { DebugSection, Specimen } from "@pages/debug/debug-ui";
@@ -286,6 +286,9 @@ export function TablesSection() {
           </div>
         </div>
       </Specimen>
+      <Specimen name="ListRow · selected" usage={k("u.listRowSelected")} stage="stretch" wide>
+        <SelectableRows />
+      </Specimen>
       <Specimen name="table · page" usage={k("u.table")} stage="stretch">
         <div className={PANEL}>
           <table className="w-full border-separate border-spacing-0 text-sm">
@@ -439,6 +442,27 @@ function RowsDemo() {
           </SectionRows>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SelectableRows() {
+  const k = useKit();
+  const [selected, setSelected] = useState(1);
+  return (
+    <div className="flex flex-col gap-2">
+      {["03.12.2026", "02.12.2026", "01.12.2026"].map((date, index) => (
+        <ListRow
+          key={date}
+          selected={index === selected}
+          onClick={() => setSelected(index)}
+          className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3"
+        >
+          <IconCircle icon={Database} />
+          <CellText title={k("s.backupFile")} sub={date} />
+          {index === selected ? <Check size={18} className="text-primary" /> : <span />}
+        </ListRow>
+      ))}
     </div>
   );
 }

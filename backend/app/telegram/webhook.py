@@ -1,6 +1,7 @@
 import asyncio
 import secrets
-from typing import Annotated, Any, Final
+from pathlib import Path
+from typing import Annotated, Any, Final, Optional
 
 from aiogram import Bot, Dispatcher
 from aiogram.methods import TelegramMethod
@@ -11,15 +12,19 @@ from loguru import logger
 from pydantic import ValidationError
 
 from app.core.constants import MAX_WEBHOOK_BODY_BYTES
+from app.core.restore_gate import try_activity
 from app.core.utils.http import read_bounded_body
 
 _MAX_CONCURRENT_UPDATES: Final[int] = 100
 
 
 class TelegramWebhookEndpoint:
-    def __init__(self, dispatcher: Dispatcher, secret_token: str) -> None:
+    def __init__(
+        self, dispatcher: Dispatcher, secret_token: str, media_dir: Optional[Path] = None
+    ) -> None:
         self.dispatcher = dispatcher
         self.secret_token = secret_token
+        self._media_dir = media_dir
         self._feed_update_tasks: set[asyncio.Task[Any]] = set()
         self._semaphore = asyncio.Semaphore(_MAX_CONCURRENT_UPDATES)
 
@@ -99,9 +104,19 @@ class TelegramWebhookEndpoint:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Server busy"
             )
 
+        activity = None
+        if self._media_dir is not None:
+            activity = try_activity(self._media_dir)
+            if activity is None:
+                raise HTTPException(
+                    status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                    detail="Backup restore in progress",
+                )
         task = asyncio.create_task(self._feed_update(bot, update))
         self._feed_update_tasks.add(task)
         task.add_done_callback(self._feed_update_tasks.discard)
+        if activity is not None:
+            task.add_done_callback(lambda _: activity.close())
 
         logger.debug(f"Update '{update.update_id}' scheduled for processing")
         return Response(status_code=status.HTTP_200_OK)
