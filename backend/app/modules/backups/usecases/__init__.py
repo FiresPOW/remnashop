@@ -3,6 +3,7 @@ from app.modules.backups.usecases.create_backup_run import CreateBackupRunUseCas
 from app.modules.backups.usecases.create_s3_backup_runs import CreateS3BackupRunsUseCase
 from app.modules.backups.usecases.delete_backup_run import DeleteBackupRunUseCase
 from app.modules.backups.usecases.download_backup_run import DownloadBackupRunUseCase
+from app.modules.backups.usecases.get_backup_restore_status import GetBackupRestoreStatusUseCase
 from app.modules.backups.usecases.get_backup_run import GetBackupRunUseCase
 from app.modules.backups.usecases.get_backup_settings import GetBackupSettingsUseCase
 from app.modules.backups.usecases.get_backup_stats import GetBackupStatsUseCase
@@ -22,6 +23,7 @@ __all__ = [
     "CreateS3BackupRunsUseCase",
     "DeleteBackupRunUseCase",
     "DownloadBackupRunUseCase",
+    "GetBackupRestoreStatusUseCase",
     "GetBackupRunUseCase",
     "GetBackupSettingsUseCase",
     "GetBackupStatsUseCase",

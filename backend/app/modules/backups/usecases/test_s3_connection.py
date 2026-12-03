@@ -10,12 +10,12 @@ from app.modules.backups.dto import (
     S3ConnectionTestDto,
 )
 from app.modules.backups.repository import BackupRepository
-from app.modules.backups.s3 import S3UploadError, probe_bucket_write
+from app.modules.backups.s3 import S3Error, probe_bucket_write
 from app.modules.backups.s3_settings import require_s3_connection, validate_s3_keys
 
 
 class TestS3ConnectionUseCase(UseCase[S3ConnectionSettingsDto, S3ConnectionTestDto]):
-    required_permission = Permission.BACKUPS_SETTINGS_MANAGE
+    required_permission = Permission.BACKUPS_S3_CONNECTION_TEST
 
     def __init__(self, backup_repository: BackupRepository, uow: UnitOfWork) -> None:
         self._backup_repository = backup_repository
@@ -34,6 +34,6 @@ class TestS3ConnectionUseCase(UseCase[S3ConnectionSettingsDto, S3ConnectionTestD
         require_s3_connection(settings)
         try:
             cleanup_error = await probe_bucket_write(settings)
-        except S3UploadError as error:
+        except S3Error as error:
             return S3ConnectionTestDto(error=str(error))
         return S3ConnectionTestDto(cleanup_error=cleanup_error)

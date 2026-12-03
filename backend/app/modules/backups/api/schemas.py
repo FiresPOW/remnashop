@@ -18,8 +18,8 @@ class BackupSettingsResponse(ResponseModel):
     s3_endpoint: Optional[str]
     s3_bucket: Optional[str]
     s3_region: Optional[str]
-    has_s3_access_key: bool
-    has_s3_secret_key: bool
+    is_s3_access_key_configured: bool
+    is_s3_secret_key_configured: bool
     s3_database: bool
     s3_assets: bool
 

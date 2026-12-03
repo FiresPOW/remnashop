@@ -67,7 +67,7 @@ class AckedStreamBroker(RedisStreamBroker):
         if self._media_dir is None:
             await super().kick(message)
             return
-        # Producers already inside an activity may finish while the barrier drains.
+        # no maintenance check: a producer mid-activity finishes while the barrier drains
         activity = try_lock(restore_directory(self._media_dir) / "activity.lock", shared=True)
         if activity is None:
             logger.info(f"Skipped task '{message.task_name}' during backup restore")
@@ -121,8 +121,7 @@ class AckedStreamBroker(RedisStreamBroker):
                         ):
                             lease = try_activity(self._media_dir)
                             if lease is None:
-                                # Keep this delivery pending without blocking a
-                                # redelivered restore from recovering the cutover.
+                                # left pending: a redelivered restore still recovers the cutover
                                 self._release(message_id)
                                 continue
                         try:

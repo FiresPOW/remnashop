@@ -1,2 +1,2 @@
 class BackupRestoreError(RuntimeError):
-    """A restore error whose message is safe for the dashboard."""
+    """Message safe to show in the dashboard."""

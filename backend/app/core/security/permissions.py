@@ -251,6 +251,9 @@ class Permission(UpperStrEnum):
     BACKUPS_RUN_DELETE = auto()
     BACKUPS_RUN_CANCEL = auto()
     BACKUPS_STATS_VIEW = auto()
+    BACKUPS_RUN_S3_CREATE = auto()
+    BACKUPS_S3_OBJECTS_VIEW = auto()
+    BACKUPS_S3_CONNECTION_TEST = auto()
     BACKUPS_RESTORE = auto()
     BLACKLIST_VIEW = auto()
     BLACKLIST_SOURCES_VIEW = auto()
@@ -538,7 +541,9 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.BACKUPS_RUN_CANCEL: PermissionMeta(resource="backups", kind="write"),
     Permission.BACKUPS_RUN_DELETE: PermissionMeta(resource="backups", kind="write"),
     Permission.BACKUPS_STATS_VIEW: PermissionMeta(resource="backups", kind="read"),
-    Permission.BACKUPS_RESTORE: PermissionMeta(resource="backups", kind="write"),
+    Permission.BACKUPS_RUN_S3_CREATE: PermissionMeta(resource="backups", kind="write"),
+    Permission.BACKUPS_S3_OBJECTS_VIEW: PermissionMeta(resource="backups", kind="read"),
+    Permission.BACKUPS_S3_CONNECTION_TEST: PermissionMeta(resource="backups", kind="write"),
     Permission.BLACKLIST_VIEW: PermissionMeta(resource="blacklist", kind="read"),
     Permission.BLACKLIST_SOURCES_VIEW: PermissionMeta(resource="blacklist", kind="read"),
     Permission.BLACKLIST_SOURCE_DETAIL_VIEW: PermissionMeta(resource="blacklist", kind="read"),
@@ -626,7 +631,9 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.BACKUPS_RUN_CREATE,
         Permission.BACKUPS_RUN_CANCEL,
         Permission.BACKUPS_RUN_DELETE,
-        Permission.BACKUPS_RESTORE,
+        Permission.BACKUPS_RUN_S3_CREATE,
+        # sends the draft credentials to an endpoint of the caller's choosing
+        Permission.BACKUPS_S3_CONNECTION_TEST,
         # blocks customers in bulk
         Permission.BLACKLIST_SOURCE_ADD,
         Permission.BLACKLIST_SYNC,

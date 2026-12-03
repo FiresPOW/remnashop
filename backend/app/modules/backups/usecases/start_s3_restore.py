@@ -1,3 +1,7 @@
+from functools import partial
+
+from loguru import logger
+
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
@@ -28,7 +32,7 @@ class StartS3RestoreUseCase(UseCase[StartS3RestoreDto, RestoreJobDto]):
         self._backup_repository = backup_repository
         self._uow = uow
         self._store = restore_store
-        self._dispatch = restore_s3_dispatch
+        self._restore_s3_dispatch = restore_s3_dispatch
         self._event_publisher = event_publisher
 
     async def _execute(self, actor: Actor, data: StartS3RestoreDto) -> RestoreJobDto:
@@ -45,10 +49,18 @@ class StartS3RestoreUseCase(UseCase[StartS3RestoreDto, RestoreJobDto]):
                     await self._event_publisher.publish(
                         BackupChangedEvent(actor=actor, action="restore", kind=data.kind)
                     )
-                await self._dispatch.kiq(restore_id=str(job.id), key=data.key, etag=data.etag)
+                    await self._uow.after_commit(
+                        partial(
+                            self._restore_s3_dispatch.kiq,
+                            restore_id=str(job.id),
+                            key=data.key,
+                            etag=data.etag,
+                        )
+                    )
             except Exception:
                 self._store.update(
                     job, RestoreStatus.FAILED, error="Could not queue backup restore"
                 )
                 raise
+        logger.info(f"{actor.log} Started backup restore '{job.id}' ('{data.kind.value}')")
         return job

@@ -25,7 +25,7 @@ from app.modules.backups.restore_assets import (
 from app.modules.backups.restore_database import restore_database_from_archive
 from app.modules.backups.restore_errors import BackupRestoreError
 from app.modules.backups.restore_store import RestoreStore
-from app.modules.backups.s3 import S3UploadError, download_backup_object, is_backup_key
+from app.modules.backups.s3 import S3Error, download_backup_object, is_backup_key
 
 
 class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
@@ -46,8 +46,7 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
         self._redis = redis
 
     async def _execute(self, actor: Actor, data: RunS3RestoreDto) -> None:
-        # A delivery can race the API's final enqueue acknowledgement. Wait briefly
-        # for it to leave the reservation lock before declaring the delivery failed.
+        # the api may still hold the job lock right after its enqueue
         with await self._claim():
             try:
                 job = self._store.get(data.restore_id)
@@ -59,10 +58,10 @@ class RunS3RestoreUseCase(UseCase[RunS3RestoreDto, None]):
             try:
                 await self._restore(job.kind, data)
             except asyncio.CancelledError:
-                # The broker can redeliver an interrupted restore.
+                # the broker redelivers an interrupted restore
                 raise
             except Exception as error:
-                if isinstance(error, (S3UploadError, BackupRestoreError)):
+                if isinstance(error, (S3Error, BackupRestoreError)):
                     detail = str(error)
                 elif isinstance(error, TimeoutError):
                     detail = "The restore timed out while waiting for an operation"

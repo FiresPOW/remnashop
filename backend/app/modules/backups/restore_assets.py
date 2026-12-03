@@ -78,7 +78,7 @@ def _rollback_cutover(media_dir: Path, journal: Path, state: _MediaCutover) -> N
     previous = _previous(journal.parent, state.restore_id)
     if state.phase == "install":
         staged = asset_stage(journal.parent, state.restore_id)
-        # At this phase the live directory contains only incoming paths.
+        # the live directory holds only incoming paths at this phase
         for path in media_dir.iterdir():
             if path.name not in _RESERVED:
                 target = staged / path.name
@@ -103,7 +103,7 @@ async def recover_assets(media_dir: Path, directory: Path, restore_id: UUID) -> 
     if (directory / MEDIA_CUTOVER_JOURNAL).exists():
         async with restore_exclusively(media_dir):
             _recover_cutover(media_dir, directory)
-    # A worker can stop after installing the files but before reporting success.
+    # a worker may stop between installing the files and reporting success
     return _previous(directory, restore_id).exists()
 
 

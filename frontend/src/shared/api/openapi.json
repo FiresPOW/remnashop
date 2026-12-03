@@ -2290,17 +2290,17 @@
             "title": "Enabled",
             "type": "boolean"
           },
-          "has_s3_access_key": {
-            "title": "Has S3 Access Key",
-            "type": "boolean"
-          },
-          "has_s3_secret_key": {
-            "title": "Has S3 Secret Key",
-            "type": "boolean"
-          },
           "interval_hours": {
             "title": "Interval Hours",
             "type": "integer"
+          },
+          "is_s3_access_key_configured": {
+            "title": "Is S3 Access Key Configured",
+            "type": "boolean"
+          },
+          "is_s3_secret_key_configured": {
+            "title": "Is S3 Secret Key Configured",
+            "type": "boolean"
           },
           "max_files": {
             "title": "Max Files",
@@ -2364,8 +2364,8 @@
           "s3_endpoint",
           "s3_bucket",
           "s3_region",
-          "has_s3_access_key",
-          "has_s3_secret_key",
+          "is_s3_access_key_configured",
+          "is_s3_secret_key_configured",
           "s3_database",
           "s3_assets"
         ],
@@ -7597,13 +7597,13 @@
           "BACKUP_NOT_READY",
           "BACKUP_RUN_NOT_CANCELABLE",
           "BACKUP_RUN_NOT_FOUND",
+          "BACKUP_RESTORE_IN_PROGRESS",
+          "BACKUP_RESTORE_NOT_FOUND",
           "BACKUP_S3_CONFIGURATION_INCOMPLETE",
           "BACKUP_S3_CONTENT_REQUIRED",
           "BACKUP_S3_DISABLED",
-          "BACKUP_S3_OBJECT_INVALID",
           "BACKUP_S3_LIST_FAILED",
-          "BACKUP_RESTORE_IN_PROGRESS",
-          "BACKUP_RESTORE_NOT_FOUND",
+          "BACKUP_S3_OBJECT_INVALID",
           "BROADCAST_NOT_FOUND",
           "BROADCAST_INVALID_STATUS",
           "BROADCAST_HTML_INVALID",
@@ -12597,6 +12597,9 @@
           "BACKUPS_RUN_DELETE",
           "BACKUPS_RUN_CANCEL",
           "BACKUPS_STATS_VIEW",
+          "BACKUPS_RUN_S3_CREATE",
+          "BACKUPS_S3_OBJECTS_VIEW",
+          "BACKUPS_S3_CONNECTION_TEST",
           "BACKUPS_RESTORE",
           "BLACKLIST_VIEW",
           "BLACKLIST_SOURCES_VIEW",

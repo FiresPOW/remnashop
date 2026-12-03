@@ -23,7 +23,6 @@ export function BackupKindPicker({
         return (
           <Pressable
             key={kind}
-            aria-pressed={isActive}
             disabled={disabled}
             onClick={() => onSelect(kind)}
             className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${

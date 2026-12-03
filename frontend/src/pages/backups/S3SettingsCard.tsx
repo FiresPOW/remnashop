@@ -44,7 +44,8 @@ export function S3SettingsCard({
   const { t } = useTranslation();
   const permissions = usePermissions();
   const canManage = permissions.includes("BACKUPS_SETTINGS_MANAGE");
-  const canRun = permissions.includes("BACKUPS_RUN_CREATE");
+  const canTest = canManage && permissions.includes("BACKUPS_S3_CONNECTION_TEST");
+  const canRun = permissions.includes("BACKUPS_RUN_S3_CREATE");
   const canRestore = permissions.includes("BACKUPS_RESTORE");
   const [draft, setDraft] = useState<S3Draft | null>(null);
   const [restoreOpen, setRestoreOpen] = useState(false);
@@ -68,7 +69,7 @@ export function S3SettingsCard({
   const missingKind = values.s3_enabled && selected.length === 0;
   const dirty = values.s3_enabled !== original.s3_enabled ||
     (values.s3_enabled && JSON.stringify(values) !== JSON.stringify(original));
-  const savedConnection = saved.has_s3_access_key && saved.has_s3_secret_key &&
+  const savedConnection = saved.is_s3_access_key_configured && saved.is_s3_secret_key_configured &&
     Boolean(saved.s3_endpoint && saved.s3_bucket && saved.s3_region);
   const savedForRun = saved.s3_enabled && savedConnection;
   const savedKey = t("backups.s3.savedKey");
@@ -139,7 +140,6 @@ export function S3SettingsCard({
         <SectionRows>
           <Row icon={Power} label={t("backups.s3.enabled")}>
             <Switch
-              label={t("backups.s3.enabled")}
               checked={values.s3_enabled}
               onChange={(s3_enabled) => change({ s3_enabled })}
               disabled={disabled}
@@ -182,22 +182,22 @@ export function S3SettingsCard({
                   onChange={(event) => changeConnection({ s3_region: event.target.value })}
                 />
               </Field>
-              <Field label={t("backups.s3.accessKey")} htmlFor="s3-access-key" required={!saved.has_s3_access_key}>
+              <Field label={t("backups.s3.accessKey")} htmlFor="s3-access-key" required={!saved.is_s3_access_key_configured}>
                 <PasswordInput
                   id="s3-access-key"
                   maxLength={1024}
                   autoComplete="new-password"
-                  placeholder={saved.has_s3_access_key ? savedKey : undefined}
+                  placeholder={saved.is_s3_access_key_configured ? savedKey : undefined}
                   value={values.s3_access_key}
                   onChange={(event) => changeConnection({ s3_access_key: event.target.value })}
                 />
               </Field>
-              <Field label={t("backups.s3.secretKey")} htmlFor="s3-secret-key" required={!saved.has_s3_secret_key}>
+              <Field label={t("backups.s3.secretKey")} htmlFor="s3-secret-key" required={!saved.is_s3_secret_key_configured}>
                 <PasswordInput
                   id="s3-secret-key"
                   maxLength={1024}
                   autoComplete="new-password"
-                  placeholder={saved.has_s3_secret_key ? savedKey : undefined}
+                  placeholder={saved.is_s3_secret_key_configured ? savedKey : undefined}
                   value={values.s3_secret_key}
                   onChange={(event) => changeConnection({ s3_secret_key: event.target.value })}
                 />
@@ -212,9 +212,9 @@ export function S3SettingsCard({
               />
             </fieldset>
             {missingKind && <p className="text-xs text-error">{t("apiErrors.BACKUP_S3_CONTENT_REQUIRED")}</p>}
-            {(canManage || canRun) && (
+            {(canTest || canRun) && (
               <div className="flex flex-wrap items-center gap-2">
-                {canManage && (
+                {canTest && (
                   <Button variant="glass" disabled={disabled} isLoading={action === "test"}
                     onClick={() => void handleTest()}>
                     {t("backups.s3.testConnection")}
@@ -232,7 +232,7 @@ export function S3SettingsCard({
               </div>
             )}
             {feedback && (
-              <p role="status" className={`break-words text-sm ${FEEDBACK_COLOR[feedback.tone]}`}>{feedback.text}</p>
+              <p className={`break-words text-sm ${FEEDBACK_COLOR[feedback.tone]}`}>{feedback.text}</p>
             )}
           </SectionFields>
         )}

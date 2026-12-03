@@ -20,7 +20,7 @@ from app.modules.auth.repository import SessionRepository
 from app.modules.backups.dispatch import RunBackupDispatch
 from app.modules.backups.dto import BackupSettingsDto
 from app.modules.backups.repository import BackupRepository
-from app.modules.backups.s3 import S3UploadError
+from app.modules.backups.s3 import S3Error
 from app.modules.backups.usecases import (
     CreateBackupRunUseCase,
     CreateS3BackupRunsUseCase,
@@ -199,7 +199,7 @@ async def test_s3_settings_keep_credentials_write_only(
     data = response.json()
     assert data["s3_enabled"] and data["s3_database"]
     assert data["s3_addressing_style"] == "virtual"
-    assert data["has_s3_access_key"] and data["has_s3_secret_key"]
+    assert data["is_s3_access_key_configured"] and data["is_s3_secret_key_configured"]
     assert "s3_access_key" not in data and "s3_secret_key" not in data
     encrypted_key, encrypted_secret = (
         await session.execute(text("SELECT s3_access_key, s3_secret_key FROM backup_settings"))
@@ -216,12 +216,18 @@ async def test_s3_settings_keep_credentials_write_only(
     )
     assert response.status_code == 200
     assert response.json()["s3_assets"] and not response.json()["s3_database"]
-    assert response.json()["has_s3_access_key"] and response.json()["has_s3_secret_key"]
+    assert (
+        response.json()["is_s3_access_key_configured"]
+        and response.json()["is_s3_secret_key_configured"]
+    )
 
     response = await client.post(f"{url}/actions/reset", headers=owner_headers)
     assert response.status_code == 200
     assert not response.json()["s3_enabled"]
-    assert not response.json()["has_s3_access_key"] and not response.json()["has_s3_secret_key"]
+    assert (
+        not response.json()["is_s3_access_key_configured"]
+        and not response.json()["is_s3_secret_key_configured"]
+    )
 
 
 async def test_s3_enable_requires_connection(
@@ -242,7 +248,7 @@ async def test_s3_probe_uses_unsaved_connection_and_reuses_stored_keys(
     assert saved.status_code == 200
     with patch(
         "app.modules.backups.usecases.test_s3_connection.probe_bucket_write",
-        AsyncMock(side_effect=S3UploadError("S3 request failed: AccessDenied")),
+        AsyncMock(side_effect=S3Error("S3 request failed: AccessDenied")),
     ) as probe:
         response = await client.post(
             f"{url}/actions/test-s3-connection",

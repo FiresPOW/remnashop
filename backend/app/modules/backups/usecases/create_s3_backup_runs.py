@@ -13,7 +13,7 @@ from app.modules.backups.usecases.create_backup_run import CreateBackupRunUseCas
 
 
 class CreateS3BackupRunsUseCase(UseCase[None, tuple[list[BackupRunDto], int]]):
-    required_permission = Permission.BACKUPS_RUN_CREATE
+    required_permission = Permission.BACKUPS_RUN_S3_CREATE
 
     def __init__(
         self,
@@ -37,7 +37,7 @@ class CreateS3BackupRunsUseCase(UseCase[None, tuple[list[BackupRunDto], int]]):
                     "Select at least one backup type for S3",
                     code=ErrorCode.BACKUP_S3_CONTENT_REQUIRED,
                 )
-            # A busy kind rolls back the entire request, including the other kind's dispatch.
+            # a busy kind rolls back the whole request, the other kind's dispatch included
             runs = [
                 await self._create_backup_run_use_case(
                     actor, StartBackupRunDto(kind=kind, upload_to_s3=True)

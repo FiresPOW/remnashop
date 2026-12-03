@@ -8,7 +8,7 @@ from botocore.exceptions import ClientError
 from pydantic import SecretStr
 
 from app.modules.backups.dto import BackupSettingsDto
-from app.modules.backups.s3 import S3UploadError, _upload_multipart, probe_bucket_write
+from app.modules.backups.s3 import S3Error, _upload_multipart, probe_bucket_write
 
 
 async def test_canceled_multipart_is_aborted(tmp_path: Path) -> None:
@@ -55,7 +55,7 @@ async def test_write_probe_cleans_only_its_own_version(fails: Optional[str]) -> 
 
     with patch("app.modules.backups.s3.get_session", return_value=session):
         if fails == "put":
-            with pytest.raises(S3UploadError, match=r"^S3 request failed: AccessDenied$"):
+            with pytest.raises(S3Error, match=r"^S3 request failed: AccessDenied$"):
                 await probe_bucket_write(settings)
             client.delete_object.assert_not_awaited()
             return

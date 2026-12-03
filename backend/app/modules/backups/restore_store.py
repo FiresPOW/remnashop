@@ -11,7 +11,7 @@ from app.core.utils.time import datetime_now
 from app.modules.backups.dto import RestoreJobDto, RestoreStatus
 from app.modules.backups.restore_database import database_was_restored
 
-# A message abandoned before the worker gets it can be replaced.
+# a pending or running job untouched this long counts as abandoned
 _PENDING_SECONDS: Final[int] = 15 * 60
 
 
@@ -60,8 +60,8 @@ class RestoreStore:
             job = self.get(restore_id)
             if job.status is not RestoreStatus.RUNNING:
                 return job
-            # The worker may die after removing its own Redis message. The two
-            # database names then tell us whether the cutover transaction committed.
+            # the worker may die after its message is gone: whether the old database
+            # was renamed tells if the cutover committed
             if await database_was_restored(self._config, restore_id):
                 self.update(job, RestoreStatus.COMPLETED)
             else:

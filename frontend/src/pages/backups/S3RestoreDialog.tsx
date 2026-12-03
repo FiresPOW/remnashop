@@ -88,7 +88,7 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
     <Modal onClose={close} size="lg" scrollable dismissable={!busy}>
       <DialogHeader icon={RotateCcw} title={t("backups.restore.title")} closable={!busy} />
       {job ? (
-        <div className="space-y-2 p-4 text-sm" role="status">
+        <div className="space-y-2 p-4 text-sm">
           <p>{t(`backups.restore.status.${job.status}`)}</p>
           {job.error && <p className="break-words text-error">{job.error}</p>}
           {complete && job.kind === "DATABASE" && (
@@ -144,7 +144,7 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
               <LoadMoreButton onClick={() => setLimit((value) => value + DEFAULT_PAGE_SIZE)}
                 isLoading={false} shown={limit} total={items.length} />
             )}
-            {error && <p role="alert" className="break-words text-sm text-error">{error}</p>}
+            {error && <p className="break-words text-sm text-error">{error}</p>}
           </div>
         </>
       )}

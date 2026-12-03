@@ -27,7 +27,7 @@ from app.modules.backups.dto import (
 )
 from app.modules.backups.dump import create_assets_dump
 from app.modules.backups.repository import BackupRepository
-from app.modules.backups.s3 import S3UploadError
+from app.modules.backups.s3 import S3Error
 from app.modules.backups.usecases import (
     CancelBackupRunUseCase,
     RunBackupUseCase,
@@ -379,7 +379,7 @@ async def test_s3_result_keeps_completed_local_archive(
             )
         )
         run = await backup_repository.create_run(CreateBackupRunDto(kind=BackupKind.ASSETS))
-    error = S3UploadError("S3 upload failed: AccessDenied") if fails else None
+    error = S3Error("S3 upload failed: AccessDenied") if fails else None
     with patch(
         "app.modules.backups.usecases.run_backup.upload_backup", AsyncMock(side_effect=error)
     ) as upload:

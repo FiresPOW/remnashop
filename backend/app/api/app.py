@@ -1,4 +1,5 @@
 import hashlib
+import re
 from pathlib import Path
 from typing import Final, Optional
 
@@ -62,6 +63,9 @@ _SPA_CONTENT_SECURITY_POLICY: Final[str] = (
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 _MIN_PROXY_SECRET_LENGTH: Final[int] = 32
+_RESTORE_STATUS_PATH: Final[re.Pattern[str]] = re.compile(
+    rf"{API_V1}/backups/restores/[0-9a-f-]{{36}}"
+)
 
 
 def resolve_cors(origins: list[str]) -> tuple[list[str], bool]:
@@ -230,7 +234,11 @@ def get_app(config: AppConfig, frontend_dist: Path = FRONTEND_DIST) -> FastAPI:
     _warn_about_cabinet_proxy_secret(config)
     app.add_middleware(ClientIpMiddleware)
     app.add_middleware(BodySizeLimitMiddleware)
-    app.add_middleware(RestoreMaintenanceMiddleware, media_dir=config.media_dir)
+    app.add_middleware(
+        RestoreMaintenanceMiddleware,
+        media_dir=config.media_dir,
+        open_get_path=_RESTORE_STATUS_PATH,
+    )
     app.add_middleware(SecurityHeadersMiddleware)
     cors_origins, allow_credentials = resolve_cors(list(config.origins))
     app.add_middleware(

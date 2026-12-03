@@ -189,7 +189,7 @@ export function ScheduleCard({
             <>
               <SectionRows>
                 <Row icon={Power} label={t("backups.schedule.enabledLabel")} hint={t("backups.schedule.enabledHint")}>
-                  <Switch label={t("backups.schedule.enabledLabel")} checked={enabled}
+                  <Switch checked={enabled}
                     onChange={onEnabledChange} disabled={!canEditSchedule} />
                 </Row>
               </SectionRows>

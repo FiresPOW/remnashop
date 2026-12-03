@@ -147,6 +147,7 @@ def test_every_catalog_permission_has_metadata() -> None:
         Permission.TRANSACTIONS_UNRATED_RATE,
         Permission.USERS_UNBLOCK_BLACKLIST_MATCHES,
         Permission.BACKUPS_RUN_DOWNLOAD,
+        Permission.BACKUPS_RESTORE,
         Permission.NOTIFICATION_VAPID_KEYS_GENERATE,
         Permission.OVERVIEW_RECAP_VIEW,
     }
@@ -195,6 +196,9 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.BACKUPS_RUN_DELETE,
         Permission.BACKUPS_RUN_CANCEL,
         Permission.BACKUPS_STATS_VIEW,
+        Permission.BACKUPS_RUN_S3_CREATE,
+        Permission.BACKUPS_S3_OBJECTS_VIEW,
+        Permission.BACKUPS_S3_CONNECTION_TEST,
         Permission.BLACKLIST_VIEW,
         Permission.BLACKLIST_SOURCES_VIEW,
         Permission.BLACKLIST_SOURCE_DETAIL_VIEW,
@@ -341,6 +345,9 @@ def test_backups_permissions_are_grantable_but_not_default_admin() -> None:
         Permission.BACKUPS_RUN_DELETE,
         Permission.BACKUPS_RUN_CANCEL,
         Permission.BACKUPS_STATS_VIEW,
+        Permission.BACKUPS_RUN_S3_CREATE,
+        Permission.BACKUPS_S3_OBJECTS_VIEW,
+        Permission.BACKUPS_S3_CONNECTION_TEST,
     )
     admin_default = ROLE_PERMISSIONS[Role.ADMIN]
     owner_default = ROLE_PERMISSIONS[Role.OWNER]

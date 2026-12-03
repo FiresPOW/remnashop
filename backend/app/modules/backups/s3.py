@@ -41,8 +41,8 @@ _BACKUP_NAMES: Final[dict[BackupKind, re.Pattern[str]]] = {
 }
 
 
-class S3UploadError(RuntimeError):
-    """An S3 failure safe to display in the dashboard."""
+class S3Error(RuntimeError):
+    """Message safe to show in the dashboard."""
 
 
 def _failure_reason(error: Exception) -> str:
@@ -56,7 +56,7 @@ def _failure_reason(error: Exception) -> str:
         code = str(error.response.get("Error", {}).get("Code", ""))
         detail = code if _ERROR_CODE.fullmatch(code) else "provider error"
         return f"S3 request failed: {detail}"
-    # Provider exception text can include signed URLs or credentials.
+    # provider exception text may carry signed URLs or credentials
     return f"S3 request failed: {type(error).__name__}"
 
 
@@ -66,7 +66,7 @@ async def _s3_client(settings: BackupSettingsDto) -> AsyncIterator[tuple["S3Clie
     access_key = settings.s3_access_key
     secret_key = settings.s3_secret_key
     if not (bucket and access_key and secret_key and settings.s3_endpoint and settings.s3_region):
-        raise S3UploadError("S3 connection settings are incomplete")
+        raise S3Error("S3 connection settings are incomplete")
 
     client_config = AioConfig(
         signature_version="s3v4",
@@ -87,10 +87,10 @@ async def _s3_client(settings: BackupSettingsDto) -> AsyncIterator[tuple["S3Clie
             config=client_config,
         ) as client:
             yield client, bucket
-    except S3UploadError:
+    except S3Error:
         raise
     except Exception as error:
-        raise S3UploadError(_failure_reason(error)) from None
+        raise S3Error(_failure_reason(error)) from None
 
 
 def is_backup_key(key: str, kind: BackupKind) -> bool:
@@ -111,7 +111,7 @@ async def list_backup_objects(
         async for page in pages:
             page_count += 1
             if page_count > _MAX_LIST_PAGES:
-                raise S3UploadError("Too many S3 backup objects to list")
+                raise S3Error("Too many S3 backup objects to list")
             for entry in page.get("Contents", []):
                 key = entry.get("Key", "")
                 if is_backup_key(key, kind) and entry.get("ETag") and entry.get("Size", 0) > 0:
@@ -135,13 +135,13 @@ async def download_backup_object(
         async with body:
             length = response["ContentLength"]
             if length <= 0 or length >= shutil.disk_usage(path.parent).free:
-                raise S3UploadError("The archive is empty or there is not enough local disk space")
+                raise S3Error("The archive is empty or there is not enough local disk space")
             downloaded = 0
             with path.open("wb") as stream:
                 while downloaded < length:
                     chunk = await body.read(min(_DOWNLOAD_CHUNK, length - downloaded))
                     if not chunk:
-                        raise S3UploadError("The S3 download was incomplete")
+                        raise S3Error("The S3 download was incomplete")
                     stream.write(chunk)
                     downloaded += len(chunk)
 
@@ -172,7 +172,7 @@ async def probe_bucket_write(settings: BackupSettingsDto) -> Optional[str]:
                 else:
                     await client.delete_object(Bucket=bucket, Key=key)
         except Exception as error:
-            # A write-only backup credential can succeed even if deleting the probe is denied.
+            # a write-only credential is enough for backups; a denied delete is only a warning
             return f"{_failure_reason(error)} ({key})"
     return None
 
@@ -189,7 +189,7 @@ def _read_part(path: Path, offset: int, length: int) -> bytes:
 async def _upload_multipart(
     client: "S3Client", bucket: str, key: str, path: Path, size: int
 ) -> None:
-    # One part at a time bounds memory and avoids orphaned transfer workers on cancellation.
+    # one part at a time: bounded memory, no orphaned transfers on cancel
     chunk_size = max(_CHUNK_SIZE, (size + _MAX_PARTS - 1) // _MAX_PARTS)
     upload = await client.create_multipart_upload(Bucket=bucket, Key=key)
     upload_id = upload["UploadId"]

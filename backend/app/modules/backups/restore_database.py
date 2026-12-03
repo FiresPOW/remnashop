@@ -34,7 +34,7 @@ async def _prepare_restored_state(config: AppConfig) -> None:
         settings = await gateways.get_raw_settings(PaymentGatewayType.YOOKASSA)
         if yookassa_payment_mode(settings) != "single":
             await gateways.update_settings(PaymentGatewayType.YOOKASSA, {"payment_mode": "single"})
-        # These events and jobs belonged to the snapshot's original execution.
+        # events and jobs of the snapshot's own past
         await session.execute(
             text("UPDATE event_outbox SET processed_at = now() WHERE processed_at IS NULL")
         )
@@ -193,7 +193,7 @@ async def restore_database_from_archive(
                 await con.exec_driver_sql(
                     f"ALTER DATABASE {_identifier(stage_name)} RENAME TO {_identifier(name)}"
                 )
-                # Old queued IDs would refer to different rows after the switch.
+                # queued ids would point at other rows after the switch
                 set_restore_generation(config.media_dir, restore_id.hex)
                 await redis.flushdb()
     except RedisError:

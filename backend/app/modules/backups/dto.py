@@ -26,11 +26,11 @@ class BackupSettingsDto(BaseDto, TimestampMixin):
     s3_assets: bool = False
 
     @property
-    def has_s3_access_key(self) -> bool:
+    def is_s3_access_key_configured(self) -> bool:
         return bool(self.s3_access_key)
 
     @property
-    def has_s3_secret_key(self) -> bool:
+    def is_s3_secret_key_configured(self) -> bool:
         return bool(self.s3_secret_key)
 
     @property
@@ -40,8 +40,8 @@ class BackupSettingsDto(BaseDto, TimestampMixin):
                 self.s3_endpoint,
                 self.s3_bucket,
                 self.s3_region,
-                self.has_s3_access_key,
-                self.has_s3_secret_key,
+                self.is_s3_access_key_configured,
+                self.is_s3_secret_key_configured,
             )
         )
 
@@ -95,7 +95,8 @@ class S3ConnectionTestDto:
         return self.error is None
 
 
-class S3BackupObjectDto(BaseModel):
+@dataclass(frozen=True, kw_only=True)
+class S3BackupObjectDto:
     key: str
     modified_at: datetime
     size_bytes: int

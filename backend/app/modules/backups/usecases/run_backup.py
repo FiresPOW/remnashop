@@ -27,7 +27,7 @@ from app.modules.backups.dump import (
 )
 from app.modules.backups.events import BackupCompletedEvent, BackupFailedEvent
 from app.modules.backups.repository import BackupRepository
-from app.modules.backups.s3 import S3UploadError, upload_backup
+from app.modules.backups.s3 import S3Error, upload_backup
 
 _STALE_RUN_ERROR: Final[str] = "Interrupted: the worker stopped before the backup finished"
 _CANCEL_POLL_S: Final[float] = 1.0
@@ -153,7 +153,7 @@ class RunBackupUseCase(UseCase[RunBackupDto, None]):
             if data.s3_upload is not None:
                 try:
                     canceled, s3_uploaded_at = await self._upload(data, dest)
-                except S3UploadError as error:
+                except S3Error as error:
                     s3_error = str(error)
                     logger.warning(f"Backup run '{run_id}': {s3_error}")
                 else:
@@ -191,13 +191,13 @@ class RunBackupUseCase(UseCase[RunBackupDto, None]):
             logger.exception(f"Backup run '{run_id}' ('{kind.value}') rotation failed")
 
     async def _upload(self, data: RunBackupDto, path: Path) -> tuple[bool, Optional[datetime]]:
-        # Re-read after the archive is ready in case S3 was disabled during the dump.
+        # re-read: S3 may have been switched off during the dump
         async with self._uow:
             settings = await self._backup_repository.get_settings()
         if data.s3_upload is S3UploadMode.SCHEDULED and not settings.uploads_to_s3(data.kind):
             return False, None
         if not settings.s3_enabled:
-            raise S3UploadError("S3 backups are disabled")
+            raise S3Error("S3 backups are disabled")
         canceled = await self._is_canceled_while(data.run_id, upload_backup(settings, path))
         return canceled, None if canceled else datetime_now()
 
