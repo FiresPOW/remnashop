@@ -122,6 +122,7 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
               return (
                 <ListRow
                   key={item.key}
+                  selected={isSelected}
                   disabled={starting}
                   onClick={() => setSelected(item)}
                   className="flex min-w-0 items-center gap-3"

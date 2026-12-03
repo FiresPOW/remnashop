@@ -4507,6 +4507,7 @@
         "list": "Reference row list: admins, event log, transactions, ads, referrals.",
         "pressable": "The base of everything pressable: positioning and the ripple, no look of its own. as picks the tag.",
         "listRow": "A table row that opens details: Pressable + GLASS_LIST_ROW_CLASS, the grid via className. Disabled (no right to open): no hover, no ripple, third row.",
+        "listRowSelected": "One picked from a list: accent fill and outline plus a check. The backup in “Restore from S3”.",
         "table": "Page table: analytics cohorts.",
         "compact": "Compact table in a dialog: price changes.",
         "dialogHeader": "Every glass dialog’s header: icon or glyph, subtitle, danger/warning tone, actions, close.",
@@ -4682,7 +4683,8 @@
           "emoji": "Emoji glyphs in the picker — 16/17px, an icon size, not text",
           "avatar": "Avatar initials — 18px, sized to the 56px circle",
           "recap": "RecapCard — rendered to a shared image, its own layout"
-        }
+        },
+        "backupFile": "DATABASE backup"
       },
       "sections": {
         "typography": {
