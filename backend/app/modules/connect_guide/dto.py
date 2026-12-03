@@ -29,6 +29,16 @@ class ImportSkipReason(StrEnum):
 
 
 @dataclass(frozen=True, kw_only=True)
+class PanelBrandingDto:
+    """The shop's name, logo and support link for the panel config's branding.
+    None keeps the panel's."""
+
+    title: Optional[str] = None
+    logo_url: Optional[str] = None
+    support_url: Optional[str] = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class ConnectGuideDto:
     id: int
     name: str

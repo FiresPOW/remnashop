@@ -6,6 +6,7 @@ FAKE_JPG = b"\xff\xd8\xff\xe0rest-of-file"
 FAKE_PNG = b"\x89PNG\r\n\x1a\nrest-of-file"
 FAKE_GIF = b"GIF89arest-of-file"
 FAKE_WEBP = b"RIFF\x00\x00\x00\x00WEBPrest-of-file"
+FAKE_MP4 = b"\x00\x00\x00\x20ftypisomrest-of-file"
 
 
 def test_matches_image_magic_bytes_jpg() -> None:
@@ -22,6 +23,15 @@ def test_matches_image_magic_bytes_gif() -> None:
 
 def test_matches_image_magic_bytes_webp() -> None:
     assert matches_image_magic_bytes(FAKE_WEBP, "webp")
+
+
+def test_matches_image_magic_bytes_mp4() -> None:
+    assert matches_image_magic_bytes(FAKE_MP4, "mp4")
+
+
+@pytest.mark.parametrize("data", [FAKE_GIF, FAKE_WEBP, b"ftypisom", b""])
+def test_matches_image_magic_bytes_rejects_mp4_without_ftyp_box(data: bytes) -> None:
+    assert not matches_image_magic_bytes(data, "mp4")
 
 
 def test_matches_image_magic_bytes_rejects_mismatched_content() -> None:

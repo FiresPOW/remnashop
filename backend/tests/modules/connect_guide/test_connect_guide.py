@@ -15,6 +15,7 @@ from app.modules.connect_guide.catalog import ConnectCatalog, DeepLinkButton
 from app.modules.connect_guide.defaults import DEFAULT_CATALOG
 from app.modules.connect_guide.dto import (
     DEFAULT_PANEL_CONFIG_UUID,
+    PanelBrandingDto,
     PanelState,
     UpdateConnectGuideDto,
 )
@@ -30,7 +31,7 @@ from app.modules.connect_guide.usecases import (
 )
 from app.modules.users.dto import UserDto
 from tests.fakes.events import RecordingEventPublisher
-from tests.fakes.subpage_configs import FakePanelSubpageConfigs
+from tests.fakes.subpage_configs import FakePanelSubpageConfigs, FakeShopBranding
 
 OWNER = UserDto(name="owner", role=Role.OWNER)
 
@@ -125,7 +126,8 @@ class _Env:
         self.repository = ConnectGuideRepository(session)
         self.panel = panel
         self.publisher = publisher
-        self.sync = GuidePanelSync(panel, self.repository, uow)
+        self.uow = uow
+        self.sync = GuidePanelSync(panel, self.repository, uow, FakeShopBranding())
         self.get = GetConnectGuideUseCase(self.repository, self.sync, uow)
         self.update = UpdateConnectGuideUseCase(self.repository, panel, self.sync, publisher, uow)
         self.push = PushConnectGuideUseCase(self.repository, self.sync, publisher, uow)
@@ -147,6 +149,20 @@ async def test_update_pushes_and_is_synced(env: _Env, catalog: ConnectCatalog) -
     pushed = env.panel.configs[DEFAULT_PANEL_CONFIG_UUID][1]
     assert list(pushed["platforms"]) == ["ios"]
     assert detail.pushed_hash == platforms_hash(pushed)
+
+
+async def test_push_carries_the_shop_branding(env: _Env, catalog: ConnectCatalog) -> None:
+    sync = GuidePanelSync(
+        env.panel,
+        env.repository,
+        env.uow,
+        FakeShopBranding(PanelBrandingDto(title="My VPN", support_url="https://t.me/s")),
+    )
+    primary = await env.repository.get_or_create_primary()
+    await sync.push(primary)
+    branding = env.panel.configs[DEFAULT_PANEL_CONFIG_UUID][1]["brandingSettings"]
+    assert branding["title"] == "My VPN"
+    assert branding["supportUrl"] == "https://t.me/s"
 
 
 async def test_update_saves_when_panel_down(env: _Env, catalog: ConnectCatalog) -> None:

@@ -4,6 +4,7 @@ from remnapy.exceptions import ApiError as RemnawaveApiError
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError, RemnawavePanelUnavailableError
+from app.modules.connect_guide.branding import ShopBranding
 from app.modules.connect_guide.dto import ConnectGuideDto, PanelState
 from app.modules.connect_guide.panel import PanelSubpageConfigs
 from app.modules.connect_guide.panel_format import platforms_hash, to_panel_config
@@ -19,10 +20,12 @@ class GuidePanelSync:
         panel: PanelSubpageConfigs,
         connect_guide_repository: ConnectGuideRepository,
         uow: UnitOfWork,
+        branding: ShopBranding,
     ) -> None:
         self._panel = panel
         self._connect_guide_repository = connect_guide_repository
         self._uow = uow
+        self._branding = branding
 
     async def push(self, guide: ConnectGuideDto) -> None:
         panel_config = await self._panel.find_config(guide.panel_config_uuid)
@@ -31,7 +34,9 @@ class GuidePanelSync:
                 f"Panel config '{guide.panel_config_uuid}' not found",
                 code=ErrorCode.CONNECT_GUIDE_PANEL_CONFIG_MISSING,
             )
-        new = to_panel_config(panel_config.config, guide.catalog)
+        # the shop's name, logo and support link go along: the subscription page shows its brand
+        branding = await self._branding.read()
+        new = to_panel_config(panel_config.config, guide.catalog, branding)
         await self._panel.save_config(guide.panel_config_uuid, guide.name, new)
         async with self._uow:
             await self._connect_guide_repository.set_pushed_hash(guide.id, platforms_hash(new))

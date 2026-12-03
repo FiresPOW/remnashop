@@ -7640,6 +7640,8 @@
           "BANNER_NOT_FOUND",
           "BANNER_TOO_LARGE",
           "BANNER_UNSUPPORTED_TYPE",
+          "BANNER_VIDEO_HAS_AUDIO",
+          "BANNER_VIDEO_UNSUPPORTED",
           "BLACKLIST_SOURCE_EXISTS",
           "BLACKLIST_SOURCE_NOT_FOUND",
           "BLACKLIST_VALUE_INVALID",
@@ -17579,6 +17581,48 @@
           "is_trial_available"
         ],
         "title": "SetTrialAvailabilityRequest",
+        "type": "object"
+      },
+      "ShopContactsResponse": {
+        "properties": {
+          "bot_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bot Username"
+          },
+          "purchases_open": {
+            "title": "Purchases Open",
+            "type": "boolean"
+          },
+          "service_open": {
+            "title": "Service Open",
+            "type": "boolean"
+          },
+          "support_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Support Url"
+          }
+        },
+        "required": [
+          "bot_username",
+          "support_url",
+          "service_open",
+          "purchases_open"
+        ],
+        "title": "ShopContactsResponse",
         "type": "object"
       },
       "ShopSettingsResponse": {

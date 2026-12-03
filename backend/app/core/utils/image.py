@@ -21,6 +21,9 @@ _MAGIC_BYTES_BY_EXTENSION: Final[dict[str, bytes]] = {
 def matches_image_magic_bytes(data: bytes, extension: str) -> bool:
     if extension == "webp":
         return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if extension == "mp4":
+        # ISO base media: the file opens with an ftyp box, its 4-byte size first
+        return data[4:8] == b"ftyp"
     signature = _MAGIC_BYTES_BY_EXTENSION.get(extension)
     return signature is not None and data.startswith(signature)
 
@@ -118,3 +121,20 @@ def svg_to_png(data: bytes, side: int) -> Optional[bytes]:
         )
     except (UnicodeDecodeError, ValueError):
         return None
+
+
+_PNG_MODES: Final[frozenset[str]] = frozenset({"1", "L", "LA", "I", "I;16", "P", "RGB", "RGBA"})
+
+
+# A PNG at most `side` pixels on its longer edge; None when the data is not a raster image.
+def shrink_to_png(data: bytes, side: int) -> Optional[bytes]:
+    try:
+        with Image.open(BytesIO(data)) as opened:
+            # a CMYK JPEG has no PNG form
+            image = opened if opened.mode in _PNG_MODES else opened.convert("RGBA")
+            image.thumbnail((side, side))
+            out = BytesIO()
+            image.save(out, format="PNG", optimize=True)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
+        return None
+    return out.getvalue()

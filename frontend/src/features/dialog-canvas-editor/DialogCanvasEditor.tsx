@@ -140,7 +140,12 @@ export function DialogCanvasEditor() {
       .then((preview) => {
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(preview.blob);
-        setBanner({ url: objectUrl, name: preview.name, locale: preview.locale });
+        setBanner({
+          url: objectUrl,
+          name: preview.name,
+          locale: preview.locale,
+          isVideo: preview.blob.type.startsWith("video/"),
+        });
       })
       .catch(() => {
         if (!controller.signal.aborted) setBanner(null);
@@ -544,7 +549,7 @@ export function DialogCanvasEditor() {
               window={selectedWindow}
               buttons={buttons}
               textByKey={textByKey}
-              bannerUrl={banner?.url ?? null}
+              banner={banner}
               selection={selection}
               onSelect={setSelection}
               canEditButtons={canEditButtons}

@@ -12,12 +12,11 @@ from app.modules.broadcasts.telegram_api import (
     delete_telegram_message,
     send_broadcast_message,
 )
+from tests.core.utils.mp4_files import mp4, tkhd
 from tests.modules.broadcasts.factories import (
     BotRequest,
     MockTelegram,
     message_result,
-    mp4,
-    tkhd,
 )
 
 _TOKEN = "123:abc"
