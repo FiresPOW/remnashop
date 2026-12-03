@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { BackupKind } from "@entities/backups/api";
@@ -9,10 +10,13 @@ export function BackupKindPicker({
   selected,
   onSelect,
   disabled,
+  multiple = false,
 }: {
   selected: readonly BackupKind[];
   onSelect: (kind: BackupKind) => void;
   disabled?: boolean;
+  /** a checkbox on each tile: any number may be on */
+  multiple?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -36,6 +40,15 @@ export function BackupKindPicker({
               <span className="text-sm font-medium text-foreground">{t(`backups.kind.${kind}`)}</span>
               <span className="text-xs text-muted-foreground">{t(`backups.kindDescription.${kind}`)}</span>
             </div>
+            {multiple && (
+              <span
+                className={`ml-auto flex size-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                  isActive ? "border-primary bg-primary text-primary-foreground" : "border-white/20"
+                }`}
+              >
+                {isActive && <Check className="size-3.5" strokeWidth={3} />}
+              </span>
+            )}
           </Pressable>
         );
       })}

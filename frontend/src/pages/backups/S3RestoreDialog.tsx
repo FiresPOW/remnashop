@@ -159,6 +159,7 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
       )}
       <div className={`${GLASS_DIALOG_FOOTER_CLASS} shrink-0 justify-end`}>
         {job && !watching && <Button variant="glass" onClick={close}>{t("backups.restore.close")}</Button>}
+        {!job && <Button variant="glass" onClick={close} disabled={starting}>{t("common.cancel")}</Button>}
         {!job && (
           <Button variant="glassDanger" icon={RotateCcw} disabled={!selected} isLoading={starting}
             onClick={() => setConfirming(true)}>

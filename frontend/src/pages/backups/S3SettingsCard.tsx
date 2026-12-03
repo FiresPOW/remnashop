@@ -165,7 +165,7 @@ export function S3SettingsCard({
         </SectionRows>
         <SectionFields>
           <fieldset disabled={disabled} className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label={t("backups.s3.addressingStyle")}>
+            <Field label={t("backups.s3.addressingStyle")} info={t("backups.s3.addressingStyleHint")}>
               <PillTabs
                 items={STYLES.map((style) => ({ key: style, label: t(`backups.s3.${style}`) }))}
                 activeKey={values.s3_addressing_style}
@@ -173,7 +173,7 @@ export function S3SettingsCard({
                 disabled={disabled}
               />
             </Field>
-            <Field label={t("backups.s3.endpoint")} htmlFor="s3-endpoint" required>
+            <Field label={t("backups.s3.endpoint")} htmlFor="s3-endpoint" required={values.s3_enabled}>
               <Input
                 id="s3-endpoint"
                 type="url"
@@ -182,7 +182,7 @@ export function S3SettingsCard({
                 onChange={(event) => change({ s3_endpoint: event.target.value })}
               />
             </Field>
-            <Field label={t("backups.s3.bucket")} htmlFor="s3-bucket" required>
+            <Field label={t("backups.s3.bucket")} htmlFor="s3-bucket" required={values.s3_enabled}>
               <Input
                 id="s3-bucket"
                 maxLength={63}
@@ -190,7 +190,7 @@ export function S3SettingsCard({
                 onChange={(event) => change({ s3_bucket: event.target.value })}
               />
             </Field>
-            <Field label={t("backups.s3.region")} htmlFor="s3-region" required>
+            <Field label={t("backups.s3.region")} htmlFor="s3-region" required={values.s3_enabled}>
               <Input
                 id="s3-region"
                 maxLength={64}
@@ -198,7 +198,7 @@ export function S3SettingsCard({
                 onChange={(event) => change({ s3_region: event.target.value })}
               />
             </Field>
-            <Field label={t("backups.s3.accessKey")} htmlFor="s3-access-key" required={!saved.is_s3_access_key_configured}>
+            <Field label={t("backups.s3.accessKey")} htmlFor="s3-access-key" required={values.s3_enabled && !saved.is_s3_access_key_configured}>
               <PasswordInput
                 id="s3-access-key"
                 maxLength={1024}
@@ -208,7 +208,7 @@ export function S3SettingsCard({
                 onChange={(event) => change({ s3_access_key: event.target.value })}
               />
             </Field>
-            <Field label={t("backups.s3.secretKey")} htmlFor="s3-secret-key" required={!saved.is_s3_secret_key_configured}>
+            <Field label={t("backups.s3.secretKey")} htmlFor="s3-secret-key" required={values.s3_enabled && !saved.is_s3_secret_key_configured}>
               <PasswordInput
                 id="s3-secret-key"
                 maxLength={1024}
@@ -226,6 +226,7 @@ export function S3SettingsCard({
             <BackupKindPicker
               selected={selected}
               disabled={disabled}
+              multiple
               onSelect={(kind) => change({ [KIND_FIELDS[kind]]: !values[KIND_FIELDS[kind]] })}
             />
           </Field>
