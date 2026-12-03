@@ -44,11 +44,16 @@ export type TestPaymentStatus = ApiSchema<"TransactionStatus">;
 export type PaymentGatewayType = ApiSchema<"PaymentGatewayType">;
 
 export type TestPaymentChannel = ApiSchema<"PurchaseChannel">;
+export type PaymentMethodKind = ApiSchema<"PaymentMethodKind">;
 
-export function createTestPayment(type: PaymentGatewayType, channel: TestPaymentChannel): Promise<TestPayment> {
+export function createTestPayment(
+  type: PaymentGatewayType,
+  channel: TestPaymentChannel,
+  paymentMethod: PaymentMethodKind | null = null,
+): Promise<TestPayment> {
   return apiPost<TestPayment, ApiSchema<"CreateTestPaymentRequest">>(
     "/transactions/test-payments",
-    { gateway_type: type, channel },
+    { gateway_type: type, channel, payment_method: paymentMethod },
   );
 }
 

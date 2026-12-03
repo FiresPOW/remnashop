@@ -5532,6 +5532,16 @@
               }
             ]
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_code": {
             "anyOf": [
               {
@@ -5893,6 +5903,16 @@
           },
           "gateway_type": {
             "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -8573,7 +8593,8 @@
               "number",
               "boolean",
               "url",
-              "choice"
+              "choice",
+              "ordered_choices"
             ],
             "title": "Kind",
             "type": "string"
@@ -11667,6 +11688,16 @@
             "title": "Id",
             "type": "integer"
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -11731,6 +11762,7 @@
           "currency",
           "purchase_type",
           "gateway_type",
+          "payment_method",
           "plan_name",
           "plan_icon_emoji_id",
           "plan_icon_emoji_fallback",
@@ -12164,6 +12196,18 @@
         "title": "PaymentGatewayType",
         "type": "string"
       },
+      "PaymentMethodKind": {
+        "enum": [
+          "SBP",
+          "BANK_CARD",
+          "SBERPAY",
+          "TPAY",
+          "ALFA_PAY",
+          "YOO_MONEY"
+        ],
+        "title": "PaymentMethodKind",
+        "type": "string"
+      },
       "PaymentMethodListResponse": {
         "properties": {
           "items": {
@@ -12197,6 +12241,16 @@
           "gateway_type": {
             "$ref": "#/components/schemas/PaymentGatewayType"
           },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -12219,6 +12273,7 @@
         "required": [
           "gateway_type",
           "currency",
+          "method",
           "name",
           "requires_email",
           "asks_email",
@@ -19373,6 +19428,16 @@
             "title": "Markup Percent",
             "type": "integer"
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -19451,6 +19516,7 @@
           "channel",
           "target_subscription_id",
           "gateway_type",
+          "payment_method",
           "external_payment_id",
           "status",
           "base_price",

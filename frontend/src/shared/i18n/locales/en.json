@@ -1738,6 +1738,7 @@
       "testPayment": "Test payment",
       "testPaymentTelegram": "Test payment (Telegram)",
       "testPaymentCabinet": "Test payment (Web cabinet)",
+      "testPaymentMethod": "Method to test",
       "testPaymentCreating": "Creating…",
       "testPaymentPaid": "Test payment received.",
       "testPaymentStatus": {
@@ -1803,6 +1804,7 @@
         "cabinet_shop_enabled": "Web cabinet payments go to their own shop; the bot and the Mini App keep the main one. Each order is checked in the shop it was paid into, so keep a shop’s ID and key here while its orders can still be refunded.",
         "relay_enabled": "Every channel pays through one paygate relay, which holds its shop’s key; the shop fields aren’t used for new payments. Set paygate’s FORWARD_URL to the webhook URL above: its notifications are checked by signature instead of the YooKassa IP.",
         "payment_mode": "Single payments do not enable auto-renewal. Recurring only requires separate customer consent before payment. Single + recurring lets customers choose whether to enable auto-renewal. Enable recurring payments for the shop in YooKassa first.",
+        "payment_methods": "Each enabled method is its own button in the bot and the cabinet, in this order; the customer lands straight on that method's page. “All methods” is the full YooKassa page. None enabled: one YooKassa button, as before. A method must be enabled in the contract of every YooKassa shop. SBP with auto-renewal consent lists only banks that support recurring payments.",
         "recurring_consent_prechecked": "The auto-renewal consent box at checkout starts ticked; the customer can untick it. A pre-ticked consent to further charges may breach consumer protection law and YooKassa’s rules — turn on at your own risk."
       },
       "title": "Payment gateways",
@@ -1875,6 +1877,7 @@
         "relay_ingress_secret": "Request signing secret (INGRESS_SECRET)",
         "relay_forward_secret": "Notification signing secret (FORWARD_SECRET)",
         "payment_mode": "Payment mode",
+        "payment_methods": "Payment methods as separate buttons",
         "recurring_lead_hours": "Charge before expiry",
         "recurring_retry_minutes": "Retry after a provider error",
         "recurring_max_overdue_hours": "Stop retrying after expiry",
@@ -1882,6 +1885,15 @@
         "recurring_consent_prechecked": "Auto-renewal box ticked in advance"
       },
       "choices": {
+        "payment_methods": {
+          "SBP": "SBP",
+          "BANK_CARD": "Bank card",
+          "SBERPAY": "SberPay",
+          "TPAY": "T-Pay",
+          "ALFA_PAY": "Alfa Pay",
+          "YOO_MONEY": "YooMoney",
+          "ALL": "All methods"
+        },
         "payment_mode": {
           "single": "Single payments only",
           "recurring": "Recurring payments only",
@@ -4540,6 +4552,7 @@
         "glassSection": "A settings card: header, 60px rows with 32px ends on the pill curve, a field block, glassAccent save.",
         "glassRowVsRows": "Row is the row itself: icon, label, description, controls on the right, a fold-out panel. SectionRows is the container: it adds the margin and the lines between rows, with no look of its own.",
         "glassInput": "Sunken well: 36px in forms, 32px in a Row; a unit suffix, a machine value with controls at the end.",
+        "orderedChoices": "Pick and order options of a gateway setting: a switch per option, drag to reorder; saved as a comma-separated list.",
         "glassField": "14px label over the control, hint or error under it; the browser’s own checks land here too.",
         "glassTextarea": "Multiline well with 18px corners; mono for keys and tokens.",
         "glassSwitch": "48×28; off it is a well like the fields. The knob stretches while held.",

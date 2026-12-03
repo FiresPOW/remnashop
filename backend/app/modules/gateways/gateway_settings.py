@@ -1,9 +1,17 @@
 from typing import Any, Final, Literal, Mapping, NewType, Optional, Self, cast
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SecretStr,
+    ValidationError,
+    model_validator,
+)
 from pydantic.config import JsonDict
 
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PaymentGatewayError
 
@@ -32,6 +40,14 @@ def _grouped(
 
 # field metadata read by the dashboard catalog: hide the field while another one holds this value
 HIDDEN_WHEN_KEY: Final[str] = "hidden_when"
+# json_schema_extra key: a comma-separated pick from these options, in the admin's order
+ORDERED_OPTIONS_KEY: Final[str] = "ordered_options"
+# the YooKassa payment page with every method on it, as one entry of the method list
+YOOKASSA_ALL_METHODS: Final[str] = "ALL"
+_YOOKASSA_METHOD_OPTIONS: Final[list[JsonValue]] = [
+    *(kind.value for kind in PaymentMethodKind),
+    YOOKASSA_ALL_METHODS,
+]
 
 
 class GatewaySettings(BaseModel):
@@ -71,6 +87,21 @@ def yookassa_payment_mode(values: dict[str, Any]) -> YooKassaPaymentMode:
             cast(YooKassaPaymentMode, mode) if mode in {"single", "recurring", "both"} else "single"
         )
     return "single"
+
+
+def yookassa_payment_methods(values: Mapping[str, Any]) -> list[Optional[PaymentMethodKind]]:
+    """The methods offered as separate rows, in order; None is the full payment page."""
+    methods: list[Optional[PaymentMethodKind]] = []
+    for raw in str(values.get("payment_methods") or "").split(","):
+        if raw == YOOKASSA_ALL_METHODS:
+            method: Optional[PaymentMethodKind] = None
+        elif raw in PaymentMethodKind.__members__:
+            method = PaymentMethodKind(raw)
+        else:
+            continue
+        if method not in methods:
+            methods.append(method)
+    return methods
 
 
 def yookassa_recurring_enabled(values: dict[str, Any]) -> bool:
@@ -145,6 +176,10 @@ class YooKassaSettings(GatewaySettings):
         None, json_schema_extra=_grouped("relay_enabled")
     )
     payment_mode: YooKassaPaymentMode = "single"
+    # empty: one row, the full payment page
+    payment_methods: Optional[str] = Field(
+        None, json_schema_extra={ORDERED_OPTIONS_KEY: _YOOKASSA_METHOD_OPTIONS}
+    )
     # the shop's call: the customer still sees the box and may untick it
     recurring_consent_prechecked: bool = Field(
         False, json_schema_extra={HIDDEN_WHEN_KEY: ["payment_mode", "single"]}

@@ -101,6 +101,13 @@ class _Card:
             return ""
         return self.renderer.text(self.locale, f"gateway-name.{gateway_type}") or str(gateway_type)
 
+    def paid_with(self, gateway_type: object, method: object) -> str:
+        gateway = self.gateway(gateway_type)
+        if not gateway or not method:
+            return gateway
+        name = self.renderer.text(self.locale, f"gateway-method-name.{method}") or str(method)
+        return f"{gateway} · {name}"
+
     def money(self, amount: object, currency: object) -> str:
         if amount is None or currency is None:
             return ""
@@ -342,7 +349,11 @@ def _payment(card: _Card) -> Optional[CardBlock]:
     refund = _REFUNDS.get(card.event_type)
     rows: list[CardRow] = [
         ("ID", "" if order_id is None else str(order_id), True),
-        (card.label("payment-method"), card.gateway(gateway), False),
+        (
+            card.label("payment-method"),
+            card.paid_with(gateway, order.payment_method if order is not None else None),
+            False,
+        ),
         (card.label("amount"), card.money(amount, currency), False),
         (card.label("refund"), card.label(refund) if refund else "", False),
     ]

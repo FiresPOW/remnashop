@@ -544,6 +544,15 @@ btn-payment-result =
     .menu = Main menu
     .menu-icon = ↩️
 
+gateway-method-name =
+    .SBP = SBP
+    .BANK_CARD = Card
+    .SBERPAY = SberPay
+    .TPAY = T-Pay
+    .ALFA_PAY = Alfa Pay
+    .YOO_MONEY = YooMoney
+    .ALL = All methods
+
 gateway-name =
     .TELEGRAM_STARS = Telegram Stars
     .YOOKASSA = YooKassa

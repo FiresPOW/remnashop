@@ -59,6 +59,7 @@ async def create_checkout(
             purchase_type=payload.purchase_type,
             channel=PurchaseChannel.CABINET,
             gateway_type=payload.gateway_type,
+            payment_method=payload.payment_method,
             in_telegram=auth.telegram_mini_app,
             target_subscription_id=payload.target_subscription_id,
             customer_email=payload.customer_email,
@@ -115,8 +116,12 @@ async def list_checkout_methods(
     use_case: FromDishka[ListPaymentMethodsUseCase],
     actor: UserDto = Depends(get_current_user),
     auth: AuthContext = Depends(get_auth_context),
+    split_methods: bool = False,
 ) -> PaymentMethodListResponse:
-    methods = await use_case(actor, ListPaymentMethodsDto(in_telegram=auth.telegram_mini_app))
+    methods = await use_case(
+        actor,
+        ListPaymentMethodsDto(in_telegram=auth.telegram_mini_app, split_methods=split_methods),
+    )
     items = [PaymentMethodResponse.model_validate(m, from_attributes=True) for m in methods]
     return PaymentMethodListResponse(items=items, total=len(items))
 

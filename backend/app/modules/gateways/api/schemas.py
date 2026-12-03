@@ -38,7 +38,7 @@ class GatewayFieldConditionResponse(ResponseModel):
 
 class GatewayFieldSpecResponse(ResponseModel):
     key: str
-    kind: Literal["text", "secret", "number", "boolean", "url", "choice"]
+    kind: Literal["text", "secret", "number", "boolean", "url", "choice", "ordered_choices"]
     options: list[str]
     required: bool
     group: Optional[str]

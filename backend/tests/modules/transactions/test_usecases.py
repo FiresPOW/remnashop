@@ -33,6 +33,7 @@ from app.core.enums import (
     LegalDocumentKind,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PlanAvailability,
     PlanType,
     PromocodeRewardType,
@@ -2548,3 +2549,168 @@ async def test_checkout_records_the_customers_markup_in_the_order(
     assert plain_order.markup_percent == 0
     assert order.markup_percent == 25
     assert order.base_price > plain_order.base_price
+
+
+async def _set_yookassa_methods(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, methods: str
+) -> None:
+    async with uow:
+        await gateway_repository.update_settings(
+            PaymentGatewayType.YOOKASSA,
+            {"shop_id": "1", "api_key": "k", "payment_methods": methods},
+        )
+
+
+async def test_checkout_stores_the_chosen_method(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    transaction_repository: TransactionRepository,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    _active_yookassa: None,
+    fake_gateway: _FakeGateway,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    await _set_yookassa_methods(gateway_repository, uow, "SBP,BANK_CARD")
+
+    result = await create_checkout_use_case(
+        actor, replace(_checkout_dto(actor, plan), payment_method=PaymentMethodKind.SBP)
+    )
+
+    order = await transaction_repository.get_by_id(result.order_id)
+    assert order.payment_method is PaymentMethodKind.SBP
+    assert fake_gateway.create_payment_calls[0].payment_method is PaymentMethodKind.SBP
+
+
+@pytest.mark.parametrize("methods", ["", "BANK_CARD,ALL"])
+async def test_checkout_refuses_a_method_the_shop_does_not_offer(
+    methods: str,
+    create_checkout_use_case: CreateCheckoutUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    _active_yookassa: None,
+    fake_gateway: _FakeGateway,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    await _set_yookassa_methods(gateway_repository, uow, methods)
+
+    with pytest.raises(ValidationError) as error:
+        await create_checkout_use_case(
+            actor, replace(_checkout_dto(actor, plan), payment_method=PaymentMethodKind.SBP)
+        )
+    assert error.value.code is ErrorCode.GATEWAY_NOT_AVAILABLE
+    assert fake_gateway.create_payment_calls == []
+
+
+async def test_checkout_refuses_a_method_for_another_gateway(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    fake_gateway: _FakeGateway,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    async with uow:
+        await gateway_repository.update_settings(
+            PaymentGatewayType.YOOMONEY, {"wallet_id": "4100", "secret_key": "s"}
+        )
+        await gateway_repository.set_active(PaymentGatewayType.YOOMONEY, True)
+
+    with pytest.raises(ValidationError) as error:
+        await create_checkout_use_case(
+            actor,
+            replace(
+                _checkout_dto(actor, plan),
+                gateway_type=PaymentGatewayType.YOOMONEY,
+                payment_method=PaymentMethodKind.SBP,
+            ),
+        )
+    assert error.value.code is ErrorCode.GATEWAY_NOT_AVAILABLE
+    assert fake_gateway.create_payment_calls == []
+
+
+async def test_checkout_without_a_method_goes_to_the_full_page_even_without_all(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    transaction_repository: TransactionRepository,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    # a cabinet a minor behind sends no method
+    await _set_yookassa_methods(gateway_repository, uow, "SBP")
+
+    result = await create_checkout_use_case(actor, _checkout_dto(actor, plan))
+
+    assert (await transaction_repository.get_by_id(result.order_id)).payment_method is None
+
+
+async def test_a_replacing_order_takes_the_newly_chosen_method(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    transaction_repository: TransactionRepository,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    _active_yookassa: None,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    await _set_yookassa_methods(gateway_repository, uow, "SBP,BANK_CARD")
+    first = await create_checkout_use_case(
+        actor, replace(_checkout_dto(actor, plan), payment_method=PaymentMethodKind.BANK_CARD)
+    )
+
+    second = await create_checkout_use_case(
+        actor,
+        replace(
+            _checkout_dto(actor, plan),
+            payment_method=PaymentMethodKind.SBP,
+            replaces_order_id=first.order_id,
+        ),
+    )
+
+    assert (await transaction_repository.get_by_id(second.order_id)).payment_method is (
+        PaymentMethodKind.SBP
+    )
+
+
+async def test_test_payment_sends_the_chosen_method(
+    gateway_repository: GatewayRepository,
+    transaction_repository: TransactionRepository,
+    pricing_repository: PricingRepository,
+    settings_repository: SettingsRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    fake_gateway: _FakeGateway,
+    _active_yookassa: None,
+) -> None:
+    await _set_yookassa_methods(gateway_repository, uow, "SBP")
+    owner = await user_repository.create(CreateUserDto(name="owner", role=Role.OWNER))
+    use_case = CreateTestPaymentUseCase(
+        gateway_repository,
+        transaction_repository,
+        pricing_repository,
+        settings_repository,
+        uow,
+        _FakeFactory(fake_gateway),
+        RecordingEventPublisher(),
+        FixedPaymentTexts(),
+    )
+
+    result = await use_case(
+        owner,
+        replace(_test_payment(PaymentGatewayType.YOOKASSA), payment_method=PaymentMethodKind.SBP),
+    )
+
+    order = await transaction_repository.get_by_id(result.order_id)
+    assert order.payment_method is PaymentMethodKind.SBP
+    with pytest.raises(ValidationError) as error:
+        await use_case(
+            owner,
+            replace(
+                _test_payment(PaymentGatewayType.YOOKASSA),
+                payment_method=PaymentMethodKind.BANK_CARD,
+            ),
+        )
+    assert error.value.code is ErrorCode.GATEWAY_NOT_AVAILABLE

@@ -154,6 +154,16 @@ class PurchaseChannel(UpperStrEnum):
     CABINET = auto()
 
 
+# a way to pay inside one gateway (YooKassa's SBP, card...), chosen before the redirect
+class PaymentMethodKind(UpperStrEnum):
+    SBP = auto()
+    BANK_CARD = auto()
+    SBERPAY = auto()
+    TPAY = auto()
+    ALFA_PAY = auto()
+    YOO_MONEY = auto()
+
+
 class LegalDocumentKind(UpperStrEnum):
     OFFER = auto()
     USER_AGREEMENT = auto()

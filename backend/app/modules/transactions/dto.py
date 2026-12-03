@@ -14,6 +14,7 @@ from app.core.enums import (
     FulfillmentHold,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     TransactionStatus,
@@ -53,14 +54,19 @@ class PriceQuote:
 class ListPaymentMethodsDto:
     # the bot or a Mini App session, where Telegram's payment rules apply
     in_telegram: bool
+    # the client sends a row's method at checkout; one that doesn't gets one row per gateway
+    split_methods: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
 class PaymentMethodDto:
     gateway_type: PaymentGatewayType
     currency: Currency
-    # gateway-name.<TYPE> in the customer's language, as the bot shows it
+    # gateway-name.<TYPE> in the customer's language, as the bot shows it;
+    # gateway-method-name.<METHOD|ALL> for a row of a gateway split into methods
     name: str
+    # None: the gateway's own page picks how to pay
+    method: Optional[PaymentMethodKind] = None
     requires_email: bool = False
     # False once the shop sends its own payment email: a customer's would be ignored
     asks_email: bool = True
@@ -82,6 +88,7 @@ class TransactionDto(BaseDto, TimestampMixin):
     gateway_type: Optional[PaymentGatewayType] = None
     external_payment_id: Optional[str] = None
     gateway_account: Optional[str] = None
+    payment_method: Optional[PaymentMethodKind] = None
     status: TransactionStatus = TransactionStatus.PENDING
     base_price: Decimal
     discount_percent: int = 0
@@ -131,6 +138,7 @@ class CreateTransactionDto:
     target_subscription_id: Optional[int]
     gateway_type: Optional[PaymentGatewayType]
     gateway_account: Optional[str] = None
+    payment_method: Optional[PaymentMethodKind] = None
     base_price: Decimal
     discount_percent: int
     discount_source: DiscountSource
@@ -183,6 +191,8 @@ class CreateCheckoutDto:
     gateway_type: Optional[PaymentGatewayType]
     # the bot or a Mini App session, where Telegram's payment rules apply
     in_telegram: bool
+    # a method of a gateway split into methods; None: the gateway's own page
+    payment_method: Optional[PaymentMethodKind] = None
     target_subscription_id: Optional[int] = None
     customer_email: Optional[str] = None
     # required for a LINK plan: the link's code is what grants access to it
@@ -227,6 +237,7 @@ class CreateTestPaymentDto:
     gateway_type: PaymentGatewayType
     # the channel whose shop is tested, where a gateway has one per channel
     channel: PurchaseChannel
+    payment_method: Optional[PaymentMethodKind] = None
 
 
 @dataclass(frozen=True, kw_only=True)

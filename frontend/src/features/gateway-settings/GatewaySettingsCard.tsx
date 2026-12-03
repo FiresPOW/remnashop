@@ -12,15 +12,18 @@ import {
   type Gateway,
   type GatewayChannels,
   type GatewayFieldSpec,
+  type PaymentMethodKind,
   type TestPaymentChannel,
   type TestPaymentStatus,
 } from "@entities/gateways/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
+import { allValues } from "@shared/lib/all-values";
 import { isHttpsUrl } from "@shared/lib/external-links";
 import { toast } from "@shared/lib/toast";
 import { Button } from "@shared/ui/Button";
 import { Collapse } from "@shared/ui/Collapse";
+import { FieldHint } from "@shared/ui/FieldHint";
 import { Field } from "@shared/ui/glass/Field";
 import { CopyInput, Input, PasswordInput } from "@shared/ui/glass/Input";
 import { Row } from "@shared/ui/glass/Row";
@@ -32,8 +35,9 @@ import { SelectDropdown } from "@shared/ui/SelectDropdown";
 
 import { ChannelTiles } from "./ChannelTiles";
 import { GATEWAY_DOCS_URLS } from "./docs-links";
-import { GATEWAY_LOGOS } from "./logos";
+import { GATEWAY_LOGOS, METHOD_LOGOS } from "./logos";
 import { inputModeFor, sanitizeFieldValue } from "./field-input";
+import { OrderedChoicesField } from "./OrderedChoicesField";
 import { PaygateGuideDialog } from "./PaygateGuideDialog";
 
 const CURRENCY_HINT_GATEWAYS = new Set([
@@ -54,6 +58,8 @@ const API_URL_HINT_GATEWAYS = new Set(["HELEKET"]);
 
 const TEST_PAYMENT_POLL_MS = 3000;
 
+const PAYMENT_METHOD_KINDS = allValues<PaymentMethodKind>()(["SBP", "BANK_CARD", "SBERPAY", "TPAY", "ALFA_PAY", "YOO_MONEY"]);
+
 interface GatewaySettingsCardProps {
   gateway: Gateway;
   fields: GatewayFieldSpec[];
@@ -70,12 +76,16 @@ export function GatewaySettingsCard({
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
+  // an ordered list's switch, until saved; by default on while the list holds anything
+  const [listsShown, setListsShown] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [channelsDraft, setChannelsDraft] = useState<GatewayChannels>({});
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
+  // null: the full payment page
+  const [testMethod, setTestMethod] = useState<PaymentMethodKind | null>(null);
 
   const label = t(`settings.gateways.types.${gateway.type}` as ParseKeys);
   // channels wait for Save too; the tiles and warnings show the draft
@@ -89,7 +99,9 @@ export function GatewaySettingsCard({
   const isShown = (field: GatewayFieldSpec) =>
     field.hidden_when === null || current(field.hidden_when.field) !== field.hidden_when.value;
   const flagFields = fields.filter((field) => field.kind === "boolean" && field.group === null && isShown(field));
-  const valueFields = fields.filter((field) => field.kind !== "boolean" && field.kind !== "choice");
+  const valueFields = fields.filter(
+    (field) => field.kind !== "boolean" && field.kind !== "choice" && field.kind !== "ordered_choices",
+  );
   // choices and values in catalog order, so a choice sits where its model declares it
   const ungroupedFields = fields.filter(
     (field) => field.kind !== "boolean" && field.group === null && field.hidden_when === null,
@@ -160,6 +172,7 @@ export function GatewaySettingsCard({
       if (settingsDirty) {
         onChanged(await updateGatewaySettings(gateway.type, changedValues));
         setValues({});
+        setListsShown({});
       }
       toast.success(t("common.saved"));
     } catch (err) {
@@ -216,7 +229,11 @@ export function GatewaySettingsCard({
     const tab = window.open("", "_blank");
     setIsTesting(true);
     try {
-      const { order_id, confirmation_url } = await createTestPayment(gateway.type, channel);
+      const { order_id, confirmation_url } = await createTestPayment(
+        gateway.type,
+        channel,
+        testMethod !== null && testMethods.includes(testMethod) ? testMethod : null,
+      );
       setTestOrderId(order_id);
       setTestStatus("PENDING");
       if (tab && confirmation_url && isHttpsUrl(confirmation_url)) {
@@ -234,8 +251,29 @@ export function GatewaySettingsCard({
     }
   };
 
+  // the saved methods a shop offers one by one, each checked against the shop's contract
+  const testMethods = (gateway.values.payment_methods ?? "")
+    .split(",")
+    .filter((value): value is PaymentMethodKind => PAYMENT_METHOD_KINDS.includes(value as PaymentMethodKind));
+  // a method taken off the list since it was picked: back to the full page
+  const testMethodShown = testMethod !== null && testMethods.includes(testMethod) ? testMethod : "";
   const testButton = canTest && (
     <>
+      {testMethods.length > 0 && (
+        <SelectDropdown
+          id={`gateway-${gateway.type}-test-method`}
+          value={testMethodShown}
+          options={["", ...testMethods].map((value) => ({
+            value,
+            label: t(`settings.gateways.choices.payment_methods.${value === "" ? "ALL" : value}` as ParseKeys),
+          }))}
+          placeholder={t("settings.gateways.testPaymentMethod")}
+          icon={SlidersHorizontal}
+          size="compact"
+          onChange={(value) => setTestMethod(testMethods.find((method) => method === value) ?? null)}
+          disabled={isTesting}
+        />
+      )}
       {testsPerChannel ? (
         <>
           <Button variant="glass" disabled={isTesting} onClick={() => void handleTestPayment("BOT")}>
@@ -312,6 +350,39 @@ export function GatewaySettingsCard({
       />
     </Field>
   );
+
+  const renderOrderedField = (field: GatewayFieldSpec) => {
+    const shown = listsShown[field.key] ?? current(field.key) !== "";
+    const toggle = (on: boolean) => {
+      setListsShown((prev) => ({ ...prev, [field.key]: on }));
+      // off: the gateway's one row; on again: what was saved
+      setDraft(field.key, on ? (gateway.values[field.key] ?? "") : "");
+    };
+    return (
+      <div key={field.key} className="flex flex-col gap-3">
+        <div className="flex items-center gap-3 pr-0.5">
+          <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-foreground">
+            {t(`settings.gateways.fields.${field.key}` as ParseKeys)}
+            <FieldHint text={t(`settings.gateways.flagHints.${field.key}` as ParseKeys)} />
+          </p>
+          <Switch checked={shown} onChange={toggle} disabled={!canUpdate} />
+        </div>
+        {/* wider than the fields: the rows reach out to a Row's insets, and a collapse clips */}
+        <div className="-mx-3.5">
+          <Collapse open={shown} className="px-3.5">
+            <OrderedChoicesField
+              options={field.options}
+              value={current(field.key)}
+              labelOf={(value) => t(`settings.gateways.choices.${field.key}.${value}` as ParseKeys)}
+              iconOf={(value) => METHOD_LOGOS[value] ?? logoUrl}
+              onChange={(value) => setDraft(field.key, value)}
+              disabled={!canUpdate}
+            />
+          </Collapse>
+        </div>
+      </div>
+    );
+  };
 
   const fieldHint = (field: GatewayFieldSpec) => {
     if (field.key === "currency" && CURRENCY_HINT_GATEWAYS.has(gateway.type)) {
@@ -404,7 +475,11 @@ export function GatewaySettingsCard({
             </Field>
           )}
           {otherUngroupedFields.map((field) =>
-            field.kind === "choice" ? renderChoiceField(field) : renderValueField(field),
+            field.kind === "choice"
+              ? renderChoiceField(field)
+              : field.kind === "ordered_choices"
+                ? renderOrderedField(field)
+                : renderValueField(field),
           )}
           {dependsOn !== undefined && (
             <LabeledDivider>{t(`settings.gateways.dependentGroups.${dependsOn}` as ParseKeys)}</LabeledDivider>

@@ -39,6 +39,8 @@ async def settle_verified_payment(
         await transaction_repository.remember_payment_method(
             order.id, payment.saved_payment_method_id, payment.payment_method_shop_id
         )
+        if payment.payment_method is not None:
+            await transaction_repository.fill_payment_method(order.id, payment.payment_method)
         if not current.is_test and await clear_late_payment(
             current,
             transaction_repository=transaction_repository,

@@ -29,6 +29,7 @@ from app.core.enums import (
     Currency,
     FulfillmentHold,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     TransactionStatus,
@@ -141,6 +142,7 @@ class TransactionRepository:
             gateway_type=row.gateway_type,
             external_payment_id=row.external_payment_id,
             gateway_account=row.gateway_account,
+            payment_method=row.payment_method,
             status=row.status,
             base_price=row.base_price,
             discount_percent=row.discount_percent,
@@ -190,6 +192,7 @@ class TransactionRepository:
             target_subscription_id=data.target_subscription_id,
             gateway_type=data.gateway_type,
             gateway_account=data.gateway_account,
+            payment_method=data.payment_method,
             base_price=data.base_price,
             discount_percent=data.discount_percent,
             plan_discount_percent=data.plan_discount_percent,
@@ -474,6 +477,14 @@ class TransactionRepository:
                 saved_payment_method_id=payment_method_id,
                 payment_method_shop_id=shop_id,
             )
+        )
+
+    async def fill_payment_method(self, order_id: int, method: PaymentMethodKind) -> None:
+        # a method chosen at checkout stays: it is what the customer picked
+        await self.session.execute(
+            update(Transaction)
+            .where(Transaction.id == order_id, Transaction.payment_method.is_(None))
+            .values(payment_method=method)
         )
 
     async def lock_status_by_idempotency_key(self, key: str) -> Optional[TransactionStatus]:

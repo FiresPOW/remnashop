@@ -56,6 +56,7 @@ from app.telegram.routers.purchase.handlers import (
     checkout_data,
     checkout_quoter,
     clear_recurring_choice,
+    method_name_key,
     plans_for,
     price_in,
     selected_plan,
@@ -303,11 +304,13 @@ async def method_getter(
         ),
         "methods": [
             {
-                "id": method["gateway_type"],
+                "id": method.get("id", method["gateway_type"]),
                 "label": label_with_icon(
                     runner,
                     "btn-purchase.method",
-                    gateway=runner.get(f"gateway-name.{method['gateway_type']}"),
+                    gateway=runner.get(
+                        method.get("name_key") or f"gateway-name.{method['gateway_type']}"
+                    ),
                     price=_price(data["prices"], method["currency"]),
                     currency_symbol=Currency(method["currency"]).symbol,
                 ),
@@ -411,9 +414,7 @@ async def confirm_getter(
             original_price=_original_price(data),
             currency_symbol=Currency(data["currency"]).symbol,
             # a free order has no method to name: the line drops
-            method=runner.get(f"gateway-name.{data['gateway_type']}")
-            if data["gateway_type"]
-            else "",
+            method=runner.get(method_name_key(data)) if data["gateway_type"] else "",
             type_notice=_type_notice(runner, purchase_type, data),
             plan_changed_notice=_plan_changed_notice(runner, plan, renewed) if plan else "",
             terms_notice=terms_notice,

@@ -1757,6 +1757,7 @@ export interface components {
             expected_price?: number | string | null;
             gateway_type?: components["schemas"]["PaymentGatewayType"] | null;
             legal_locale?: components["schemas"]["Locale"] | null;
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Code */
             plan_code?: string | null;
             /** Plan Id */
@@ -1874,6 +1875,7 @@ export interface components {
             /** @default BOT */
             channel?: components["schemas"]["PurchaseChannel"];
             gateway_type: components["schemas"]["PaymentGatewayType"];
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
         };
         /** CreatedApiTokenResponse */
         CreatedApiTokenResponse: {
@@ -2619,7 +2621,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "text" | "secret" | "number" | "boolean" | "url" | "choice";
+            kind: "text" | "secret" | "number" | "boolean" | "url" | "choice" | "ordered_choices";
             /** Options */
             options: string[];
             /** Required */
@@ -3589,6 +3591,7 @@ export interface components {
             gateway_type: components["schemas"]["PaymentGatewayType"] | null;
             /** Id */
             id: number;
+            payment_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Discount Percent */
             plan_discount_percent: number;
             /** Plan Icon Emoji Fallback */
@@ -3774,6 +3777,11 @@ export interface components {
          * @enum {string}
          */
         PaymentGatewayType: "TELEGRAM_STARS" | "YOOKASSA" | "YOOMONEY" | "VALUTIX" | "CRYPTOMUS" | "HELEKET" | "CRYPTOPAY" | "FREEKASSA" | "MULENPAY" | "PAYMASTER" | "PLATEGA" | "ROBOKASSA" | "URLPAY" | "WATA" | "ROLLYPAY" | "ANTILOPAY" | "PAYPALYCH" | "RIOPAY" | "AURAPAY" | "SEVERPAY" | "LAVA" | "CLOUDPAYMENTS" | "PAYPEAR" | "CISPAY" | "PAY_2328" | "RECRYPTO";
+        /**
+         * PaymentMethodKind
+         * @enum {string}
+         */
+        PaymentMethodKind: "SBP" | "BANK_CARD" | "SBERPAY" | "TPAY" | "ALFA_PAY" | "YOO_MONEY";
         /** PaymentMethodListResponse */
         PaymentMethodListResponse: {
             /** Items */
@@ -3787,6 +3795,7 @@ export interface components {
             asks_email: boolean;
             currency: components["schemas"]["Currency"];
             gateway_type: components["schemas"]["PaymentGatewayType"];
+            method: components["schemas"]["PaymentMethodKind"] | null;
             /** Name */
             name: string;
             /**
@@ -5938,6 +5947,7 @@ export interface components {
             is_test: boolean;
             /** Markup Percent */
             markup_percent: number;
+            payment_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Discount Percent */
             plan_discount_percent: number;
             /** Plan Id */

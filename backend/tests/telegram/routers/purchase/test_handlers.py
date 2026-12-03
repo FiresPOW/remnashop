@@ -15,6 +15,7 @@ from app.core.enums import (
     Currency,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PlanType,
     PurchaseChannel,
     PurchaseType,
@@ -46,6 +47,7 @@ from app.telegram.routers.purchase.handlers import (
     ORDER_ID_KEY,
     PAYMENT_URL_KEY,
     RENEW_INSTEAD_KEY,
+    checkout_data,
     checkout_error_key,
     on_confirm,
     on_email_input,
@@ -868,3 +870,51 @@ async def test_a_new_selection_replaces_the_order_this_window_created() -> None:
 
     assert create_checkout.await_args.args[1].replaces_order_id == 7
     assert manager.dialog_data[ORDER_ID_KEY] == 8
+
+
+_SBP_METHOD = PaymentMethodDto(
+    gateway_type=PaymentGatewayType.YOOKASSA,
+    currency=Currency.RUB,
+    name="SBP",
+    method=PaymentMethodKind.SBP,
+)
+_ALL_METHOD = PaymentMethodDto(
+    gateway_type=PaymentGatewayType.YOOKASSA, currency=Currency.RUB, name="All methods"
+)
+
+
+async def test_yookassa_methods_become_separate_choices() -> None:
+    manager = _manager(dialog_data={"plan_id": 10})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+
+    await select_duration(
+        manager, catalog_dto, 30, [_SBP_METHOD, _ALL_METHOD, _STARS_METHOD], _quote()
+    )
+
+    assert [
+        (m["id"], m["payment_method"], m["name_key"]) for m in manager.dialog_data["methods"]
+    ] == [
+        ("YOOKASSA.SBP", "SBP", "gateway-method-name.SBP"),
+        ("YOOKASSA", None, "gateway-method-name.ALL"),
+        ("TELEGRAM_STARS", None, "gateway-name.TELEGRAM_STARS"),
+    ]
+
+
+async def test_the_chosen_yookassa_method_reaches_the_checkout() -> None:
+    manager = _manager(dialog_data={"plan_id": 10})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+    await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _ALL_METHOD], _quote())
+    manager.dialog_data.update(purchase_type="NEW", duration_days=30, prices={"RUB": "199"})
+    manager.dialog_data[PAYMENT_URL_KEY] = "https://pay/all"
+
+    manager.item_id = "YOOKASSA.SBP"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+
+    assert PAYMENT_URL_KEY not in manager.dialog_data
+    assert manager.dialog_data["method_name_key"] == "gateway-method-name.SBP"
+    assert checkout_data(manager).payment_method is PaymentMethodKind.SBP
+
+    manager.item_id = "YOOKASSA"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+
+    assert checkout_data(manager).payment_method is None

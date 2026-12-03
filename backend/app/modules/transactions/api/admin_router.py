@@ -193,7 +193,12 @@ async def create_test_payment(
     actor: UserDto = Depends(require_admin_user),
 ) -> TestPaymentResponse:
     result = await use_case(
-        actor, CreateTestPaymentDto(gateway_type=payload.gateway_type, channel=payload.channel)
+        actor,
+        CreateTestPaymentDto(
+            gateway_type=payload.gateway_type,
+            channel=payload.channel,
+            payment_method=payload.payment_method,
+        ),
     )
     return TestPaymentResponse.model_validate(result, from_attributes=True)
 

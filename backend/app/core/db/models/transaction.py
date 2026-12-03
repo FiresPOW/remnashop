@@ -14,6 +14,7 @@ from app.core.enums import (
     DiscountSource,
     FulfillmentHold,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     TransactionStatus,
@@ -98,6 +99,8 @@ class Transaction(BaseSql, TimestampMixin):
     # the gateway's merchant account the payment was created in, where a gateway
     # has more than one (YooKassa's per-channel shops); None: its only or main one
     gateway_account: Mapped[Optional[str]] = mapped_column(String())
+    # chosen at checkout, or the one it was paid with when the gateway's own page chose
+    payment_method: Mapped[Optional[PaymentMethodKind]]
     status: Mapped[TransactionStatus] = mapped_column(
         default=TransactionStatus.PENDING, server_default="PENDING"
     )
