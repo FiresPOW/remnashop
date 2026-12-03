@@ -3262,6 +3262,7 @@
         "ntf-telegram": "Card fields",
         "gateway": "Gateways",
         "payment": "Payment description",
+        "recurring": "Auto-renewal",
         "platform": "Platforms",
         "time": "Time units"
       }
