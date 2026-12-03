@@ -12165,6 +12165,18 @@
         "title": "PaymentGatewayType",
         "type": "string"
       },
+      "PaymentMethodKind": {
+        "enum": [
+          "SBP",
+          "BANK_CARD",
+          "SBERPAY",
+          "TPAY",
+          "ALFA_PAY",
+          "YOO_MONEY"
+        ],
+        "title": "PaymentMethodKind",
+        "type": "string"
+      },
       "PaymentMethodListResponse": {
         "properties": {
           "items": {
@@ -12198,6 +12210,16 @@
           "gateway_type": {
             "$ref": "#/components/schemas/PaymentGatewayType"
           },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -12220,6 +12242,7 @@
         "required": [
           "gateway_type",
           "currency",
+          "method",
           "name",
           "requires_email",
           "asks_email",

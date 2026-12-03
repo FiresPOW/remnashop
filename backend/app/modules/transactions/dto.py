@@ -60,8 +60,11 @@ class ListPaymentMethodsDto:
 class PaymentMethodDto:
     gateway_type: PaymentGatewayType
     currency: Currency
-    # gateway-name.<TYPE> in the customer's language, as the bot shows it
+    # gateway-name.<TYPE> in the customer's language, as the bot shows it;
+    # gateway-method-name.<METHOD|ALL> for a row of a gateway split into methods
     name: str
+    # None: the gateway's own page picks how to pay
+    method: Optional[PaymentMethodKind] = None
     requires_email: bool = False
     # False once the shop sends its own payment email: a customer's would be ignored
     asks_email: bool = True

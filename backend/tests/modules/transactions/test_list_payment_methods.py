@@ -1,7 +1,13 @@
 import pytest
 
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Currency, Locale, PaymentGatewayType, TransactionStatus
+from app.core.enums import (
+    Currency,
+    Locale,
+    PaymentGatewayType,
+    PaymentMethodKind,
+    TransactionStatus,
+)
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.settings.dto import UpdateShopSettingsDto
 from app.modules.settings.repository import SettingsRepository
@@ -204,3 +210,45 @@ async def test_name_falls_back_to_the_gateway_type(
     use_case: ListPaymentMethodsUseCase, actor: UserDto, active_yookassa: None
 ) -> None:
     assert [m.name for m in await use_case(actor, _IN_CABINET)] == ["YOOKASSA"]
+
+
+async def test_yookassa_expands_into_its_configured_methods(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    translation_repository: TranslationRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+    active_stars: None,
+) -> None:
+    await _activate_yookassa(
+        gateway_repository, uow, payment_methods="SBP,BANK_CARD,ALL", payment_mode="both"
+    )
+    async with uow:
+        await translation_repository.seed_missing(Locale.EN, "gateway-method-name", "SBP", "SBP")
+        await translation_repository.seed_missing(
+            Locale.EN, "gateway-method-name", "ALL", "Other methods"
+        )
+
+    methods = await use_case(actor, _IN_CABINET)
+    yookassa = [m for m in methods if m.gateway_type is PaymentGatewayType.YOOKASSA]
+
+    assert [m.method for m in yookassa] == [
+        PaymentMethodKind.SBP,
+        PaymentMethodKind.BANK_CARD,
+        None,
+    ]
+    assert [m.name for m in yookassa] == ["SBP", "BANK_CARD", "Other methods"]
+    assert all(m.currency is Currency.RUB and m.recurring_available for m in yookassa)
+    # the rows of one gateway stay together, where the gateway itself stands
+    types = [m.gateway_type for m in methods]
+    first = types.index(PaymentGatewayType.YOOKASSA)
+    assert types[first : first + 3] == [PaymentGatewayType.YOOKASSA] * 3
+
+
+async def test_yookassa_without_methods_is_one_row(
+    use_case: ListPaymentMethodsUseCase, actor: UserDto, active_yookassa: None
+) -> None:
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert [(m.gateway_type, m.method) for m in methods] == [(PaymentGatewayType.YOOKASSA, None)]
+    assert methods[0].name == "YOOKASSA"

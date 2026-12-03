@@ -12,6 +12,7 @@ from app.core.enums import (
     FulfillmentHold,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     TransactionStatus,
@@ -251,6 +252,7 @@ class OwnTransactionListResponse(ResponseModel):
 class PaymentMethodResponse(ResponseModel):
     gateway_type: PaymentGatewayType
     currency: Currency
+    method: Optional[PaymentMethodKind]
     name: str
     requires_email: bool
     asks_email: bool

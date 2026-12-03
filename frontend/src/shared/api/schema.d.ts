@@ -3774,6 +3774,11 @@ export interface components {
          * @enum {string}
          */
         PaymentGatewayType: "TELEGRAM_STARS" | "YOOKASSA" | "YOOMONEY" | "VALUTIX" | "CRYPTOMUS" | "HELEKET" | "CRYPTOPAY" | "FREEKASSA" | "MULENPAY" | "PAYMASTER" | "PLATEGA" | "ROBOKASSA" | "URLPAY" | "WATA" | "ROLLYPAY" | "ANTILOPAY" | "PAYPALYCH" | "RIOPAY" | "AURAPAY" | "SEVERPAY" | "LAVA" | "CLOUDPAYMENTS" | "PAYPEAR" | "CISPAY" | "PAY_2328" | "RECRYPTO";
+        /**
+         * PaymentMethodKind
+         * @enum {string}
+         */
+        PaymentMethodKind: "SBP" | "BANK_CARD" | "SBERPAY" | "TPAY" | "ALFA_PAY" | "YOO_MONEY";
         /** PaymentMethodListResponse */
         PaymentMethodListResponse: {
             /** Items */
@@ -3787,6 +3792,7 @@ export interface components {
             asks_email: boolean;
             currency: components["schemas"]["Currency"];
             gateway_type: components["schemas"]["PaymentGatewayType"];
+            method: components["schemas"]["PaymentMethodKind"] | null;
             /** Name */
             name: string;
             /**
