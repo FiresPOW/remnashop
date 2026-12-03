@@ -12,6 +12,7 @@ import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Button } from "@shared/ui/Button";
 import { GLASS_DIALOG_FOOTER_CLASS } from "@shared/ui/classes";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
+import { AnimatedHeight } from "@shared/ui/glass/AnimatedHeight";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { IconCircle } from "@shared/ui/glass/IconCircle";
@@ -114,41 +115,45 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
               disabled={starting}
             />
           </div>
-          <div className="min-h-32 flex-1 space-y-2 overflow-y-auto p-4">
-            {objects.kind === "loading" && <Spinner size="card" />}
-            {objects.kind === "error" && (
-              <>
-                <ErrorState text={t("backups.restore.listError")} />
-                <Button variant="glass" onClick={reloadObjects}>{t("errors.retry")}</Button>
-              </>
-            )}
-            {objects.kind === "ready" && items.length === 0 && <EmptyState text={t("backups.restore.empty")} />}
-            {items.slice(0, limit).map((item) => {
-              const isSelected = selected?.key === item.key;
-              return (
-                <ListRow
-                  key={item.key}
-                  selected={isSelected}
-                  disabled={starting || stale}
-                  onClick={() => setSelected(item)}
-                  className={`flex min-w-0 items-center gap-3 transition-opacity ${stale ? "opacity-50" : ""}`}
-                >
-                  <IconCircle icon={KIND_ICON[listedKind]} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{item.key.split("/").at(-1)}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {formatDateTime(item.modified_at, i18n.language)} · {formatBytes(item.size_bytes, i18n.language)}
-                    </span>
-                  </span>
-                  {isSelected && <Check size={18} className="shrink-0 text-primary" />}
-                </ListRow>
-              );
-            })}
-            {items.length > limit && (
-              <LoadMoreButton onClick={() => setLimit((value) => value + DEFAULT_PAGE_SIZE)}
-                isLoading={false} shown={limit} total={items.length} />
-            )}
-            {error && <p className="break-words text-sm text-error">{error}</p>}
+          <div className="min-h-32 flex-1 overflow-y-auto p-4">
+            <AnimatedHeight>
+              <div className="space-y-2">
+                {objects.kind === "loading" && <Spinner size="card" />}
+                {objects.kind === "error" && (
+                  <>
+                    <ErrorState text={t("backups.restore.listError")} />
+                    <Button variant="glass" onClick={reloadObjects}>{t("errors.retry")}</Button>
+                  </>
+                )}
+                {objects.kind === "ready" && items.length === 0 && <EmptyState text={t("backups.restore.empty")} />}
+                {items.slice(0, limit).map((item) => {
+                  const isSelected = selected?.key === item.key;
+                  return (
+                    <ListRow
+                      key={item.key}
+                      selected={isSelected}
+                      disabled={starting || stale}
+                      onClick={() => setSelected(item)}
+                      className={`flex min-w-0 items-center gap-3 transition-opacity ${stale ? "opacity-50" : ""}`}
+                    >
+                      <IconCircle icon={KIND_ICON[listedKind]} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{item.key.split("/").at(-1)}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatDateTime(item.modified_at, i18n.language)} · {formatBytes(item.size_bytes, i18n.language)}
+                        </span>
+                      </span>
+                      {isSelected && <Check size={18} className="shrink-0 text-primary" />}
+                    </ListRow>
+                  );
+                })}
+                {items.length > limit && (
+                  <LoadMoreButton onClick={() => setLimit((value) => value + DEFAULT_PAGE_SIZE)}
+                    isLoading={false} shown={limit} total={items.length} />
+                )}
+                {error && <p className="break-words text-sm text-error">{error}</p>}
+              </div>
+            </AnimatedHeight>
           </div>
         </>
       )}
