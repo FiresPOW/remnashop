@@ -10,6 +10,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { GripVertical } from "lucide-react";
 import { useState } from "react";
 
+import { SectionRows } from "@shared/ui/glass/Section";
 import { Switch } from "@shared/ui/glass/Switch";
 
 interface OrderedChoicesFieldProps {
@@ -17,6 +18,7 @@ interface OrderedChoicesFieldProps {
   // the picked options, comma-separated, in order
   value: string;
   labelOf: (option: string) => string;
+  iconOf?: (option: string) => string | undefined;
   onChange: (value: string) => void;
   disabled: boolean;
 }
@@ -24,22 +26,25 @@ interface OrderedChoicesFieldProps {
 interface ChoiceRowProps {
   option: string;
   label: string;
+  icon: string | undefined;
   checked: boolean;
   onToggle: (checked: boolean) => void;
   disabled: boolean;
 }
 
-function ChoiceRow({ option, label, checked, onToggle, disabled }: ChoiceRowProps) {
+function ChoiceRow({ option, label, icon, checked, onToggle, disabled }: ChoiceRowProps) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: option,
     disabled,
   });
 
   return (
+    // a Row's geometry (60px pill, the handle 14px in, the switch 16px), set 14px past the fields
+    // so the handle and the switch line up with the field's label and the switches above
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex min-h-12 items-center gap-3 rounded-full pl-2 pr-3 ${isDragging ? "glass-control relative z-10" : ""}`}
+      className={`-mx-3.5 flex min-h-15 items-center gap-3 rounded-full pl-3.5 pr-4 ${isDragging ? "glass-control relative z-10" : ""}`}
     >
       {disabled ? (
         <span className="size-8 shrink-0" />
@@ -54,6 +59,7 @@ function ChoiceRow({ option, label, checked, onToggle, disabled }: ChoiceRowProp
           <GripVertical className="size-4" />
         </button>
       )}
+      {icon && <img src={icon} alt="" className={`size-5 shrink-0 object-contain ${checked ? "" : "opacity-50"}`} />}
       <span className={`min-w-0 flex-1 truncate text-sm ${checked ? "text-foreground" : "text-muted-foreground"}`}>
         {label}
       </span>
@@ -64,7 +70,7 @@ function ChoiceRow({ option, label, checked, onToggle, disabled }: ChoiceRowProp
 
 const split = (value: string) => value.split(",").filter((item) => item !== "");
 
-export function OrderedChoicesField({ options, value, labelOf, onChange, disabled }: OrderedChoicesFieldProps) {
+export function OrderedChoicesField({ options, value, labelOf, iconOf, onChange, disabled }: OrderedChoicesFieldProps) {
   const picked = split(value);
   // picked ones first, as saved; the rest keep their place while the form is open
   const [order, setOrder] = useState(() => [
@@ -90,18 +96,19 @@ export function OrderedChoicesField({ options, value, labelOf, onChange, disable
   return (
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
       <SortableContext items={order} strategy={verticalListSortingStrategy}>
-        <div className="flex flex-col gap-1">
+        <SectionRows flush>
           {order.map((option) => (
             <ChoiceRow
               key={option}
               option={option}
               label={labelOf(option)}
+              icon={iconOf?.(option)}
               checked={picked.includes(option)}
               onToggle={(checked) => toggle(option, checked)}
               disabled={disabled}
             />
           ))}
-        </div>
+        </SectionRows>
       </SortableContext>
     </DndContext>
   );

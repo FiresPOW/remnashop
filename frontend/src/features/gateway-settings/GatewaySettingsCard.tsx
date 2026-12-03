@@ -23,6 +23,7 @@ import { isHttpsUrl } from "@shared/lib/external-links";
 import { toast } from "@shared/lib/toast";
 import { Button } from "@shared/ui/Button";
 import { Collapse } from "@shared/ui/Collapse";
+import { FieldHint } from "@shared/ui/FieldHint";
 import { Field } from "@shared/ui/glass/Field";
 import { CopyInput, Input, PasswordInput } from "@shared/ui/glass/Input";
 import { Row } from "@shared/ui/glass/Row";
@@ -34,7 +35,7 @@ import { SelectDropdown } from "@shared/ui/SelectDropdown";
 
 import { ChannelTiles } from "./ChannelTiles";
 import { GATEWAY_DOCS_URLS } from "./docs-links";
-import { GATEWAY_LOGOS } from "./logos";
+import { GATEWAY_LOGOS, METHOD_LOGOS } from "./logos";
 import { inputModeFor, sanitizeFieldValue } from "./field-input";
 import { OrderedChoicesField } from "./OrderedChoicesField";
 import { PaygateGuideDialog } from "./PaygateGuideDialog";
@@ -75,6 +76,8 @@ export function GatewaySettingsCard({
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [values, setValues] = useState<Record<string, string>>({});
+  // an ordered list's switch, until saved; by default on while the list holds anything
+  const [listsShown, setListsShown] = useState<Record<string, boolean>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [channelsDraft, setChannelsDraft] = useState<GatewayChannels>({});
@@ -169,6 +172,7 @@ export function GatewaySettingsCard({
       if (settingsDirty) {
         onChanged(await updateGatewaySettings(gateway.type, changedValues));
         setValues({});
+        setListsShown({});
       }
       toast.success(t("common.saved"));
     } catch (err) {
@@ -347,21 +351,38 @@ export function GatewaySettingsCard({
     </Field>
   );
 
-  const renderOrderedField = (field: GatewayFieldSpec) => (
-    <Field
-      key={field.key}
-      label={t(`settings.gateways.fields.${field.key}` as ParseKeys)}
-      info={t(`settings.gateways.flagHints.${field.key}` as ParseKeys)}
-    >
-      <OrderedChoicesField
-        options={field.options}
-        value={current(field.key)}
-        labelOf={(value) => t(`settings.gateways.choices.${field.key}.${value}` as ParseKeys)}
-        onChange={(value) => setDraft(field.key, value)}
-        disabled={!canUpdate}
-      />
-    </Field>
-  );
+  const renderOrderedField = (field: GatewayFieldSpec) => {
+    const shown = listsShown[field.key] ?? current(field.key) !== "";
+    const toggle = (on: boolean) => {
+      setListsShown((prev) => ({ ...prev, [field.key]: on }));
+      // off: the gateway's one row; on again: what was saved
+      setDraft(field.key, on ? (gateway.values[field.key] ?? "") : "");
+    };
+    return (
+      <div key={field.key} className="flex flex-col gap-3">
+        <div className="flex items-center gap-3 pr-0.5">
+          <p className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium text-foreground">
+            {t(`settings.gateways.fields.${field.key}` as ParseKeys)}
+            <FieldHint text={t(`settings.gateways.flagHints.${field.key}` as ParseKeys)} />
+          </p>
+          <Switch checked={shown} onChange={toggle} disabled={!canUpdate} />
+        </div>
+        {/* wider than the fields: the rows reach out to a Row's insets, and a collapse clips */}
+        <div className="-mx-3.5">
+          <Collapse open={shown} className="px-3.5">
+            <OrderedChoicesField
+              options={field.options}
+              value={current(field.key)}
+              labelOf={(value) => t(`settings.gateways.choices.${field.key}.${value}` as ParseKeys)}
+              iconOf={(value) => METHOD_LOGOS[value] ?? logoUrl}
+              onChange={(value) => setDraft(field.key, value)}
+              disabled={!canUpdate}
+            />
+          </Collapse>
+        </div>
+      </div>
+    );
+  };
 
   const fieldHint = (field: GatewayFieldSpec) => {
     if (field.key === "currency" && CURRENCY_HINT_GATEWAYS.has(gateway.type)) {
