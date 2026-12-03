@@ -281,3 +281,20 @@ async def test_a_client_that_does_not_ask_for_methods_gets_one_yookassa_row(
     assert [(m.gateway_type, m.method, m.name) for m in methods] == [
         (PaymentGatewayType.YOOKASSA, None, "YOOKASSA")
     ]
+
+
+async def test_name_drops_a_premium_emoji_set_for_the_bot(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    translation_repository: TranslationRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="SBP")
+    async with uow:
+        await translation_repository.seed_missing(
+            Locale.EN, "gateway-method-name", "SBP", "[💳](emoji:5425004029442798024) SBP"
+        )
+
+    # the cabinet shows the method's logo in its place
+    assert [m.name for m in await use_case(actor, _IN_CABINET)] == ["SBP"]

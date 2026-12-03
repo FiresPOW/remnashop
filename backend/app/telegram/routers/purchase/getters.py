@@ -16,6 +16,7 @@ from app.core.enums import (
     PurchaseType,
 )
 from app.core.exceptions import AppError
+from app.core.utils.telegram_text import plain_to_html
 from app.modules.legal import ListVisibleLegalDocumentsUseCase
 from app.modules.recurring_payments import (
     GetCheckoutRecurringTermsUseCase,
@@ -414,7 +415,9 @@ async def confirm_getter(
             original_price=_original_price(data),
             currency_symbol=Currency(data["currency"]).symbol,
             # a free order has no method to name: the line drops
-            method=runner.get(method_name_key(data)) if data["gateway_type"] else "",
+            method=TrustedHtml(plain_to_html(runner.get(method_name_key(data))))
+            if data["gateway_type"]
+            else "",
             type_notice=_type_notice(runner, purchase_type, data),
             plan_changed_notice=_plan_changed_notice(runner, plan, renewed) if plan else "",
             terms_notice=terms_notice,
