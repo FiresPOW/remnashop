@@ -14,6 +14,7 @@ from app.core.enums import (
     FulfillmentHold,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     TransactionStatus,
@@ -82,6 +83,7 @@ class TransactionDto(BaseDto, TimestampMixin):
     gateway_type: Optional[PaymentGatewayType] = None
     external_payment_id: Optional[str] = None
     gateway_account: Optional[str] = None
+    payment_method: Optional[PaymentMethodKind] = None
     status: TransactionStatus = TransactionStatus.PENDING
     base_price: Decimal
     discount_percent: int = 0
@@ -131,6 +133,7 @@ class CreateTransactionDto:
     target_subscription_id: Optional[int]
     gateway_type: Optional[PaymentGatewayType]
     gateway_account: Optional[str] = None
+    payment_method: Optional[PaymentMethodKind] = None
     base_price: Decimal
     discount_percent: int
     discount_source: DiscountSource

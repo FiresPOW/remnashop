@@ -12,6 +12,7 @@ from app.core.enums import (
     Currency,
     DiscountSource,
     PaymentGatewayType,
+    PaymentMethodKind,
     PromocodeRewardType,
     PurchaseChannel,
     PurchaseType,
@@ -67,6 +68,25 @@ async def test_create_and_get_by_id(
     assert fetched.final_price == Decimal("500")
     assert fetched.plan_snapshot.plan_id == plan_id
     assert fetched.plan_snapshot.name == "Basic"
+
+
+async def test_create_stores_payment_method(
+    transaction_repository: TransactionRepository, uow: UnitOfWork, user_id: int, plan_id: int
+) -> None:
+    async with uow:
+        chosen = await transaction_repository.create(
+            replace(
+                _order_dto(user_id=user_id, plan_id=plan_id, idempotency_key="key-sbp"),
+                payment_method=PaymentMethodKind.SBP,
+            )
+        )
+        plain = await transaction_repository.create(
+            _order_dto(user_id=user_id, plan_id=plan_id, idempotency_key="key-plain")
+        )
+
+    fetched = await transaction_repository.get_by_id(chosen.id)
+    assert fetched.payment_method is PaymentMethodKind.SBP
+    assert (await transaction_repository.get_by_id(plain.id)).payment_method is None
 
 
 async def test_plan_deletion_nulls_plan_id_but_keeps_the_snapshot(
