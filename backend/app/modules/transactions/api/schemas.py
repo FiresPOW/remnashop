@@ -91,6 +91,8 @@ class TransactionResponse(ResponseModel):
     channel: PurchaseChannel
     target_subscription_id: Optional[int]
     gateway_type: Optional[PaymentGatewayType]  # None: a free order
+    # chosen at checkout, or the one paid with when the gateway's page chose
+    payment_method: Optional[PaymentMethodKind]
     external_payment_id: Optional[str]
     status: TransactionStatus
     base_price: Decimal
@@ -211,6 +213,7 @@ class OwnTransactionResponse(ResponseModel):
     currency: Currency
     purchase_type: PurchaseType
     gateway_type: Optional[PaymentGatewayType]  # None: a free order
+    payment_method: Optional[PaymentMethodKind]
     plan_name: str
     plan_icon_emoji_id: Optional[str]
     plan_icon_emoji_fallback: Optional[str]
@@ -235,6 +238,7 @@ class OwnTransactionResponse(ResponseModel):
             currency=order.currency,
             purchase_type=order.purchase_type,
             gateway_type=order.gateway_type,
+            payment_method=order.payment_method,
             plan_name=order.plan_snapshot.display_name(locale),
             plan_icon_emoji_id=order.plan_snapshot.icon_emoji_id,
             plan_icon_emoji_fallback=order.plan_snapshot.icon_emoji_fallback,

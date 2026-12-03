@@ -11688,6 +11688,16 @@
             "title": "Id",
             "type": "integer"
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -11752,6 +11762,7 @@
           "currency",
           "purchase_type",
           "gateway_type",
+          "payment_method",
           "plan_name",
           "plan_icon_emoji_id",
           "plan_icon_emoji_fallback",
@@ -19417,6 +19428,16 @@
             "title": "Markup Percent",
             "type": "integer"
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -19495,6 +19516,7 @@
           "channel",
           "target_subscription_id",
           "gateway_type",
+          "payment_method",
           "external_payment_id",
           "status",
           "base_price",

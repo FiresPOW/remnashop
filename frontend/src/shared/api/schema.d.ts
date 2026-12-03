@@ -3591,6 +3591,7 @@ export interface components {
             gateway_type: components["schemas"]["PaymentGatewayType"] | null;
             /** Id */
             id: number;
+            payment_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Discount Percent */
             plan_discount_percent: number;
             /** Plan Icon Emoji Fallback */
@@ -5946,6 +5947,7 @@ export interface components {
             is_test: boolean;
             /** Markup Percent */
             markup_percent: number;
+            payment_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Discount Percent */
             plan_discount_percent: number;
             /** Plan Id */

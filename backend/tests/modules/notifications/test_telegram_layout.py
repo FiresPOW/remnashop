@@ -14,6 +14,7 @@ from app.core.enums import (
     Currency,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PromocodeRewardType,
     SubscriptionStatus,
 )
@@ -440,3 +441,28 @@ def test_a_change_from_a_panel_import_shows_no_old_term() -> None:
     )
 
     assert "• <b>Длительность</b>: 30 дней</blockquote>" in card
+
+
+def test_payment_card_names_the_method_the_order_was_paid_with() -> None:
+    renderer = _renderer(Locale.RU)
+    data = _data()
+    assert data.order is not None
+    paid = data.order.model_copy(update={"payment_method": PaymentMethodKind.SBP})
+    args = notification_args(_PAYLOAD, "185.12.44.7", Locale.EN)
+    title, body = renderer.render(Locale.RU, "SubscriptionPurchasedEvent", args)
+
+    card = build_telegram_card(
+        renderer,
+        Locale.RU,
+        event_type="SubscriptionPurchasedEvent",
+        payload=_PAYLOAD,
+        args=args,
+        data=replace(data, order=paid),
+        build=_BUILD,
+        title=title,
+        body=body,
+        notes="",
+    )
+
+    assert "• <b>Способ оплаты</b>: YooKassa · СБП\n" in card
+    assert not renderer.missing

@@ -34,6 +34,7 @@ import { ChannelTiles } from "./ChannelTiles";
 import { GATEWAY_DOCS_URLS } from "./docs-links";
 import { GATEWAY_LOGOS } from "./logos";
 import { inputModeFor, sanitizeFieldValue } from "./field-input";
+import { OrderedChoicesField } from "./OrderedChoicesField";
 import { PaygateGuideDialog } from "./PaygateGuideDialog";
 
 const CURRENCY_HINT_GATEWAYS = new Set([
@@ -89,7 +90,9 @@ export function GatewaySettingsCard({
   const isShown = (field: GatewayFieldSpec) =>
     field.hidden_when === null || current(field.hidden_when.field) !== field.hidden_when.value;
   const flagFields = fields.filter((field) => field.kind === "boolean" && field.group === null && isShown(field));
-  const valueFields = fields.filter((field) => field.kind !== "boolean" && field.kind !== "choice");
+  const valueFields = fields.filter(
+    (field) => field.kind !== "boolean" && field.kind !== "choice" && field.kind !== "ordered_choices",
+  );
   // choices and values in catalog order, so a choice sits where its model declares it
   const ungroupedFields = fields.filter(
     (field) => field.kind !== "boolean" && field.group === null && field.hidden_when === null,
@@ -313,6 +316,22 @@ export function GatewaySettingsCard({
     </Field>
   );
 
+  const renderOrderedField = (field: GatewayFieldSpec) => (
+    <Field
+      key={field.key}
+      label={t(`settings.gateways.fields.${field.key}` as ParseKeys)}
+      info={t(`settings.gateways.flagHints.${field.key}` as ParseKeys)}
+    >
+      <OrderedChoicesField
+        options={field.options}
+        value={current(field.key)}
+        labelOf={(value) => t(`settings.gateways.choices.${field.key}.${value}` as ParseKeys)}
+        onChange={(value) => setDraft(field.key, value)}
+        disabled={!canUpdate}
+      />
+    </Field>
+  );
+
   const fieldHint = (field: GatewayFieldSpec) => {
     if (field.key === "currency" && CURRENCY_HINT_GATEWAYS.has(gateway.type)) {
       return t(`settings.gateways.currencyHints.${gateway.type}` as ParseKeys);
@@ -404,7 +423,11 @@ export function GatewaySettingsCard({
             </Field>
           )}
           {otherUngroupedFields.map((field) =>
-            field.kind === "choice" ? renderChoiceField(field) : renderValueField(field),
+            field.kind === "choice"
+              ? renderChoiceField(field)
+              : field.kind === "ordered_choices"
+                ? renderOrderedField(field)
+                : renderValueField(field),
           )}
           {dependsOn !== undefined && (
             <LabeledDivider>{t(`settings.gateways.dependentGroups.${dependsOn}` as ParseKeys)}</LabeledDivider>

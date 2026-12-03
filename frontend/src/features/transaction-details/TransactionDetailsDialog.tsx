@@ -96,7 +96,9 @@ function TransactionDetailsDialogBody({
   const canCheckPayment = permissions.includes("TRANSACTIONS_PAYMENT_CHECK") && canCheckTransactionPayment(order);
   const money = (amount: string) => formatMoney(amount, order.currency, i18n.language, true);
   const symbol = currencySymbol(order.currency);
-  const gatewayLabel = transactionGatewayLabel(order.gateway_type, t);
+  const gatewayLabel = order.payment_method
+    ? `${transactionGatewayLabel(order.gateway_type, t)} · ${t(`settings.gateways.choices.payment_methods.${order.payment_method}`)}`
+    : transactionGatewayLabel(order.gateway_type, t);
   const statusLabel = t(`transactions.status.${order.status}`);
   const none = t("common.none");
 
