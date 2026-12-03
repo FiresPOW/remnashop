@@ -223,6 +223,20 @@ def test_changed_template_renders(locale: Locale, event_type: str) -> None:
         ),
         (
             Locale.RU,
+            "SubscriptionTrafficLimitedEvent",
+            {"is_trial": "yes", "traffic_strategy": "DAY", "reset_at": "04.12.2026 00:00"},
+            "Ваш трафик израсходован. Он восстановится 04.12.2026 00:00. Вы также можете "
+            "оформить подписку, чтобы пользоваться сервисом без ограничений.",
+        ),
+        (
+            Locale.RU,
+            "SubscriptionTrafficLimitedEvent",
+            {"is_trial": "no", "traffic_strategy": "DAY", "reset_at": "04.12.2026 00:00"},
+            "Ваш трафик израсходован. "
+            "Он восстановится 04.12.2026 00:00, или продлите подписку, чтобы сбросить его сейчас.",
+        ),
+        (
+            Locale.RU,
             "TorrentBlockerReportEvent",
             {"block_unit": "minute", "block_span": 30},
             "Мы заметили торрент-трафик через VPN. Торренты запрещены правилами сервиса, "

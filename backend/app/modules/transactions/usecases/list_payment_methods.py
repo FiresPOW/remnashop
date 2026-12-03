@@ -5,7 +5,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Locale, PaymentGatewayType, PaymentMethodKind
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
-from app.core.utils.telegram_text import premium_emoji_glyphs
+from app.core.utils.telegram_text import PREMIUM_EMOJI_RE
 from app.modules.gateways import (
     REQUIRE_PAID_PURCHASE_FIELD_KEY,
     YOOKASSA_ALL_METHODS,
@@ -104,8 +104,10 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
         # the customer's language wins; the default fills what it leaves blank
         for locale in (default_locale, language):
             for entry in entries:
-                if entry.locale is locale and entry.value.strip():
-                    names[entry.attribute_id] = premium_emoji_glyphs(entry.value)
+                # a premium emoji is the bot's icon: the cabinet shows the method's logo
+                name = PREMIUM_EMOJI_RE.sub("", entry.value).strip()
+                if entry.locale is locale and name:
+                    names[entry.attribute_id] = name
         return names
 
 
