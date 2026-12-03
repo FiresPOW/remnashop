@@ -138,10 +138,10 @@ export function S3RestoreDialog({ onClose }: { onClose: () => void }) {
                     >
                       <IconCircle icon={KIND_ICON[listedKind]} />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium">{item.key.split("/").at(-1)}</span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="block text-sm font-medium">
                           {formatDateTime(item.modified_at, i18n.language)} · {formatBytes(item.size_bytes, i18n.language)}
                         </span>
+                        <span className="block truncate font-mono text-xs text-muted-foreground">{item.key.split("/").at(-1)}</span>
                       </span>
                       {isSelected && <Check size={18} className="shrink-0 text-primary" />}
                     </ListRow>
