@@ -11,7 +11,7 @@ import pytest
 
 from app.core.enums import PaymentGatewayType, TransactionStatus
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import PaymentGatewayError, ValidationError
+from app.core.exceptions import ConflictError, PaymentGatewayError, ValidationError
 from app.modules.gateways import is_gateway_configured
 from app.modules.gateways.field_catalog import (
     GATEWAY_FIELD_CATALOG,
@@ -696,3 +696,129 @@ def test_a_saved_card_is_charged_only_while_its_shop_takes_payments(
     settings: dict[str, str], account: str, takes: bool
 ) -> None:
     assert YooKassaGateway.shop_takes_payments(settings, account) is takes
+
+
+def _refund(**overrides: object) -> dict[str, object]:
+    refund: dict[str, object] = {
+        "id": "rf-1",
+        "status": "succeeded",
+        "payment_id": "yk-1",
+        "amount": {"value": "500.00", "currency": "RUB"},
+    }
+    refund.update(overrides)
+    return refund
+
+
+def _refund_api(
+    refund: dict[str, object],
+    *,
+    canceled: int = 0,
+    listed: Optional[list[dict[str, object]]] = None,
+    status_code: int = 200,
+) -> HttpRecorder:
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.method == "GET":
+            items = [_refund(id=f"rf-c{n}", status="canceled") for n in range(canceled)]
+            return httpx.Response(200, json={"type": "list", "items": items + (listed or [])})
+        return httpx.Response(status_code, json=refund)
+
+    return HttpRecorder(respond)
+
+
+async def test_refund_returns_the_whole_payment_under_a_key_of_the_order() -> None:
+    http = _refund_api(_refund())
+
+    done = await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1"))
+
+    assert done is True
+    listed, created = http.requests
+    assert listed.url.path == "/v3/refunds"
+    assert listed.url.params["payment_id"] == "yk-1"
+    assert created.url == "https://api.yookassa.ru/v3/refunds"
+    assert created.headers["Idempotence-Key"] == f"refund-{ORDER_REF}-0"
+    assert http.last_json() == {
+        "payment_id": "yk-1",
+        "amount": {"value": "500.00", "currency": "RUB"},
+    }
+
+
+async def test_a_refund_after_declined_ones_takes_a_new_key() -> None:
+    http = _refund_api(_refund(), canceled=2)
+
+    await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1"))
+
+    assert http.last.headers["Idempotence-Key"] == f"refund-{ORDER_REF}-2"
+
+
+async def test_refund_still_processing_is_not_done() -> None:
+    http = _refund_api(_refund(status="pending"))
+
+    assert await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1")) is False
+
+
+async def test_a_declined_refund_is_a_conflict() -> None:
+    http = _refund_api(
+        _refund(
+            status="canceled",
+            cancellation_details={"party": "yoo_money", "reason": "insufficient_funds"},
+        )
+    )
+
+    with pytest.raises(ConflictError) as error:
+        await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1"))
+
+    assert error.value.code is ErrorCode.TRANSACTION_REFUND_DECLINED
+    assert "insufficient_funds" in str(error.value)
+
+
+@pytest.mark.parametrize(("status_code", "outcome"), [(400, "refused"), (500, "outcome unknown")])
+async def test_a_failed_refund_request_keeps_the_body_out(status_code: int, outcome: str) -> None:
+    http = _refund_api({"description": "secret detail"}, status_code=status_code)
+
+    with pytest.raises(PaymentGatewayError) as error:
+        await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1"))
+
+    assert str(error.value) == f"YooKassa refund {outcome}: HTTP {status_code}"
+
+
+async def test_refund_of_another_payment_is_refused() -> None:
+    http = _refund_api(_refund(payment_id="yk-2"))
+
+    with pytest.raises(PaymentGatewayError):
+        await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1"))
+
+
+async def test_refund_through_the_relay_goes_to_its_mirror() -> None:
+    http = _refund_api(_refund())
+    gateway = YooKassaGateway(
+        settings=_RELAY_SETTINGS, webhook_url=WEBHOOK_URL, return_url=RETURN_URL, http=http.client
+    )
+
+    await gateway.refund(make_order(external_payment_id="yk-1", gateway_account=RELAY_ACCOUNT))
+
+    listed, created = http.requests
+    assert listed.url.path == "/agg/v1/refunds"
+    assert created.url == "https://agg.example/agg/v1/refunds"
+    assert created.headers["Idempotence-Key"] == f"refund-{ORDER_REF}-0"
+
+
+@pytest.mark.parametrize(("status", "done"), [("succeeded", True), ("pending", False)])
+async def test_a_refund_already_at_yookassa_is_reported_without_a_new_one(
+    status: str, done: bool
+) -> None:
+    http = _refund_api(_refund(), listed=[_refund(status=status)])
+
+    result = await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1"))
+
+    assert result is done
+    assert [request.method for request in http.requests] == ["GET"]
+
+
+async def test_a_partly_refunded_payment_is_not_refunded_again() -> None:
+    http = _refund_api(_refund(), listed=[_refund(amount={"value": "100.00", "currency": "RUB"})])
+
+    with pytest.raises(ConflictError) as error:
+        await _gateway(http=http.client).refund(make_order(external_payment_id="yk-1"))
+
+    assert error.value.code is ErrorCode.TRANSACTION_NOT_REFUNDABLE
+    assert [request.method for request in http.requests] == ["GET"]

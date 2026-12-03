@@ -1,4 +1,5 @@
-from typing import Final, Optional, cast
+from collections.abc import Awaitable
+from typing import Final, Optional, TypeVar, cast
 
 from loguru import logger
 from redis.asyncio import Redis
@@ -15,7 +16,12 @@ from app.core.utils.lock import cron_lock
 from app.modules.gateways import GatewayRepository
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions import PurchaseRollbackDto, PurchaseRollbackService
-from app.modules.transactions.dto import RefundResultDto, RefundTransactionDto, TransactionDto
+from app.modules.transactions.dto import (
+    RefundRefusal,
+    RefundResultDto,
+    RefundTransactionDto,
+    TransactionDto,
+)
 from app.modules.transactions.events import (
     TransactionRefundedEvent,
     TransactionRefundedManuallyEvent,
@@ -25,6 +31,7 @@ from app.modules.transactions.gateways.telegram_stars import (
     TelegramStarsGateway,
     with_bot_settings,
 )
+from app.modules.transactions.gateways.yookassa import YooKassaGateway
 from app.modules.transactions.ports import RecurringOrderHooks
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.transactions.usecases._refund import refund_refusal, rollback_input
@@ -32,6 +39,8 @@ from app.modules.transactions.visibility import visible_transaction
 from app.modules.users import UserDto, UserRepository
 
 _LOCK_TTL_S: Final[int] = 60
+
+T = TypeVar("T")
 
 
 def _not_refundable(order_id: int, reason: str) -> ConflictError:
@@ -84,39 +93,50 @@ class RefundTransactionUseCase(UseCase[RefundTransactionDto, RefundResultDto]):
                 bot_settings = await self._settings_repository.get_bot_settings()
                 token = bot_settings.token
                 reason = refund_refusal(order, payer, token is not None)
-                charge_id = order.external_payment_id
-                if reason is not None or payer is None or payer.telegram_id is None:
-                    raise _not_refundable(order.id, reason or "no_telegram_id")
-                if charge_id is None:
-                    raise _not_refundable(order.id, "no_charge_id")
-                if token is None:
-                    raise _not_refundable(order.id, "bot_not_configured")
+                if reason is not None or payer is None:
+                    raise _not_refundable(order.id, reason or RefundRefusal.NO_PAYER)
+                in_stars = order.gateway_type is PaymentGatewayType.TELEGRAM_STARS
+                gateway_type = (
+                    PaymentGatewayType.TELEGRAM_STARS if in_stars else PaymentGatewayType.YOOKASSA
+                )
                 if data.rollback_subscription:
                     rollback = await rollback_input(self._transaction_repository, order)
-                gateway_settings = with_bot_settings(
-                    await self._gateway_repository.get_raw_settings(
-                        PaymentGatewayType.TELEGRAM_STARS
-                    ),
-                    token.get_secret_value(),
-                    bot_settings.proxy,
-                )
+                gateway_settings = await self._gateway_repository.get_raw_settings(gateway_type)
 
             if rollback is not None:
                 await self._assert_rollback_available(rollback)
-            await self._refund_and_record(
-                actor, data, order, payer, payer.telegram_id, gateway_settings, charge_id
-            )
+            if in_stars:
+                if token is None or payer.telegram_id is None or not order.external_payment_id:
+                    raise _not_refundable(order.id, "stars_refusal")
+                gateway_settings = with_bot_settings(
+                    gateway_settings, token.get_secret_value(), bot_settings.proxy
+                )
+                await self._refund_in_telegram(
+                    actor,
+                    data,
+                    order,
+                    payer,
+                    payer.telegram_id,
+                    gateway_settings,
+                    order.external_payment_id,
+                )
+                done = True
+            else:
+                done = await self._refund_in_yookassa(actor, data, order, payer, gateway_settings)
 
         rollback_failed = False
-        if rollback is not None:
-            # an order paid while Telegram was answering changes what may be rolled back
+        # a refund YooKassa is still processing may yet be declined: the subscription stays
+        if rollback is not None and done:
+            # an order paid while the provider was answering changes what may be rolled back
             async with self._uow:
                 rollback = await rollback_input(self._transaction_repository, order)
             rollback_failed = not await self._roll_back(actor, order.id, rollback)
         async with self._uow:
             order = await self._transaction_repository.get_by_id(order.id)
         return RefundResultDto(
-            transaction=visible_transaction(actor, order, payer), rollback_failed=rollback_failed
+            transaction=visible_transaction(actor, order, payer),
+            rollback_failed=rollback_failed,
+            refund_pending=not done,
         )
 
     async def _assert_rollback_available(self, rollback: PurchaseRollbackDto) -> None:
@@ -127,27 +147,60 @@ class RefundTransactionUseCase(UseCase[RefundTransactionDto, RefundResultDto]):
                 code=ErrorCode.SUBSCRIPTION_ROLLBACK_BLOCKED,
             )
 
-    async def _refund_in_telegram(
-        self, order_id: int, gateway_settings: dict[str, str], charge_id: str, telegram_id: int
-    ) -> None:
-        gateway = cast(
-            TelegramStarsGateway,
-            self._gateway_factory.build(PaymentGatewayType.TELEGRAM_STARS, gateway_settings),
-        )
+    @staticmethod
+    async def _provider_refund(order_id: int, refund: Awaitable[T]) -> T:
         try:
-            await gateway.refund(charge_id, telegram_id)
-        except PaymentGatewayError:
+            return await refund
+        except (PaymentGatewayError, ConflictError):
             raise
         except Exception as error:
             # raw transport errors may carry the tokened URL
             logger.error(
-                f"Order '{order_id}' refund outcome unknown (charge '{charge_id}'): "
-                f"{type(error).__name__} -- retry the refund; Telegram reports an already "
-                f"refunded charge as done"
+                f"Order '{order_id}' refund outcome unknown: {type(error).__name__} -- "
+                f"retry the refund; the provider reports a repeated refund as done"
             )
             raise PaymentGatewayError(f"Provider request failed: {type(error).__name__}") from error
 
-    async def _refund_and_record(
+    async def _record_refund(
+        self,
+        actor: Actor,
+        data: RefundTransactionDto,
+        order: TransactionDto,
+        payer: UserDto,
+        gateway_type: PaymentGatewayType,
+        *,
+        done: bool,
+    ) -> None:
+        # a refund.succeeded webhook may have marked it first
+        changed = done and await self._transaction_repository.mark_status_if(
+            order.id,
+            TransactionStatus.REFUNDED,
+            current=frozenset({TransactionStatus.PAID}),
+        )
+        if changed:
+            await self._recurring_hooks.on_refunded(order)
+            await self._event_publisher.publish(
+                TransactionRefundedEvent(
+                    order_id=order.id,
+                    user_id=order.user_id,
+                    payment_key=order.idempotency_key,
+                    gateway_type=gateway_type,
+                    amount=str(order.final_price),
+                    currency=order.currency,
+                )
+            )
+        await self._event_publisher.publish(
+            TransactionRefundedManuallyEvent(
+                actor=actor,
+                target=payer,
+                order_id=order.id,
+                # a refund still processing skips the rollback
+                rollback_subscription=data.rollback_subscription and done,
+                ip_address=data.client_ip,
+            )
+        )
+
+    async def _refund_in_telegram(
         self,
         actor: Actor,
         data: RefundTransactionDto,
@@ -157,6 +210,10 @@ class RefundTransactionUseCase(UseCase[RefundTransactionDto, RefundResultDto]):
         gateway_settings: dict[str, str],
         charge_id: str,
     ) -> None:
+        gateway = cast(
+            TelegramStarsGateway,
+            self._gateway_factory.build(PaymentGatewayType.TELEGRAM_STARS, gateway_settings),
+        )
         refunded = False
         try:
             async with self._uow:
@@ -165,33 +222,10 @@ class RefundTransactionUseCase(UseCase[RefundTransactionDto, RefundResultDto]):
                 locked = await self._transaction_repository.get_by_id_for_update(order.id)
                 if locked.status is not TransactionStatus.PAID:
                     raise _not_refundable(order.id, "status changed")
-                await self._refund_in_telegram(order.id, gateway_settings, charge_id, telegram_id)
+                await self._provider_refund(order.id, gateway.refund(charge_id, telegram_id))
                 refunded = True
-                await self._transaction_repository.mark_status_if(
-                    order.id,
-                    TransactionStatus.REFUNDED,
-                    current=frozenset({TransactionStatus.PAID}),
-                )
-                await self._recurring_hooks.on_refunded(order)
-                await self._event_publisher.publish(
-                    TransactionRefundedEvent(
-                        order_id=order.id,
-                        user_id=order.user_id,
-                        payment_key=order.idempotency_key,
-                        # only Stars orders are refunded here
-                        gateway_type=PaymentGatewayType.TELEGRAM_STARS,
-                        amount=str(order.final_price),
-                        currency=order.currency,
-                    )
-                )
-                await self._event_publisher.publish(
-                    TransactionRefundedManuallyEvent(
-                        actor=actor,
-                        target=payer,
-                        order_id=order.id,
-                        rollback_subscription=data.rollback_subscription,
-                        ip_address=data.client_ip,
-                    )
+                await self._record_refund(
+                    actor, data, order, payer, PaymentGatewayType.TELEGRAM_STARS, done=True
                 )
         except Exception:
             if refunded:
@@ -201,6 +235,35 @@ class RefundTransactionUseCase(UseCase[RefundTransactionDto, RefundResultDto]):
                 )
             raise
         logger.info(f"{actor.log} Refunded transaction '{order.id}' in Telegram Stars")
+
+    async def _refund_in_yookassa(
+        self,
+        actor: Actor,
+        data: RefundTransactionDto,
+        order: TransactionDto,
+        payer: UserDto,
+        gateway_settings: dict[str, str],
+    ) -> bool:
+        gateway = cast(
+            YooKassaGateway,
+            self._gateway_factory.build(PaymentGatewayType.YOOKASSA, gateway_settings),
+        )
+        # no row lock across the call; the refund lock keeps a second click out
+        done = await self._provider_refund(order.id, gateway.refund(order))
+        try:
+            async with self._uow:
+                await self._record_refund(
+                    actor, data, order, payer, PaymentGatewayType.YOOKASSA, done=done
+                )
+        except Exception:
+            logger.error(
+                f"Order '{order.id}' refunded in YooKassa but not recorded -- retry the "
+                f"refund, it finds the one YooKassa made"
+            )
+            raise
+        state = "Refunded" if done else "Requested a refund of"
+        logger.info(f"{actor.log} {state} transaction '{order.id}' in YooKassa")
+        return done
 
     async def _roll_back(self, actor: Actor, order_id: int, rollback: PurchaseRollbackDto) -> bool:
         try:

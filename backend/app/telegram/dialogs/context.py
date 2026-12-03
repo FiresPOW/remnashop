@@ -71,6 +71,8 @@ async def build_condition_data(
         "name": user.name,
         # a string, so Fluent doesn't group the digits
         "telegram_id": str(user.telegram_id) if user.telegram_id else "",
+        "is_staff": user.is_privileged,
+        "is_owner": user.is_owner,
         "discount": str(discount) if discount > 0 else "",
         "points": str(user.points),
         "bonus_days": user.bonus_days,

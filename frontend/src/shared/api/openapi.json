@@ -7893,6 +7893,7 @@
           "TEST_PAYMENT_NOT_FOUND",
           "TOKEN_INVALID",
           "TRANSACTION_NOT_REFUNDABLE",
+          "TRANSACTION_REFUND_DECLINED",
           "TRANSLATION_EXPORT_VERSION_UNSUPPORTED",
           "TRANSLATION_HAS_NEWLINES",
           "TRANSLATION_HTML_INVALID",
@@ -16109,13 +16110,12 @@
           "reason": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/RefundRefusal"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Reason"
+            ]
           },
           "refundable": {
             "title": "Refundable",
@@ -16140,6 +16140,19 @@
         "title": "RefundPreviewResponse",
         "type": "object"
       },
+      "RefundRefusal": {
+        "enum": [
+          "not_paid",
+          "gateway_not_supported",
+          "test_order",
+          "no_charge_id",
+          "no_payer",
+          "no_telegram_id",
+          "bot_not_configured"
+        ],
+        "title": "RefundRefusal",
+        "type": "string"
+      },
       "RefundTransactionRequest": {
         "properties": {
           "rollback_subscription": {
@@ -16155,6 +16168,10 @@
       },
       "RefundTransactionResponse": {
         "properties": {
+          "refund_pending": {
+            "title": "Refund Pending",
+            "type": "boolean"
+          },
           "rollback_failed": {
             "title": "Rollback Failed",
             "type": "boolean"
@@ -16165,7 +16182,8 @@
         },
         "required": [
           "transaction",
-          "rollback_failed"
+          "rollback_failed",
+          "refund_pending"
         ],
         "title": "RefundTransactionResponse",
         "type": "object"

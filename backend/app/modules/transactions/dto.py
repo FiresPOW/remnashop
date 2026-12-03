@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from enum import StrEnum, auto
 from typing import Final, Literal, Optional
 
 from pydantic import Field
@@ -397,10 +398,20 @@ class RefundTransactionDto:
     client_ip: str
 
 
+class RefundRefusal(StrEnum):
+    NOT_PAID = auto()
+    GATEWAY_NOT_SUPPORTED = auto()
+    TEST_ORDER = auto()
+    NO_CHARGE_ID = auto()
+    NO_PAYER = auto()
+    NO_TELEGRAM_ID = auto()
+    BOT_NOT_CONFIGURED = auto()
+
+
 @dataclass(frozen=True, kw_only=True)
 class RefundPreviewDto:
     refundable: bool
-    reason: Optional[str]
+    reason: Optional[RefundRefusal]
     rollback: Optional[RollbackPreviewDto]
 
 
@@ -408,6 +419,8 @@ class RefundPreviewDto:
 class RefundResultDto:
     transaction: TransactionWithUserDto
     rollback_failed: bool
+    # YooKassa accepted the refund but hasn't finished it; refund.succeeded marks the order
+    refund_pending: bool
 
 
 @dataclass(frozen=True, kw_only=True)

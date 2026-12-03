@@ -18,7 +18,7 @@ from app.core.enums import (
 )
 from app.core.utils.validators import known_locale
 from app.modules.subscriptions import PlanSnapshot, PlanSnapshotResponse
-from app.modules.transactions.dto import TransactionDto
+from app.modules.transactions.dto import RefundRefusal, TransactionDto
 
 
 class CreateCheckoutRequest(BaseModel):
@@ -175,7 +175,7 @@ class RollbackPreviewResponse(ResponseModel):
 
 class RefundPreviewResponse(ResponseModel):
     refundable: bool
-    reason: Optional[str]
+    reason: Optional[RefundRefusal]
     rollback: Optional[RollbackPreviewResponse]
 
 
@@ -191,6 +191,7 @@ class PaymentCheckResponse(ResponseModel):
 class RefundTransactionResponse(ResponseModel):
     transaction: TransactionResponse
     rollback_failed: bool
+    refund_pending: bool
 
 
 class OwnTransactionResponse(ResponseModel):

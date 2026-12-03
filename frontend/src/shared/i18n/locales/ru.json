@@ -2638,8 +2638,8 @@
     "TRANSACTIONS_GATEWAYS_VIEW": "Просмотр шлюзов в транзакциях",
     "TRANSACTIONS_FULFILL": "Ручная выдача заказов",
     "TRANSACTIONS_PAYMENT_CHECK": "Проверка оплаты в шлюзе",
-    "TRANSACTIONS_REFUND": "Возврат Telegram Stars",
-    "TRANSACTIONS_REFUND_PREVIEW": "Предпросмотр возврата Telegram Stars",
+    "TRANSACTIONS_REFUND": "Возврат платежей (Telegram Stars, ЮKassa)",
+    "TRANSACTIONS_REFUND_PREVIEW": "Предпросмотр возврата платежа",
     "TRANSACTIONS_UNRATED_VIEW": "Просмотр перенесённых оплат без курса",
     "TRANSACTIONS_UNRATED_RATE": "Пересчёт перенесённых оплат по курсу",
     "REFERRALS_VIEW": "Просмотр рефералов",
@@ -3987,9 +3987,10 @@
       "error": "Не удалось проверить оплату."
     },
     "refund": {
-      "button": "Вернуть Stars",
-      "title": "Возврат Telegram Stars",
-      "amount": "Клиенту вернётся {{amount}} ⭐",
+      "button": "Вернуть платёж",
+      "title": "Возврат платежа",
+      "amount": "Клиенту вернётся {{amount}}",
+      "yookassaFee": "Комиссия ЮKassa за этот платёж не возвращается.",
       "rollbackLabel": "Откатить подписку",
       "rollback": {
         "NEW": "Подписка из этой покупки будет удалена.",
@@ -4007,16 +4008,18 @@
       },
       "notRefundable": {
         "not_paid": "Транзакция не оплачена.",
-        "not_stars": "Транзакция оплачена не Telegram Stars.",
+        "gateway_not_supported": "Возврат для этого способа оплаты не поддерживается.",
         "test_order": "Тестовый заказ нельзя вернуть.",
-        "no_charge_id": "У платежа нет идентификатора списания Telegram.",
+        "no_charge_id": "У платежа нет идентификатора в платёжной системе.",
+        "no_payer": "Клиент не найден.",
         "no_telegram_id": "У клиента нет аккаунта Telegram.",
         "bot_not_configured": "Бот не настроен."
       },
       "confirm": "Вернуть",
-      "done": "Stars возвращены.",
-      "rollbackFailed": "Stars возвращены, но подписку откатить не удалось — исправьте её вручную.",
-      "error": "Не удалось вернуть Stars."
+      "done": "Платёж возвращён.",
+      "pending": "ЮKassa ещё обрабатывает возврат — статус обновится сам. Подписку не трогали.",
+      "rollbackFailed": "Платёж возвращён, но подписку откатить не удалось — исправьте её вручную.",
+      "error": "Не удалось вернуть платёж."
     },
     "filters": {
       "statusAll": "Все статусы",
@@ -5192,6 +5195,7 @@
     "TEST_PAYMENT_NOT_FOUND": "Тестовый платёж не найден.",
     "TOKEN_INVALID": "Сессия истекла — войдите снова.",
     "TRANSACTION_NOT_REFUNDABLE": "Эту транзакцию нельзя вернуть.",
+    "TRANSACTION_REFUND_DECLINED": "ЮKassa отклонила возврат. Причина — в личном кабинете ЮKassa; частая — на балансе магазина не хватает денег.",
     "TRANSLATION_EXPORT_VERSION_UNSUPPORTED": "Неподдерживаемая версия файла экспорта.",
     "TRANSLATION_HAS_NEWLINES": "Текст не может содержать переносы строк.",
     "TRANSLATION_HTML_INVALID": "В тексте ошибка оформления.",
