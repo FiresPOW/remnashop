@@ -216,7 +216,11 @@ async def test_method_labels_price_in_each_method_currency() -> None:
     assert data["back_text"].text.endswith(" btn-purchase.back-duration")
 
 
-async def _confirm(dialog_data: dict, owned: Optional[list[SubscriptionDto]] = None) -> dict:
+async def _confirm(
+    dialog_data: dict,
+    owned: Optional[list[SubscriptionDto]] = None,
+    i18n: Optional[MagicMock] = None,
+) -> dict:
     return await confirm_getter.__dishka_orig_func__(
         _manager(dialog_data),
         list_active_plans=AsyncMock(return_value=_CATALOG),
@@ -224,7 +228,7 @@ async def _confirm(dialog_data: dict, owned: Optional[list[SubscriptionDto]] = N
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
         get_own_recurring_payment=AsyncMock(),
         get_recurring_terms=AsyncMock(return_value=CheckoutRecurringTermsDto(terms=None)),
-        i18n=_i18n(),
+        i18n=i18n or _i18n(),
     )
 
 
@@ -353,3 +357,25 @@ async def test_confirm_names_the_chosen_yookassa_method() -> None:
     )
 
     assert "'method': 'gateway-method-name.SBP'" in data["window_text"]
+
+
+async def test_confirm_shows_a_premium_emoji_in_the_method_name() -> None:
+    def get(key: str, **kwargs: Any) -> str:
+        if key == "gateway-method-name.SBP":
+            return "[💳](emoji:5425004029442798024)СБП"
+        return _get(key, **kwargs)
+
+    i18n = MagicMock()
+    i18n.get_translator_by_locale.return_value = MagicMock(get=get)
+    data = await _confirm(
+        {
+            **_PRICED,
+            "plan_name": "Plan 10",
+            "currency": "RUB",
+            "gateway_type": "YOOKASSA",
+            "method_name_key": "gateway-method-name.SBP",
+        },
+        i18n=i18n,
+    )
+
+    assert '<tg-emoji emoji-id="5425004029442798024">💳</tg-emoji>СБП' in data["window_text"]
