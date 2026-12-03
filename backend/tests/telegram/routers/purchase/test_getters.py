@@ -310,3 +310,46 @@ def test_plan_description_renders_premium_emoji_and_escapes_html() -> None:
     assert _plan_details(runner, plan) == (
         '<tg-emoji emoji-id="42">\U0001f525</tg-emoji> &lt;b&gt;fast&lt;/b&gt;\n'
     )
+
+
+async def test_method_labels_name_each_yookassa_method() -> None:
+    priced = {
+        **_PRICED,
+        "methods": [
+            {
+                "id": "YOOKASSA.SBP",
+                "gateway_type": "YOOKASSA",
+                "payment_method": "SBP",
+                "name_key": "gateway-method-name.SBP",
+                "currency": "RUB",
+            },
+            {
+                "id": "YOOKASSA",
+                "gateway_type": "YOOKASSA",
+                "payment_method": None,
+                "name_key": "gateway-method-name.ALL",
+                "currency": "RUB",
+            },
+        ],
+    }
+    data = await method_getter.__dishka_orig_func__(
+        _manager(priced), list_active_plans=AsyncMock(return_value=_CATALOG), i18n=_i18n()
+    )
+
+    assert [m["id"] for m in data["methods"]] == ["YOOKASSA.SBP", "YOOKASSA"]
+    assert "gateway-method-name.SBP" in data["methods"][0]["label"].text
+    assert "gateway-method-name.ALL" in data["methods"][1]["label"].text
+
+
+async def test_confirm_names_the_chosen_yookassa_method() -> None:
+    data = await _confirm(
+        {
+            **_PRICED,
+            "plan_name": "Plan 10",
+            "currency": "RUB",
+            "gateway_type": "YOOKASSA",
+            "method_name_key": "gateway-method-name.SBP",
+        }
+    )
+
+    assert "'method': 'gateway-method-name.SBP'" in data["window_text"]

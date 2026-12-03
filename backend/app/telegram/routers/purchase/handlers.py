@@ -17,6 +17,7 @@ from app.core.constants import USER_KEY
 from app.core.enums import (
     Currency,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     SubscriptionStatus,
@@ -24,6 +25,7 @@ from app.core.enums import (
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import AppError
 from app.core.utils.email import normalize_email
+from app.modules.gateways import YOOKASSA_ALL_METHODS
 from app.modules.legal import ListVisibleLegalDocumentsUseCase
 from app.modules.settings import GetAccessSettingsUseCase
 from app.modules.subscriptions import (
@@ -245,6 +247,9 @@ def checkout_data(manager: DialogManager) -> CreateCheckoutDto:
         purchase_type=purchase_type,
         channel=PurchaseChannel.BOT,
         gateway_type=PaymentGatewayType(data["gateway_type"]) if data["gateway_type"] else None,
+        payment_method=PaymentMethodKind(data["payment_method"])
+        if data.get("payment_method")
+        else None,
         in_telegram=True,
         target_subscription_id=None
         if purchase_type is PurchaseType.NEW
@@ -308,6 +313,8 @@ def _store_method(dialog_data: dict[str, Any], method: dict[str, Any]) -> None:
     # a new selection is a new order, not the one already created
     dialog_data.pop(PAYMENT_URL_KEY, None)
     dialog_data["gateway_type"] = method["gateway_type"]
+    dialog_data["payment_method"] = method.get("payment_method")
+    dialog_data["method_name_key"] = method.get("name_key")
     dialog_data["currency"] = method["currency"]
     dialog_data["requires_email"] = method.get("requires_email", False)
     dialog_data["recurring_available"] = method.get("recurring_available", False)
@@ -382,12 +389,17 @@ async def select_duration(
     data["discount_source"] = first.discount_source.value
     data["change_credit"] = first.change_credit > 0
     data["change_credit_days"] = first.change_credit_days
+    # a gateway offering its methods as separate rows names each by method
+    split = {m.gateway_type for m in methods if m.method is not None}
     data["methods"] = (
         [{"gateway_type": None, "currency": catalog.anchor_currency.value, "requires_email": False}]
         if free
         else [
             {
+                "id": _method_id(m),
                 "gateway_type": m.gateway_type.value,
+                "payment_method": m.method.value if m.method is not None else None,
+                "name_key": _method_name_key(m, split),
                 "currency": m.currency.value,
                 "requires_email": m.requires_email,
                 "recurring_available": m.recurring_available,
@@ -559,7 +571,7 @@ async def on_method_selected(
 ) -> None:
     gateway_type = dialog_manager.item_id  # type: ignore[attr-defined]
     methods = dialog_manager.dialog_data.get("methods", [])
-    method = next((m for m in methods if m["gateway_type"] == gateway_type), None)
+    method = next((m for m in methods if _stored_method_id(m) == gateway_type), None)
     if method is None:
         return
     _store_method(dialog_manager.dialog_data, method)
@@ -641,3 +653,25 @@ async def on_confirm(
     data[ORDER_ID_KEY] = result.order_id
     data[PAYMENT_URL_KEY] = result.confirmation_url
     await dialog_manager.switch_to(Purchase.PAY)
+
+
+def _method_id(method: PaymentMethodDto) -> str:
+    gateway = method.gateway_type.value
+    return f"{gateway}.{method.method.value}" if method.method is not None else gateway
+
+
+def _method_name_key(method: PaymentMethodDto, split: set[PaymentGatewayType]) -> str:
+    if method.gateway_type not in split:
+        return f"gateway-name.{method.gateway_type.value}"
+    return f"gateway-method-name.{method.method.value if method.method else YOOKASSA_ALL_METHODS}"
+
+
+def _stored_method_id(method: dict[str, Any]) -> Optional[str]:
+    # rows stored before methods had ids are named by their gateway
+    stored: Optional[str] = method.get("id", method["gateway_type"])
+    return stored
+
+
+def method_name_key(data: dict[str, Any]) -> str:
+    stored: Optional[str] = data.get("method_name_key")
+    return stored or f"gateway-name.{data['gateway_type']}"
