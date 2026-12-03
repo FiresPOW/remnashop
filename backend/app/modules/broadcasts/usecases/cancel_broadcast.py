@@ -1,0 +1,53 @@
+from loguru import logger
+
+from app.core.actor import Actor
+from app.core.db.uow import UnitOfWork
+from app.core.enums import BroadcastStatus
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ConflictError
+from app.core.ports import EventPublisher
+from app.core.security.permissions import Permission
+from app.core.usecase import UseCase
+from app.core.utils.time import datetime_now
+from app.modules.broadcasts.dto import BroadcastDto
+from app.modules.broadcasts.events import BroadcastChangedEvent
+from app.modules.broadcasts.lifecycle import cancel_sending
+from app.modules.broadcasts.recipient_repository import BroadcastRecipientRepository
+from app.modules.broadcasts.repository import BroadcastRepository
+
+
+class CancelBroadcastUseCase(UseCase[int, BroadcastDto]):
+    required_permission = Permission.BROADCASTS_CANCEL
+
+    def __init__(
+        self,
+        broadcast_repository: BroadcastRepository,
+        recipient_repository: BroadcastRecipientRepository,
+        uow: UnitOfWork,
+        event_publisher: EventPublisher,
+    ) -> None:
+        self._broadcast_repository = broadcast_repository
+        self._recipient_repository = recipient_repository
+        self._uow = uow
+        self._event_publisher = event_publisher
+
+    async def _execute(self, actor: Actor, data: int) -> BroadcastDto:
+        async with self._uow:
+            broadcast = await self._broadcast_repository.get_by_id_for_update(data)
+            if broadcast.status is BroadcastStatus.SCHEDULED:
+                await self._broadcast_repository.cancel_scheduled(data, datetime_now())
+                await self._recipient_repository.cancel_pending(data)
+                await self._broadcast_repository.refresh_counts(data)
+            elif broadcast.status is BroadcastStatus.SENDING:
+                await cancel_sending(self._broadcast_repository, self._recipient_repository, data)
+            else:
+                raise ConflictError(
+                    f"Broadcast '{data}' is {broadcast.status}",
+                    code=ErrorCode.BROADCAST_INVALID_STATUS,
+                )
+            await self._event_publisher.publish(
+                BroadcastChangedEvent(actor=actor, action="cancel", broadcast_id=data)
+            )
+            result = await self._broadcast_repository.get_by_id(data)
+        logger.info(f"{actor.log} Canceled broadcast '{data}'")
+        return result

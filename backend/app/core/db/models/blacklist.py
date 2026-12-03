@@ -1,0 +1,16 @@
+from sqlalchemy import ARRAY, BigInteger, Text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.core.db.base import BaseSql
+from app.core.db.timestamp import TimestampMixin
+
+
+class Blacklist(BaseSql, TimestampMixin):
+    __tablename__ = "blacklist"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+
+    # Manual + CASCADE blocks, normalised on write (digits-only ids, lowercased
+    # emails; modules/blacklist/normalize.py).
+    blocked_telegram_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), server_default="{}")
+    blocked_emails: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default="{}")

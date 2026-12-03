@@ -1,0 +1,28 @@
+import type { OverviewPeriodDays } from "@entities/overview/api";
+import { parseIsoDate } from "@shared/lib/iso-date";
+import { useAsyncResource, type AsyncState } from "@shared/lib/use-async-resource";
+
+// each chart card owns its period: refetches on its own pill switch or a global refresh
+export function useChart<T>(
+  fetchChart: (days: OverviewPeriodDays, signal: AbortSignal) => Promise<T>,
+  days: OverviewPeriodDays,
+  refreshKey: number,
+): AsyncState<T> {
+  const [state] = useAsyncResource((signal) => fetchChart(days, signal), {
+    deps: [fetchChart, days, refreshKey],
+    keepData: true,
+  });
+  return state;
+}
+
+export function formatChartDay(iso: string, language: string): string {
+  return parseIsoDate(iso)?.toLocaleDateString(language, { day: "2-digit", month: "2-digit" }) ?? iso;
+}
+
+/** The tooltip's day: "4 ноября" / "November 4". */
+export function formatChartDayLong(iso: string, language: string): string {
+  return parseIsoDate(iso)?.toLocaleDateString(language, { day: "numeric", month: "long" }) ?? iso;
+}
+
+// theme tokens, not hex: --color-primary follows the dashboard's appearance settings
+export const CHART_TICK = { fill: "var(--color-muted-foreground)", fontSize: 12 };

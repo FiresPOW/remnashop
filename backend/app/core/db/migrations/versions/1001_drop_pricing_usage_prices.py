@@ -1,0 +1,29 @@
+from typing import Sequence, Union
+
+import sqlalchemy as sa
+from alembic import op
+
+revision: str = "1001"
+down_revision: Union[str, None] = "1000"
+branch_labels: Union[str, Sequence[str], None] = None
+depends_on: Union[str, Sequence[str], None] = None
+
+
+def upgrade() -> None:
+    op.drop_column("pricing_settings", "price_per_day")
+    op.drop_column("pricing_settings", "price_per_gb")
+
+
+def downgrade() -> None:
+    op.add_column(
+        "pricing_settings",
+        sa.Column(
+            "price_per_gb", sa.NUMERIC(precision=10, scale=2), autoincrement=False, nullable=True
+        ),
+    )
+    op.add_column(
+        "pricing_settings",
+        sa.Column(
+            "price_per_day", sa.NUMERIC(precision=10, scale=2), autoincrement=False, nullable=True
+        ),
+    )

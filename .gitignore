@@ -1,43 +1,27 @@
-# Project
+# Editors and OS
 .idea/
 .vscode/
-.code-workspace
-data/*
-tests
+*.code-workspace
 .DS_Store
-traefik
-logs/*
-!logs/.gitkeep
-.history
-.claude
-CLAUDE.md
-docs/
 
 # Environment
-.venv/
 .env
+.venv/
 venv/
-.tests
 
-# Cache
+# Python caches
 __pycache__/
 *.py[cod]
 .cache/
 .ruff_cache/
 .mypy_cache/
 .pytest_cache/
-.coverage/
+.import_linter_cache/
+.grimp_cache/
 
 # Coverage
 .coverage
 htmlcov/
-
-# Backups
-backups/*
-!backups/.gitkeep
-
-# Logs
-*.log
 
 # Build
 build/
@@ -46,4 +30,12 @@ dist/
 site/
 *.egg-info/
 *.egg
-frontend/
+
+# Runtime: logs, uploads, broadcast media, backups
+*.log
+backend/logs/*
+!backend/logs/.gitkeep
+backend/media/
+
+# Worktrees
+.worktrees/

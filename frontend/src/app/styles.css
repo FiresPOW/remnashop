@@ -1,0 +1,514 @@
+@import "tailwindcss";
+
+@theme {
+  --color-canvas: #111111;
+  /* Form input/select fields, separate from --color-canvas so changing the
+     page background doesn't repaint every input. */
+  --color-input: #121212d6;
+  --color-surface: #393c47;
+  --color-popover: #393c47;
+  --color-border: #e8ecfb17;
+  /* Edge for translucent panels over ShaderBackground; --color-border is for
+     opaque UI (inputs, popovers). */
+  --color-glass-border: #e8ecfb17;
+  --color-foreground: #e8ecfb;
+  --color-muted-foreground: #8b93b8;
+  --color-primary: #22d3ee;
+  --color-primary-hover: #67e8f9;
+  --color-primary-foreground: #052024;
+  --color-accent: #22d3ee1f;
+  --color-accent-foreground: #a8f2ff;
+  --color-success: #00c758;
+  --color-warning: #f99c00;
+  --color-error: #fb2c36;
+
+  --radius-card: 32px;
+  /* a tap's ripple from the pointer (shared/ui/use-ripple) */
+  --animate-tap-ripple: tap-ripple 0.6s ease-out forwards;
+  @keyframes tap-ripple {
+    from {
+      opacity: 1;
+      transform: scale(0);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1);
+    }
+  }
+
+  --radius-popover: 24px;
+  /* popover radius minus its p-1.5 (6px) padding, so item corners nest cleanly;
+     on a 36px (h-9) item that's exactly a pill */
+  --radius-popover-item: 18px;
+  --radius-dialog: 24px;
+}
+
+/* Liquid glass over ShaderBackground. panel: a card, a translucent fill with a specular top rim;
+   control: a raised capsule (active tab, switch knob, primary button); well: a sunken field.
+   No backdrop-filter: the panel already blurs the shader, and inside main's mask a blur sees
+   nothing, so it would only cost GPU. Reduced transparency swaps the fill for an opaque one. */
+@utility glass-panel {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.075), rgb(255 255 255 / 0.025));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 0 0 1px rgb(255 255 255 / 0.07),
+    0 8px 16px -8px rgb(0 0 0 / 0.4);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface);
+  }
+}
+
+@utility glass-control {
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.06));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    inset 0 0 0 1px rgb(255 255 255 / 0.1),
+    0 6px 16px -8px rgb(0 0 0 / 0.5);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-popover);
+  }
+}
+
+/* A dialog over the lightly dimmed panel: a dense fill that still frosts the page behind it,
+   a dark outer edge and a deep shadow to lift it off. */
+@utility glass-dialog {
+  background: color-mix(in srgb, var(--color-popover) 90%, transparent);
+  -webkit-backdrop-filter: blur(40px) saturate(1.8);
+  backdrop-filter: blur(40px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12),
+    0 0 0 1px rgb(0 0 0 / 0.35),
+    0 40px 80px -24px rgb(0 0 0 / 0.7);
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-popover);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@utility glass-well {
+  background: rgb(0 0 0 / 0.24);
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 0.35),
+    inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+/* glass-well for a progress bar: the ring sits above the fill, so filled and empty parts match */
+@utility glass-track {
+  position: relative;
+  background: rgb(0 0 0 / 0.24);
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+      inset 0 1px 2px rgb(0 0 0 / 0.35),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+}
+
+/* Autofill paints its own light fill, unreadable in a dark well; the delay keeps it from ever showing. */
+input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-foreground);
+  caret-color: var(--color-foreground);
+  transition: background-color 9999s;
+}
+
+/* Fallback paint behind ShaderBackground's canvas: before it mounts, and when
+   the canvas hides itself without WebGL2. */
+html {
+  background-color: var(--color-canvas);
+}
+
+/* Replaces the browser's default blue focus ring app-wide. `:focus-visible`
+   only fires for keyboard navigation, not mouse clicks. Scoped to `@layer
+   base`, not unlayered, so a `focus-visible:outline-none` utility (in
+   `@layer utilities`) still wins: unlayered CSS beats any layer. */
+@layer base {
+  :focus-visible {
+    outline: 1px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+
+  /* app, not document: an arrow over headings and labels, the caret only where
+     text can be typed. Text stays selectable. Base layer, so cursor-* utilities win. */
+  body {
+    cursor: default;
+  }
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="button"], [type="submit"]),
+  textarea,
+  [contenteditable]:not([contenteditable="false"]) {
+    cursor: text;
+  }
+}
+
+/* react-colorful (ColorPickerField's accent color popover) ships square
+   corners and its own sizing by default — round it to match this app's
+   rounded-xl/rounded-full language and fit it to the popover it's mounted
+   inside. Class names are the library's own public, documented API for
+   restyling (not internal/generated), so this is expected to keep working
+   across upgrades. */
+.react-colorful {
+  width: 200px;
+  height: auto;
+}
+
+.react-colorful__saturation {
+  border-radius: 12px;
+}
+
+.react-colorful__hue {
+  height: 14px;
+  margin-top: 10px;
+  border-radius: 9999px;
+}
+
+.react-colorful__pointer {
+  width: 16px;
+  height: 16px;
+}
+
+/* Slider (shared/ui/Slider.tsx): the native range input restyled, so drag,
+   touch and arrow keys stay the browser's. `--fill` is the filled share. */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--color-primary) var(--fill), rgb(255 255 255 / 0.12) var(--fill));
+}
+
+.slider::-moz-range-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.slider::-moz-range-progress {
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--color-primary);
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  transition: box-shadow 0.15s;
+}
+
+.slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  transition: box-shadow 0.15s;
+}
+
+.slider:enabled:hover::-webkit-slider-thumb,
+.slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 5px rgb(34 211 238 / 0.25);
+}
+
+.slider:enabled:hover::-moz-range-thumb,
+.slider:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 5px rgb(34 211 238 / 0.25);
+}
+
+/* Native search-input "clear" (x) button, hidden: SearchClearButton draws
+   one in every browser (Firefox has no native one). */
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Native textarea resize grip. `mask-image` isn't honored on this
+   pseudo-element (Chromium fills the box with `background-color`), so the
+   color is baked into the SVG `background-image`. */
+textarea::-webkit-resizer {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%238b93b8' stroke-width='1.4' stroke-linecap='round'%3E%3Cline x1='14' y1='2' x2='2' y2='14'/%3E%3Cline x1='14' y1='7' x2='7' y2='14'/%3E%3Cline x1='14' y1='12' x2='12' y2='14'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+/* App-wide scrollbar: a 10px track with a centered 6px thumb, close to Firefox's `thin`. --scrollbar-size
+   is what paddings and masks subtract for it, measured at startup (main.tsx), since Firefox
+   sizes `thin` itself. Chromium/Safari draw it from ::-webkit-scrollbar; the standard
+   properties stay behind a Firefox-only check: Chromium 121+ drops the ::-webkit styles once
+   scrollbar-width/color are set and draws a wider thin bar of its own. */
+:root {
+  --scrollbar-size: 10px;
+}
+
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-color: var(--color-accent) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+*::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* the transparent border narrows the painted thumb inside the track */
+*::-webkit-scrollbar-thumb {
+  background-color: var(--color-accent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-primary);
+}
+
+/* The track stops short of a rounded corner, so the thumb never runs into its
+   curve: a dialog's 24px corners (12px each end), the panel's 32px bottom corner. */
+[data-dialog] *::-webkit-scrollbar-track {
+  margin-block: 12px;
+}
+
+.page-scroll::-webkit-scrollbar-track {
+  margin-block-end: 18px;
+}
+
+
+/* Dialog bodies keep their scrollbar even with nothing to scroll, so content doesn't shift when
+   it's needed, and give its width back out of their right padding, so both sides read the same.
+   overflow: scroll, not scrollbar-gutter: Safari reserves the native scrollbar's width for an empty
+   gutter, not the 8px it draws. This rule outranks the padding utility: a body padded other than
+   1rem says so in --dialog-pad. Nested lists keep their own layout. */
+[data-dialog] .min-h-0.flex-1.overflow-y-auto {
+  overflow-y: scroll;
+  padding-right: calc(var(--dialog-pad, 1rem) - var(--scrollbar-size));
+}
+
+/* A body that ends the dialog (no footer) stops 12px short of its bottom edge, so the scrollbar
+   clears the 24px corner in every browser; Firefox has no track margin to do it. The 16px left
+   under the content stay about the same: 12px margin, 4px padding, which is also the fade. */
+[data-dialog] > .min-h-0.flex-1.overflow-y-auto:last-child {
+  margin-bottom: 12px;
+  padding-bottom: 4px;
+  --fade-bottom-size: 4px;
+}
+
+/* A dialog body fades only an edge nothing else cuts cleanly: the header's and the footer's
+   borders do, a pinned row above the body (tabs) and the dialog's rounded bottom don't. */
+[data-dialog] .scroll-fade-y {
+  --fade-top-size: 0px;
+  --fade-bottom-size: 0px;
+}
+
+[data-dialog] .scroll-fade-y:not(:first-child, [data-dialog-header] + *) {
+  --fade-top-size: 12px;
+}
+
+[data-dialog] .scroll-fade-y:last-child {
+  --fade-bottom-size: 16px;
+}
+
+/* Over the dialog's own glass a control's blur has nothing to blur, and every backdrop-filter is
+   a layer of its own. Popovers and nested dialogs render outside the panel and keep theirs. */
+[data-dialog] [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+[data-dialog] > .min-h-0.flex-1.overflow-y-auto:last-child::-webkit-scrollbar-track {
+  margin-block-end: 0;
+}
+
+/* Nested-dialog morph (shared/ui/Modal.tsx): the parent panel resizes as an empty frame
+   while the nested panel's content, chrome-less, is clipped to it. */
+[data-morph-ghost] > * {
+  visibility: hidden;
+}
+
+[data-morphing] {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Fades scrolled content into the top edge of a container instead of a hard
+   clip. Two mask layers: the fade gradient covers everything but the
+   rightmost --scrollbar-size (the scrollbar), which gets an opaque layer so
+   the scrollbar, painted in the same box, doesn't fade too. */
+.scroll-fade-top {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent, black 24px),
+    linear-gradient(black, black);
+  -webkit-mask-size:
+    calc(100% - var(--scrollbar-size)) 100%,
+    var(--scrollbar-size) 100%;
+  -webkit-mask-position: left top, right top;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-image:
+    linear-gradient(to bottom, transparent, black 24px),
+    linear-gradient(black, black);
+  mask-size:
+    calc(100% - var(--scrollbar-size)) 100%,
+    var(--scrollbar-size) 100%;
+  mask-position: left top, right top;
+  mask-repeat: no-repeat, no-repeat;
+}
+
+/* A page with its own scroller (data-fills-main: settings) fades its content itself; main's fade
+   would dim the page's floating tab bar instead. */
+@media (width >= 768px) {
+  .scroll-fade-top:has([data-fills-main]) {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* Both edges of a dialog's scrolling body. The fades fit inside the body's
+   own padding (--fade-top-size, 12px by default, on top; 16px+ at the
+   bottom), so at rest they cover only padding. --fade-top-start keeps the
+   top transparent that far first (content under a floating bar);
+   --fade-bottom-size 0px drops the bottom fade. The scrollbar keeps its
+   opaque layer, as in .scroll-fade-top. */
+.scroll-fade-y {
+  -webkit-mask-image:
+    linear-gradient(
+      to bottom,
+      transparent var(--fade-top-start, 0px),
+      black calc(var(--fade-top-start, 0px) + var(--fade-top-size, 12px)),
+      black calc(100% - var(--fade-bottom-size, 16px)),
+      transparent
+    ),
+    linear-gradient(black, black);
+  -webkit-mask-size:
+    calc(100% - var(--scrollbar-size)) 100%,
+    var(--scrollbar-size) 100%;
+  -webkit-mask-position: left top, right top;
+  -webkit-mask-repeat: no-repeat, no-repeat;
+  mask-image:
+    linear-gradient(
+      to bottom,
+      transparent var(--fade-top-start, 0px),
+      black calc(var(--fade-top-start, 0px) + var(--fade-top-size, 12px)),
+      black calc(100% - var(--fade-bottom-size, 16px)),
+      transparent
+    ),
+    linear-gradient(black, black);
+  mask-size:
+    calc(100% - var(--scrollbar-size)) 100%,
+    var(--scrollbar-size) 100%;
+  mask-position: left top, right top;
+  mask-repeat: no-repeat, no-repeat;
+}
+
+/* A page with no floating bar under the header (data-under-header: admins) takes the header's 20px
+   bottom padding as its own top padding, for scroll-fade-gap to sit in. */
+@media (width >= 48rem) {
+  [data-dashboard-panel]:has([data-under-header]) > header {
+    padding-bottom: 0;
+  }
+}
+
+/* A page's top fade under the header or a floating bar: in the 20px gap above the first card
+   (--fade-rest-start is where that gap begins), 8px clear then 12px fade, so the card is untouched
+   at rest. */
+.scroll-fade-gap {
+  --fade-top-start: calc(var(--fade-rest-start, 0px) + 8px);
+  --fade-top-size: 12px;
+}
+
+/* Page masks are desktop-only. Keep this outside Tailwind layers, like
+   the fade rules above, so the mobile override wins in the cascade. */
+@media (width < 48rem) {
+  .page-scroll {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+/* A backdrop-filter element is drawn on its own layer that ignores an
+   ancestor's mask, so a glass control would cut off hard at a faded edge.
+   Inside a fading scroller it drops the blur and fades with the scroller;
+   a sticky one stays at the edge and keeps it. */
+:is(.scroll-fade-top, .scroll-fade-y) [class*="backdrop-blur"]:not(.sticky) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Scrolls without reserving the app-wide scrollbar's height/width, for
+   compact strips (a pill tab bar) the scrollbar would visibly grow. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Native number-input spinners are unstyled and clash with the glass inputs. */
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Rows fade in when they mount: first load, a load-more page, a new row.
+   Kept rows don't replay. Only the first 12 stagger, a load-more page comes in
+   at once. */
+@keyframes list-row-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .list-rows > * {
+    animation: none !important;
+  }
+}
+.list-rows > * {
+  animation: list-row-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.list-rows > :nth-child(2) { animation-delay: 25ms; }
+.list-rows > :nth-child(3) { animation-delay: 50ms; }
+.list-rows > :nth-child(4) { animation-delay: 75ms; }
+.list-rows > :nth-child(5) { animation-delay: 100ms; }
+.list-rows > :nth-child(6) { animation-delay: 125ms; }
+.list-rows > :nth-child(7) { animation-delay: 150ms; }
+.list-rows > :nth-child(8) { animation-delay: 175ms; }
+.list-rows > :nth-child(9) { animation-delay: 200ms; }
+.list-rows > :nth-child(10) { animation-delay: 225ms; }
+.list-rows > :nth-child(11) { animation-delay: 250ms; }
+.list-rows > :nth-child(12) { animation-delay: 275ms; }

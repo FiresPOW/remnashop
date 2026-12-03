@@ -1,0 +1,65 @@
+from datetime import datetime
+from typing import Optional
+
+from pydantic import BaseModel, Field, field_validator
+
+from app.core.constants import LOGIN_PATTERN
+from app.core.dto import ResponseModel
+from app.core.security import PASSWORD_MIN_LENGTH, PASSWORD_PATTERN
+
+
+class BootstrapRequest(BaseModel):
+    login: str = Field(min_length=3, max_length=64)
+    password: str
+
+    @field_validator("login")
+    @classmethod
+    def validate_login(cls, value: str) -> str:
+        if not LOGIN_PATTERN.fullmatch(value):
+            raise ValueError(
+                "Login may only contain Latin letters, digits, dots, underscores, and hyphens"
+            )
+        return value
+
+    @field_validator("password")
+    @classmethod
+    def validate_password(cls, value: str) -> str:
+        if not PASSWORD_PATTERN.match(value):
+            raise ValueError(
+                f"Password must be at least {PASSWORD_MIN_LENGTH} characters long and contain "
+                "an uppercase letter, a lowercase letter, and a digit"
+            )
+        return value
+
+
+class LoginRequest(BaseModel):
+    login: str
+    password: str
+
+
+class StatusResponse(ResponseModel):
+    is_login_allowed: bool
+    is_register_allowed: bool
+    oauth_providers: dict[str, bool]
+    oidc_display_name: Optional[str] = None
+    is_password_login_enabled: bool
+    is_passkey_login_enabled: bool
+
+
+class RefreshResponse(ResponseModel):
+    access_token: str
+    expires_in: int
+
+
+class SessionResponse(ResponseModel):
+    id: int
+    ip_address: str
+    user_agent: Optional[str] = None
+    created_at: datetime
+    last_used_at: datetime
+    expires_at: datetime
+
+
+class SessionListResponse(ResponseModel):
+    items: list[SessionResponse]
+    total: int

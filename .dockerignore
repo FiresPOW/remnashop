@@ -1,32 +1,20 @@
-.venv
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-.git
-.env
-.env.*
-.idea
-.vscode
+# Everything is excluded; only what Dockerfile and Dockerfile.local COPY is let back in
+*
 
-logs/
-backups/
+!docker-entrypoint.sh
 
-tests/
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/alembic.ini
+!backend/app
+!backend/assets
 
-traefik/
-.github/
-docker-compose*.yml
-Makefile
+!frontend
+frontend/node_modules
+frontend/dist
 
-.gitignore
-.dockerignore
-*.md
-
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
-.coverage
-htmlcov/
-
-.history
+**/__pycache__
+**/*.py[cod]
+**/.DS_Store
+**/.env
+**/.env.*

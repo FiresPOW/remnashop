@@ -5,95 +5,105 @@ on:
     branches:
       - dev
 
+permissions: {}
+
 jobs:
-  docker-build:
-    name: 🏗️ Build and Push Docker Image
+  checks:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  vars:
+    name: 🏷️ Define Tags & Build Args
+    needs: checks
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     outputs:
       image_tag: ${{ steps.vars.outputs.image_tag }}
+      telegram_image_tag: ${{ steps.vars.outputs.telegram_image_tag }}
       short_sha: ${{ steps.vars.outputs.short_sha }}
+      build_time: ${{ steps.vars.outputs.build_time }}
+      build_tag: ${{ steps.vars.outputs.build_tag }}
 
     steps:
       - name: 🧾 Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: 🛠️ Set Up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: 🔐 Login to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          persist-credentials: false
 
       - name: 🏷️ Define Tags & Outputs
         id: vars
         run: |
           SHORT_SHA=$(git rev-parse --short HEAD)
           BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          VERSION=$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' backend/app/__version__.py)
           IMAGE_REPO="ghcr.io/${GITHUB_REPOSITORY}"
-          IMAGE_TAGS="${IMAGE_REPO}:dev,${IMAGE_REPO}:dev-${SHORT_SHA}"
 
-          echo "image_tag=${IMAGE_TAGS}" >> $GITHUB_OUTPUT
-          echo "short_sha=${SHORT_SHA}" >> $GITHUB_OUTPUT
-          echo "build_time=${BUILD_TIME}" >> $GITHUB_OUTPUT
+          {
+            echo "image_tag<<EOF"
+            echo "${IMAGE_REPO}:dev"
+            echo "${IMAGE_REPO}:dev-${SHORT_SHA}"
+            echo "EOF"
+            echo "telegram_image_tag<<EOF"
+            echo "${IMAGE_REPO}:dev-telegram"
+            echo "${IMAGE_REPO}:dev-${SHORT_SHA}-telegram"
+            echo "EOF"
+            echo "short_sha=${SHORT_SHA}"
+            echo "build_time=${BUILD_TIME}"
+            echo "build_tag=${VERSION}-dev"
+          } >> $GITHUB_OUTPUT
 
-          echo "✅ Tags: ${IMAGE_TAGS}"
           echo "✅ SHA: ${SHORT_SHA}"
 
-      - name: 🏗️ Build and Push Image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: ${{ steps.vars.outputs.image_tag }}
-          build-args: |
-            BUILD_TIME=${{ steps.vars.outputs.build_time }}
-            BUILD_BRANCH=${{ github.ref_name }}
-            BUILD_COMMIT=${{ steps.vars.outputs.short_sha }}
-            BUILD_TAG=dev
+  api:
+    needs: vars
+    uses: ./.github/workflows/docker-image.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      variant: api
+      tags: ${{ needs.vars.outputs.image_tag }}
+      build-args: |
+        BUILD_TIME=${{ needs.vars.outputs.build_time }}
+        BUILD_BRANCH=${{ github.ref_name }}
+        BUILD_COMMIT=${{ needs.vars.outputs.short_sha }}
+        BUILD_TAG=${{ needs.vars.outputs.build_tag }}
+
+  telegram:
+    needs: vars
+    uses: ./.github/workflows/docker-image.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      variant: telegram
+      tags: ${{ needs.vars.outputs.telegram_image_tag }}
+      build-args: |
+        BUILD_TIME=${{ needs.vars.outputs.build_time }}
+        BUILD_BRANCH=${{ github.ref_name }}
+        BUILD_COMMIT=${{ needs.vars.outputs.short_sha }}
+        BUILD_TAG=${{ needs.vars.outputs.build_tag }}
+        UV_EXTRA=telegram
 
   release:
     name: 📦 Build and Publish Dev Artifact
     runs-on: ubuntu-latest
-    needs: docker-build
+    needs: [vars, api, telegram]
+    permissions:
+      contents: write
 
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      SHORT_SHA: ${{ needs.docker-build.outputs.short_sha }}
+      SHORT_SHA: ${{ needs.vars.outputs.short_sha }}
 
     steps:
       - name: 🧾 Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: 🧱 Generate Build Metadata
-        run: |
-          BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          BRANCH="${{ github.ref_name }}"
-          FULL_SHA="${{ github.sha }}"
-          COMMIT_URL="https://github.com/${{ github.repository }}/commit/$SHORT_SHA"
-
-          TAG_VALUE=$(grep -m1 '"version":' package.json | cut -d'"' -f4 || true)
-          if [ -z "$TAG_VALUE" ]; then
-            JSON_TAG="null"
-          else
-            JSON_TAG="\"$TAG_VALUE\""
-          fi
-
-          cat <<EOF > build.info.json
-          {
-            "buildTime": "$BUILD_TIME",
-            "commitFull": "$FULL_SHA",
-            "commit": "$SHORT_SHA",
-            "tag": $JSON_TAG,
-            "branch": "$BRANCH",
-            "commitUrl": "$COMMIT_URL"
-          }
-          EOF
-          echo "✅ Generated build.info.json"
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: 📁 Archive Project Files
         run: |
@@ -115,8 +125,11 @@ jobs:
           gh release edit dev-build --notes-file - <<EOF
           🔁 Updated development build
           🔗 [Commit]($COMMIT_URL)
-          🏷️ Tags:
+          🏷️ api:
           • \`dev\`
           • \`dev-$SHORT_SHA\`
+          🏷️ telegram:
+          • \`dev-telegram\`
+          • \`dev-$SHORT_SHA-telegram\`
           📅 Built: $DATE
           EOF

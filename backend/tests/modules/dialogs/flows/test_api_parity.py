@@ -1,0 +1,115 @@
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from app.core.bot_signals import RedisBotSignals
+from app.core.db.uow import UnitOfWork
+from app.core.enums import DialogWindowKind, Locale, Role
+from app.modules.dialogs import catalog
+from app.modules.dialogs.dto import DialogButtonInputDto, UpdateDialogWindowButtonsDto
+from app.modules.dialogs.repository import DialogRepository
+from app.modules.dialogs.seed import ensure_dialogs_seeded
+from app.modules.dialogs.usecases import GetDialogCatalogUseCase, UpdateDialogWindowButtonsUseCase
+from app.modules.users.dto import UserDto
+from tests.fakes.events import RecordingEventPublisher
+
+OWNER = UserDto(id=1, login="a", name="a", role=Role.OWNER, language=Locale.EN)
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    catalog._reset_for_tests()
+    yield
+    catalog._reset_for_tests()
+
+
+def test_flows_package_imports_without_aiogram() -> None:
+    # a fresh interpreter: this module's imports already load the flows package
+    code = (
+        "import sys\n"
+        "sys.modules['aiogram'] = None\n"
+        "sys.modules['aiogram_dialog'] = None\n"
+        "from app.modules.dialogs.flows import register_all_flow_metadata\n"
+        "register_all_flow_metadata()\n"
+        "leaked = [m for m in sys.modules if m.startswith('app.telegram')]\n"
+        "assert not leaked, f'app.telegram modules leaked: {leaked}'\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, cwd=Path(__file__).parents[4]
+    )
+    assert result.returncode == 0, result.stderr
+
+
+async def test_get_catalog_usecase_sees_full_catalog_from_metadata_alone(
+    dialog_repository: DialogRepository,
+    translation_repository,
+    settings_repository,
+    uow: UnitOfWork,
+) -> None:
+    from app.modules.dialogs import register_all_flow_metadata  # noqa: PLC0415
+
+    register_all_flow_metadata()
+    await ensure_dialogs_seeded(dialog_repository, translation_repository)
+
+    result = await GetDialogCatalogUseCase(dialog_repository, uow)(OWNER)
+
+    assert {
+        "get_trial",
+        "delete_device",
+        "delete_all_devices",
+        "reissue_subscription",
+    } <= set(result.action_keys)
+    assert {
+        "trial_available",
+        "has_device_limit",
+        "connectable",
+        "has_devices",
+    } <= set(result.condition_keys)
+    assert "subscription_url" in result.variable_keys
+    assert "menu.main" in result.seed_window_keys
+    assert result.window_text_variable_keys["menu.devices"] == ["devices_current", "devices_max"]
+    assert result.variable_categories["user_name"] == "user"
+    assert result.variable_categories["user_points"] == "user"
+    assert result.variable_categories["subscription_url"] == "subscription"
+
+
+async def test_update_buttons_accepts_a_real_action_from_metadata_alone(
+    dialog_repository: DialogRepository, translation_repository, settings_repository, uow, redis
+) -> None:
+    from app.modules.dialogs import register_all_flow_metadata  # noqa: PLC0415
+
+    register_all_flow_metadata()
+    # UpdateDialogWindowButtonsUseCase reads the window from the database, not
+    # the in-process catalog
+    await ensure_dialogs_seeded(dialog_repository, translation_repository)
+    window = await dialog_repository.get_by_key_or_raise("menu.main")
+    assert window.kind == DialogWindowKind.SEED
+
+    use_case = UpdateDialogWindowButtonsUseCase(
+        dialog_repository,
+        translation_repository,
+        uow,
+        RedisBotSignals(redis),
+        RecordingEventPublisher(),
+    )
+    # a seed window's buttons, written back through the admin API
+    buttons = [
+        DialogButtonInputDto(
+            row=b.row,
+            column=b.column,
+            text_key=b.text_key,
+            style=b.style,
+            visibility_condition=b.visibility_condition,
+            link_type=b.link_type,
+            action_key=b.action_key,
+            target_window_key=b.target_window_key,
+            url_value=b.url_value,
+            is_hidden=b.is_hidden,
+        )
+        for b in window.buttons
+    ]
+    updated = await use_case(OWNER, UpdateDialogWindowButtonsDto(key="menu.main", buttons=buttons))
+    trial = next(b for b in updated.buttons if b.text_key == "btn-menu.trial")
+    assert trial.action_key == "get_trial"

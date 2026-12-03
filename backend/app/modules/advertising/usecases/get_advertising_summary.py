@@ -1,0 +1,109 @@
+from collections import defaultdict
+from decimal import Decimal
+
+from app.core.actor import Actor
+from app.core.constants import ZERO_AMOUNT
+from app.core.db.uow import UnitOfWork
+from app.core.enums import AdLinkChannel
+from app.core.security.permissions import Permission
+from app.core.usecase import UseCase
+from app.core.utils.money import round_cents
+from app.modules.advertising.dto import (
+    AdLinkMetricsDto,
+    AdvertisingSummaryDto,
+    GetAdvertisingSummaryDto,
+)
+from app.modules.advertising.repository import AdLinkRepository
+from app.modules.pricing import PricingRepository, convert_for_report
+from app.modules.transactions import TransactionRepository
+
+
+class GetAdvertisingSummaryUseCase(UseCase[GetAdvertisingSummaryDto, AdvertisingSummaryDto]):
+    required_permission = Permission.AD_LINKS_SUMMARY_VIEW
+
+    def __init__(
+        self,
+        ad_link_repository: AdLinkRepository,
+        transaction_repository: TransactionRepository,
+        pricing_repository: PricingRepository,
+        uow: UnitOfWork,
+    ) -> None:
+        self._ad_link_repository = ad_link_repository
+        self._transaction_repository = transaction_repository
+        self._pricing_repository = pricing_repository
+        self._uow = uow
+
+    async def _execute(self, actor: Actor, data: GetAdvertisingSummaryDto) -> AdvertisingSummaryDto:
+        async with self._uow:
+            ad_links = await self._ad_link_repository.list_all(is_active=data.is_active)
+            attributions = await self._ad_link_repository.list_attributions(
+                [link.id for link in ad_links],
+                created_from=data.created_from,
+                created_to=data.created_to,
+            )
+            # aggregates every payer, not just attributed ones; filter by
+            # user_ids in SQL if the paid-user count gets large.
+            paid_by_user = await self._transaction_repository.sum_paid_anchor_amount_per_user(
+                created_before=data.created_to
+            )
+            # a paid trial isn't a purchase; its money still counts as revenue
+            buyers = await self._transaction_repository.list_user_ids_with_paid_order(
+                [user_id for _, user_id, _ in attributions],
+                # the same cut as the revenue above
+                created_before=data.created_to,
+                trial=False,
+            )
+            rate_table = await self._pricing_repository.get_rate_table()
+
+        report_currency = rate_table.anchor
+        revenue_by_user = {
+            user_id: convert_for_report(amount, rate_table.anchor, report_currency, rate_table)
+            for user_id, amount in paid_by_user.items()
+        }
+
+        users_by_link: defaultdict[int, list[int]] = defaultdict(list)
+        by_channel: defaultdict[AdLinkChannel, int] = defaultdict(int)
+        for ad_link_id, user_id, channel in attributions:
+            users_by_link[ad_link_id].append(user_id)
+            by_channel[channel] += 1
+
+        links: list[AdLinkMetricsDto] = []
+        for link in ad_links:
+            user_ids = users_by_link[link.id]
+            paid = [user_id for user_id in user_ids if user_id in buyers]
+            revenue = sum(
+                (revenue_by_user.get(user_id, ZERO_AMOUNT) for user_id in user_ids),
+                start=ZERO_AMOUNT,
+            )
+            cost = convert_for_report(
+                link.cost, link.cost_currency, report_currency, rate_table
+            ) + link.revenue_share(revenue)
+            links.append(
+                AdLinkMetricsDto(
+                    ad_link_id=link.id,
+                    attributions_count=len(user_ids),
+                    paid_count=len(paid),
+                    revenue=revenue,
+                    cost=cost,
+                    roi=(revenue - cost) / cost if cost > 0 else None,
+                )
+            )
+
+        attributions_count = len(attributions)
+        paid_count = sum(link.paid_count for link in links)
+        revenue = sum((link.revenue for link in links), start=ZERO_AMOUNT)
+        cost = sum((link.cost for link in links), start=ZERO_AMOUNT)
+        return AdvertisingSummaryDto(
+            report_currency=report_currency,
+            attributions_count=attributions_count,
+            attributions_by_channel=dict(by_channel),
+            paid_count=paid_count,
+            conversion_rate=(
+                Decimal(paid_count) / attributions_count if attributions_count > 0 else ZERO_AMOUNT
+            ),
+            revenue=revenue,
+            cost=cost,
+            cpa=round_cents(cost / paid_count) if paid_count > 0 else None,
+            roi=(revenue - cost) / cost if cost > 0 else None,
+            links=links,
+        )

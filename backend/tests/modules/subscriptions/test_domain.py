@@ -1,0 +1,240 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+
+import pytest
+from remnapy.enums import TrafficLimitStrategy
+
+from app.core.enums import Currency, SubscriptionStatus
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import ValidationError
+from app.core.utils.time import datetime_now
+from app.modules.subscriptions.domain import (
+    VALID_TRANSITIONS,
+    SubscriptionState,
+    assert_transition,
+)
+from app.modules.subscriptions.dto import PlanSnapshot
+
+
+def _snapshot(**overrides: object) -> PlanSnapshot:
+    defaults: dict[str, object] = {
+        "plan_id": 1,
+        "public_code": "basic",
+        "name": "Basic",
+        "price_paid": Decimal("300.00"),
+        "currency": Currency.RUB,
+        "duration_days": 30,
+        "traffic_limit": 100,
+        "device_limit": 3,
+        "traffic_limit_strategy": TrafficLimitStrategy.NO_RESET,
+        "is_trial": False,
+    }
+    defaults.update(overrides)
+    return PlanSnapshot(**defaults)  # type: ignore[arg-type]
+
+
+def _state(**overrides: object) -> SubscriptionState:
+    defaults: dict[str, object] = {
+        "id": 1,
+        "status": SubscriptionStatus.ACTIVE,
+        "expire_at": datetime(2026, 9, 1),  # noqa: DTZ001
+        "plan_snapshot": _snapshot(),
+        "traffic_limit": 100,
+        "device_limit": 3,
+        "traffic_limit_strategy": None,
+        "internal_squads": [],
+        "external_squad": None,
+        "is_trial": False,
+    }
+    defaults.update(overrides)
+    return SubscriptionState(**defaults)  # type: ignore[arg-type]
+
+
+def test_valid_transitions_is_total_over_every_status() -> None:
+    for status in SubscriptionStatus:
+        assert status in VALID_TRANSITIONS, f"{status} has no transition entry"
+
+
+def test_deleted_is_terminal() -> None:
+    assert VALID_TRANSITIONS[SubscriptionStatus.DELETED] == frozenset({SubscriptionStatus.DELETED})
+
+
+@pytest.mark.parametrize(
+    "current,target",
+    [
+        (SubscriptionStatus.ACTIVE, SubscriptionStatus.LIMITED),
+        (SubscriptionStatus.LIMITED, SubscriptionStatus.ACTIVE),
+        (SubscriptionStatus.ACTIVE, SubscriptionStatus.DELETED),
+        (SubscriptionStatus.EXPIRED, SubscriptionStatus.ACTIVE),
+    ],
+)
+def test_legal_transitions_do_not_raise(
+    current: SubscriptionStatus, target: SubscriptionStatus
+) -> None:
+    assert_transition(current, target)  # must not raise
+
+
+@pytest.mark.parametrize(
+    "current,target",
+    [
+        (SubscriptionStatus.DELETED, SubscriptionStatus.ACTIVE),
+        (SubscriptionStatus.DELETED, SubscriptionStatus.EXPIRED),
+    ],
+)
+def test_illegal_transitions_raise(current: SubscriptionStatus, target: SubscriptionStatus) -> None:
+    with pytest.raises(ValidationError):
+        assert_transition(current, target)
+
+
+def test_sync_status_is_a_noop_when_already_deleted() -> None:
+    state = _state(status=SubscriptionStatus.DELETED)
+
+    result = state.sync_status(SubscriptionStatus.ACTIVE)
+
+    assert result.status is SubscriptionStatus.DELETED
+
+
+def test_sync_status_is_a_noop_on_redelivery() -> None:
+    state = _state(status=SubscriptionStatus.LIMITED)
+
+    result = state.sync_status(SubscriptionStatus.LIMITED)
+
+    assert result is state
+
+
+def test_sync_status_applies_a_legal_transition() -> None:
+    state = _state(status=SubscriptionStatus.ACTIVE)
+
+    result = state.sync_status(SubscriptionStatus.LIMITED)
+
+    assert result.status is SubscriptionStatus.LIMITED
+
+
+def test_sync_status_accepts_any_panel_status_unconditionally() -> None:
+    # the panel is authoritative, even past the transition table: an EXPIRED
+    # row may be marked LIMITED/DISABLED there
+    state = _state(status=SubscriptionStatus.EXPIRED)
+
+    result = state.sync_status(SubscriptionStatus.LIMITED)
+
+    assert result.status is SubscriptionStatus.LIMITED
+
+
+def test_reactivate_on_renew_from_expired_goes_to_active() -> None:
+    state = _state(status=SubscriptionStatus.EXPIRED, expire_at=datetime(2026, 1, 1))  # noqa: DTZ001
+    new_expire_at = datetime(2026, 10, 1)  # noqa: DTZ001
+
+    result = state.reactivate_on_renew(new_expire_at)
+
+    assert result.status is SubscriptionStatus.ACTIVE
+    assert result.expire_at == new_expire_at
+
+
+def test_reactivate_on_renew_from_limited_stays_limited() -> None:
+    state = _state(status=SubscriptionStatus.LIMITED)
+    new_expire_at = datetime(2026, 10, 1)  # noqa: DTZ001
+
+    result = state.reactivate_on_renew(new_expire_at)
+
+    assert result.status is SubscriptionStatus.LIMITED
+    assert result.expire_at == new_expire_at
+
+
+def test_reactivate_on_renew_rejects_deleted() -> None:
+    state = _state(status=SubscriptionStatus.DELETED)
+
+    with pytest.raises(ValidationError):
+        state.reactivate_on_renew(datetime(2026, 10, 1))  # noqa: DTZ001
+
+
+def test_sync_expire_at_never_changes_status() -> None:
+    state = _state(status=SubscriptionStatus.EXPIRED, expire_at=datetime(2026, 1, 1))  # noqa: DTZ001
+    new_expire_at = datetime(2026, 2, 1)  # noqa: DTZ001
+
+    result = state.sync_expire_at(new_expire_at)
+
+    assert result.status is SubscriptionStatus.EXPIRED
+    assert result.expire_at == new_expire_at
+
+
+def test_sync_expire_at_is_a_noop_when_already_deleted() -> None:
+    state = _state(status=SubscriptionStatus.DELETED, expire_at=datetime(2026, 1, 1))  # noqa: DTZ001
+
+    assert state.sync_expire_at(datetime(2026, 2, 1)) is state  # noqa: DTZ001
+
+
+def test_shorten_after_refund_moves_expiry_back() -> None:
+    now = datetime_now()
+    state = _state(status=SubscriptionStatus.ACTIVE, expire_at=now + timedelta(days=40))
+    shortened = state.shorten_after_refund(30, now)
+    assert shortened.expire_at == now + timedelta(days=10)
+    assert shortened.status is SubscriptionStatus.ACTIVE
+
+
+def test_shorten_after_refund_into_the_past_expires() -> None:
+    now = datetime_now()
+    state = _state(status=SubscriptionStatus.ACTIVE, expire_at=now + timedelta(days=5))
+    assert state.shorten_after_refund(30, now).status is SubscriptionStatus.EXPIRED
+
+
+def test_shorten_after_refund_keeps_an_unlimited_term() -> None:
+    now = datetime_now()
+    unlimited = datetime(2099, 1, 1, tzinfo=timezone.utc)
+    state = _state(status=SubscriptionStatus.ACTIVE, expire_at=unlimited)
+    assert state.shorten_after_refund(30, now).expire_at == unlimited
+
+
+def test_end_unlimited_goes_back_to_the_replaced_term() -> None:
+    now = datetime_now()
+    state = _state(
+        status=SubscriptionStatus.ACTIVE, expire_at=datetime(2099, 1, 1, tzinfo=timezone.utc)
+    )
+    assert state.end_unlimited(now + timedelta(days=3), now).expire_at == now + timedelta(days=3)
+    assert state.end_unlimited(now - timedelta(days=3), now).status is SubscriptionStatus.EXPIRED
+
+
+def test_shorten_after_refund_expires_a_limited_subscription() -> None:
+    now = datetime_now()
+    state = _state(status=SubscriptionStatus.LIMITED, expire_at=now + timedelta(days=5))
+    shortened = state.shorten_after_refund(30, now)
+    assert shortened.status is SubscriptionStatus.EXPIRED
+
+
+def test_shorten_after_refund_refuses_a_deleted_subscription() -> None:
+    now = datetime_now()
+    state = _state(status=SubscriptionStatus.DELETED, expire_at=now + timedelta(days=40))
+    with pytest.raises(ValidationError):
+        state.shorten_after_refund(30, now)
+
+
+def test_restore_after_refund_reactivates_a_deleted_row() -> None:
+    now = datetime_now()
+    state = _state(status=SubscriptionStatus.DELETED, expire_at=now + timedelta(days=3))
+    assert state.restore_after_refund(now).status is SubscriptionStatus.ACTIVE
+
+
+def test_restore_after_refund_with_a_lapsed_term_is_expired() -> None:
+    now = datetime_now()
+    state = _state(status=SubscriptionStatus.DELETED, expire_at=now - timedelta(days=1))
+    assert state.restore_after_refund(now).status is SubscriptionStatus.EXPIRED
+
+
+def test_restore_after_refund_refuses_a_live_row() -> None:
+    now = datetime_now()
+    state = _state(status=SubscriptionStatus.ACTIVE, expire_at=now + timedelta(days=3))
+    with pytest.raises(ValidationError) as exc:
+        state.restore_after_refund(now)
+    assert exc.value.code is ErrorCode.SUBSCRIPTION_STATUS_TRANSITION_INVALID
+
+
+def test_mark_deleted_uses_up_a_running_grace() -> None:
+    grace_until = datetime_now() + timedelta(days=2)
+    deleted = _state(status=SubscriptionStatus.EXPIRED, grace_until=grace_until).mark_deleted()
+    assert deleted.grace_until is None
+    assert deleted.grace_ended_at == grace_until
+
+
+def test_mark_deleted_keeps_an_earlier_grace_end() -> None:
+    ended = datetime_now() - timedelta(days=2)
+    deleted = _state(status=SubscriptionStatus.EXPIRED, grace_ended_at=ended).mark_deleted()
+    assert deleted.grace_ended_at == ended

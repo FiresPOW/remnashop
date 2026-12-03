@@ -1,0 +1,96 @@
+from dataclasses import replace
+from typing import Optional
+
+from loguru import logger
+
+from app.core.actor import Actor
+from app.core.db.uow import UnitOfWork
+from app.core.enums import FulfillmentHold, PurchaseType
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import NotFoundError, ValidationError
+from app.core.usecase import UseCase
+from app.modules.subscriptions.domain import OrderNotPaidError
+from app.modules.subscriptions.dto import PurchaseSubscriptionDto, SubscriptionDto
+from app.modules.subscriptions.ports import OrderFailer, PaidOrderHold
+from app.modules.subscriptions.usecases.purchase_subscription import PurchaseSubscriptionUseCase
+from app.modules.users import UserRepository
+
+
+class FulfillPurchaseUseCase(UseCase[PurchaseSubscriptionDto, Optional[SubscriptionDto]]):
+    """Provisions a paid order on behalf of its buyer. None when a free order
+    found the buyer at the cap and was failed instead, or the order stopped being paid."""
+
+    required_permission = None
+
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        purchase_subscription_use_case: PurchaseSubscriptionUseCase,
+        order_failer: OrderFailer,
+        paid_order_hold: PaidOrderHold,
+        uow: UnitOfWork,
+    ) -> None:
+        self._user_repository = user_repository
+        self._purchase_subscription_use_case = purchase_subscription_use_case
+        self._order_failer = order_failer
+        self._paid_order_hold = paid_order_hold
+        self._uow = uow
+
+    async def _execute(
+        self, actor: Actor, data: PurchaseSubscriptionDto
+    ) -> Optional[SubscriptionDto]:
+        async with self._uow:
+            buyer = await self._user_repository.find_by_id(data.user_id)
+        if buyer is None:
+            raise NotFoundError(f"User '{data.user_id}' not found", code=ErrorCode.USER_NOT_FOUND)
+        # a free order costs nothing to refuse, so it rechecks the cap; a paid one was checked at
+        # checkout, and refusing it after the charge would leave the customer paid with nothing
+        free_order_key = (
+            data.idempotency_key
+            if data.purchase_type is PurchaseType.NEW and data.price_paid == 0
+            else None
+        )
+        try:
+            subscription = await self._purchase_subscription_use_case(
+                buyer,
+                replace(
+                    data,
+                    enforce_subscription_cap=free_order_key is not None,
+                    refuse_disabled_target=False,
+                ),
+            )
+        except OrderNotPaidError as error:
+            # final: a retry or the reconcile sweep would find the same status
+            logger.info(f"{buyer.log} {error}")
+            return None
+        except ValidationError as error:
+            if error.code is ErrorCode.PURCHASE_IN_PROGRESS:
+                # another attempt holds the order: a live one finishes it, and a crashed
+                # one's claim goes stale for the reconcile sweep, so no retry here
+                logger.info(f"{buyer.log} Order '{data.idempotency_key}' is being fulfilled")
+                return None
+            if error.code is ErrorCode.RENEW_PLAN_MISMATCH and data.idempotency_key is not None:
+                # the subscription moved to another plan while this renewal was paid:
+                # issuing it would sell the new plan's days at the old plan's price
+                async with self._uow:
+                    held = await self._paid_order_hold.hold_paid_order(
+                        data.idempotency_key, FulfillmentHold.PLAN_CHANGED
+                    )
+                if held:
+                    return None
+                raise
+            if free_order_key is None or error.code is not ErrorCode.SUBSCRIPTION_LIMIT_REACHED:
+                raise
+        else:
+            # any delivered purchase uses up the trial, spent on delivery rather than
+            # at checkout: an order that is never paid must not (a no-op when already spent)
+            async with self._uow:
+                await self._user_repository.spend_trial(buyer.id)
+            return subscription
+        # failed, not retried: a retry or the reconcile sweep would hit the same cap
+        async with self._uow:
+            await self._order_failer.fail_unpaid_free_order(free_order_key)
+        logger.warning(
+            f"{buyer.log} Free order '{free_order_key}' failed: subscription cap reached"
+        )
+        return None

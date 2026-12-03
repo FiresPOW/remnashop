@@ -1,0 +1,289 @@
+import pytest
+
+from app.core.db.uow import UnitOfWork
+from app.core.enums import Locale, PaymentGatewayType, Role
+from app.core.error_codes import ErrorCode
+from app.core.exceptions import PermissionDeniedError, ValidationError
+from app.modules.gateways.dto import (
+    ReorderGatewaysDto,
+    SetGatewayActiveDto,
+    UpdateGatewayChannelsDto,
+    UpdateGatewaySettingsDto,
+)
+from app.modules.gateways.events import GatewayChangedEvent
+from app.modules.gateways.repository import GatewayRepository
+from app.modules.gateways.usecases import (
+    ListGatewaysUseCase,
+    ReorderGatewaysUseCase,
+    SetGatewayActiveUseCase,
+    UpdateGatewayChannelsUseCase,
+    UpdateGatewaySettingsUseCase,
+)
+from app.modules.users.dto import UserDto
+
+OWNER = UserDto(login="admin", name="admin", role=Role.OWNER, language=Locale.EN)
+REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
+
+
+async def test_owner_can_list_gateways(
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+) -> None:
+    use_case = ListGatewaysUseCase(gateway_repository, uow)
+    gateways = await use_case(OWNER)
+    assert len(gateways) == len(list(PaymentGatewayType))
+
+
+async def test_regular_user_cannot_list_gateways(
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+) -> None:
+    use_case = ListGatewaysUseCase(gateway_repository, uow)
+    with pytest.raises(PermissionDeniedError):
+        await use_case(REGULAR_USER)
+
+
+async def test_update_gateway_settings_rejects_unknown_field(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    with pytest.raises(ValidationError):
+        await use_case(
+            OWNER,
+            UpdateGatewaySettingsDto(type=PaymentGatewayType.CRYPTOMUS, values={"bogus": "x"}),
+        )
+
+
+async def test_update_gateway_settings_persists_values(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    gateway = await use_case(
+        OWNER,
+        UpdateGatewaySettingsDto(
+            type=PaymentGatewayType.CRYPTOMUS, values={"merchant_id": "m1", "api_key": "secret"}
+        ),
+    )
+    assert gateway.is_configured
+
+
+async def test_a_switch_saved_before_its_fields_is_refused_on_a_working_gateway(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    yookassa = PaymentGatewayType.YOOKASSA
+    await use_case(
+        OWNER, UpdateGatewaySettingsDto(type=yookassa, values={"shop_id": "1", "api_key": "k"})
+    )
+
+    with pytest.raises(ValidationError) as refused:
+        await use_case(
+            OWNER, UpdateGatewaySettingsDto(type=yookassa, values={"relay_enabled": "true"})
+        )
+
+    assert refused.value.code is ErrorCode.GATEWAY_SETTINGS_INCOMPLETE
+    async with uow:
+        assert "relay_enabled" not in await gateway_repository.get_raw_settings(yookassa)
+
+
+@pytest.mark.parametrize(
+    ("values", "refused"),
+    [
+        # 0 h notice against the default 24 h charge lead
+        ({"recurring_notice_lead_hours": "0"}, True),
+        ({"recurring_notice_lead_hours": "12", "recurring_lead_hours": "12"}, False),
+        ({"recurring_notice_lead_hours": "12", "recurring_lead_hours": "6"}, False),
+        # the notice's default of 48 h covers any charge lead (24 h at most)
+        ({"recurring_lead_hours": "24"}, False),
+    ],
+)
+async def test_the_auto_renewal_notice_may_not_come_after_the_charge(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher, values, refused
+) -> None:
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    yookassa = PaymentGatewayType.YOOKASSA
+    data = UpdateGatewaySettingsDto(type=yookassa, values=values)
+    if not refused:
+        await use_case(OWNER, data)
+        return
+    with pytest.raises(ValidationError) as error:
+        await use_case(OWNER, data)
+    assert error.value.code is ErrorCode.GATEWAY_NOTICE_AFTER_CHARGE
+
+
+async def test_a_notice_lead_lowered_below_the_stored_charge_lead_is_refused(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    yookassa = PaymentGatewayType.YOOKASSA
+    await use_case(
+        OWNER, UpdateGatewaySettingsDto(type=yookassa, values={"recurring_lead_hours": "20"})
+    )
+    with pytest.raises(ValidationError) as error:
+        await use_case(
+            OWNER,
+            UpdateGatewaySettingsDto(type=yookassa, values={"recurring_notice_lead_hours": "10"}),
+        )
+    assert error.value.code is ErrorCode.GATEWAY_NOTICE_AFTER_CHARGE
+
+
+async def test_a_gateway_being_set_up_may_be_saved_incomplete(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+
+    gateway = await use_case(
+        OWNER,
+        UpdateGatewaySettingsDto(
+            type=PaymentGatewayType.YOOKASSA, values={"relay_enabled": "true"}
+        ),
+    )
+
+    assert not gateway.is_configured
+
+
+async def test_regular_user_cannot_update_gateway_settings(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    with pytest.raises(PermissionDeniedError):
+        await use_case(
+            REGULAR_USER,
+            UpdateGatewaySettingsDto(
+                type=PaymentGatewayType.CRYPTOMUS, values={"merchant_id": "m1"}
+            ),
+        )
+
+
+async def test_set_active_rejects_activating_unconfigured_gateway(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = SetGatewayActiveUseCase(gateway_repository, event_publisher, uow)
+    with pytest.raises(ValidationError):
+        await use_case(OWNER, SetGatewayActiveDto(type=PaymentGatewayType.WATA, is_active=True))
+
+
+async def test_set_active_activates_configured_gateway(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    settings_use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    await settings_use_case(
+        OWNER,
+        UpdateGatewaySettingsDto(type=PaymentGatewayType.WATA, values={"api_key": "secret"}),
+    )
+
+    set_active_use_case = SetGatewayActiveUseCase(gateway_repository, event_publisher, uow)
+    gateway = await set_active_use_case(
+        OWNER, SetGatewayActiveDto(type=PaymentGatewayType.WATA, is_active=True)
+    )
+    assert gateway.is_active
+
+
+async def test_set_active_disables_gateway_and_is_idempotent(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = SetGatewayActiveUseCase(gateway_repository, event_publisher, uow)
+    disable = SetGatewayActiveDto(type=PaymentGatewayType.WATA, is_active=False)
+
+    first = await use_case(OWNER, disable)
+    second = await use_case(OWNER, disable)
+
+    assert not first.is_active
+    assert not second.is_active
+
+
+async def test_reorder_rejects_incomplete_list(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = ReorderGatewaysUseCase(gateway_repository, event_publisher, uow)
+    with pytest.raises(ValidationError):
+        await use_case(OWNER, ReorderGatewaysDto(ordered_types=[PaymentGatewayType.WATA]))
+
+
+async def test_reorder_accepts_full_permutation(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher
+) -> None:
+    use_case = ReorderGatewaysUseCase(gateway_repository, event_publisher, uow)
+    reversed_types = list(reversed(list(PaymentGatewayType)))
+    gateways = await use_case(OWNER, ReorderGatewaysDto(ordered_types=reversed_types))
+    assert [g.type for g in gateways] == reversed_types
+
+
+class _RecordingPublisher:
+    def __init__(self) -> None:
+        self.events: list[object] = []
+
+    async def publish(self, event: object) -> None:
+        self.events.append(event)
+
+
+async def test_settings_change_is_audited_by_field_name_only(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    publisher = _RecordingPublisher()
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, publisher, uow)  # type: ignore[arg-type]
+
+    await use_case(
+        OWNER,
+        UpdateGatewaySettingsDto(
+            type=PaymentGatewayType.YOOKASSA, values={"shop_id": "42", "api_key": "secret-key"}
+        ),
+    )
+
+    (event,) = publisher.events
+    assert isinstance(event, GatewayChangedEvent)
+    assert (event.action, event.gateway_type) == ("settings", "YOOKASSA")
+    assert event.changed_fields == ["api_key", "shop_id"]
+    assert "secret-key" not in repr(event)
+
+
+async def test_saved_recurring_only_mode_can_be_changed_to_single(
+    gateway_repository,
+    uow,
+    event_publisher,
+):
+    use_case = UpdateGatewaySettingsUseCase(gateway_repository, event_publisher, uow)
+    await use_case(
+        OWNER,
+        UpdateGatewaySettingsDto(
+            type=PaymentGatewayType.YOOKASSA,
+            values={"shop_id": "1", "api_key": "key", "payment_mode": "recurring"},
+        ),
+    )
+    result = await use_case(
+        OWNER,
+        UpdateGatewaySettingsDto(
+            type=PaymentGatewayType.YOOKASSA, values={"payment_mode": "single"}
+        ),
+    )
+    assert result.values["payment_mode"] == "single"
+    raw = await gateway_repository.get_raw_settings(PaymentGatewayType.YOOKASSA)
+    assert raw["payment_mode"] == "single"
+
+
+async def test_channels_change_is_audited(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    publisher = _RecordingPublisher()
+    use_case = UpdateGatewayChannelsUseCase(gateway_repository, publisher, uow)  # type: ignore[arg-type]
+
+    gateway = await use_case(
+        OWNER, UpdateGatewayChannelsDto(type=PaymentGatewayType.YOOKASSA, telegram_enabled=True)
+    )
+
+    assert gateway.telegram_enabled and gateway.cabinet_enabled
+    (event,) = publisher.events
+    assert isinstance(event, GatewayChangedEvent)
+    assert (event.action, event.changed_fields) == ("channels", ["telegram_enabled"])
+
+
+async def test_regular_user_cannot_change_channels(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    use_case = UpdateGatewayChannelsUseCase(gateway_repository, _RecordingPublisher(), uow)  # type: ignore[arg-type]
+
+    with pytest.raises(PermissionDeniedError):
+        await use_case(
+            REGULAR_USER,
+            UpdateGatewayChannelsDto(type=PaymentGatewayType.YOOKASSA, telegram_enabled=True),
+        )
