@@ -460,6 +460,27 @@ async def test_auto_backup_waits_out_the_interval_after_a_failed_upload(
     assert run_backup.runs == []
 
 
+async def test_auto_backup_runs_on_the_tick_a_full_interval_after_the_last_run(
+    backup_repository: BackupRepository,
+    uow: UnitOfWork,
+    config,
+    event_publisher,
+) -> None:
+    async with uow:
+        await backup_repository.update_settings(
+            UpdateBackupSettingsDto(enabled=True, interval_hours=24)
+        )
+    tick = datetime_now().replace(minute=0, second=0, microsecond=0)
+    # the previous tick's run finished a few seconds past the hour
+    await _complete_run_at(backup_repository, uow, tick - timedelta(hours=24, seconds=-5))
+
+    run_backup = _RecordingRunBackup()
+    with patch("app.modules.backups.usecases.run_scheduled_backup.datetime_now", return_value=tick):
+        await RunScheduledBackupUseCase(backup_repository, uow, run_backup).system()
+
+    assert len(run_backup.runs) == 1
+
+
 async def test_auto_backup_noops_when_last_run_younger_than_interval(
     backup_repository: BackupRepository,
     uow: UnitOfWork,

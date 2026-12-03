@@ -264,7 +264,7 @@ def _finished(at: datetime) -> BackupRunDto:
         (
             _settings(enabled=True, interval_hours=24),
             _finished(datetime(2026, 9, 25, 3, 0, 12, tzinfo=timezone.utc)),
-            datetime(2026, 9, 26, 4, tzinfo=timezone.utc),
+            datetime(2026, 9, 26, 3, tzinfo=timezone.utc),
         ),
         (
             _settings(enabled=True, interval_hours=6),
