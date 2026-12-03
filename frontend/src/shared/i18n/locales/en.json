@@ -2987,8 +2987,10 @@
       "runStarted": "S3 backups queued.",
       "runFailed": "Could not start the S3 backups.",
       "badge": "S3",
-      "configured": "Configured",
-      "notConfigured": "Not configured"
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      }
     },
     "restore": {
       "action": "Restore",

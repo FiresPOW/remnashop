@@ -19,9 +19,9 @@ export type S3Draft = ReturnType<typeof s3DraftFromSettings>;
 export function s3ConnectionFromDraft(draft: S3Draft): S3ConnectionSettings {
   return {
     s3_addressing_style: draft.s3_addressing_style,
-    s3_endpoint: draft.s3_endpoint.trim(),
-    s3_bucket: draft.s3_bucket.trim(),
-    s3_region: draft.s3_region.trim(),
+    s3_endpoint: draft.s3_endpoint.trim() || undefined,
+    s3_bucket: draft.s3_bucket.trim() || undefined,
+    s3_region: draft.s3_region.trim() || undefined,
     s3_access_key: draft.s3_access_key.trim() || undefined,
     s3_secret_key: draft.s3_secret_key.trim() || undefined,
   };
