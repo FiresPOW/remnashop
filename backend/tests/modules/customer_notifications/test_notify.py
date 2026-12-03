@@ -101,6 +101,8 @@ ntf-customer-payments-restored = Payments are back.
     .title = Payments
 ntf-customer-subscription-traffic-threshold = Used { $percent }%. Renew { $can_renew }.
     .title = Traffic
+ntf-customer-subscription-traffic-limited = Used up. Back { $reset_at }.
+    .title = Traffic
 """
 _PURCHASED = "SubscriptionPurchasedEvent"
 
@@ -1170,6 +1172,23 @@ async def test_traffic_threshold_names_the_reset_date_and_renewal(fx: _Fixture) 
         "is_trial": "no",
         "reset_date": tomorrow,
         "can_renew": "yes",
+    }
+
+
+async def test_traffic_limited_names_the_reset_time(fx: _Fixture) -> None:
+    user = await fx.create(name="tl", telegram_id=8403)
+    subscription_id = await _traffic_subscription(
+        fx, user, 880_403, strategy=TrafficLimitStrategy.DAY
+    )
+
+    await fx.notify(user, "SubscriptionTrafficLimitedEvent", subscription_id=subscription_id)
+
+    (row,) = await fx.feed_rows(user)
+    tomorrow = (datetime_now() + timedelta(days=1)).strftime("%d.%m.%Y")
+    assert row.args == {
+        "is_trial": "no",
+        "traffic_strategy": "DAY",
+        "reset_at": f"{tomorrow} 00:00",
     }
 
 
