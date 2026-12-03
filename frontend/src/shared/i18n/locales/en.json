@@ -1738,6 +1738,7 @@
       "testPayment": "Test payment",
       "testPaymentTelegram": "Test payment (Telegram)",
       "testPaymentCabinet": "Test payment (Web cabinet)",
+      "testPaymentMethod": "Method to test",
       "testPaymentCreating": "Creating…",
       "testPaymentPaid": "Test payment received.",
       "testPaymentStatus": {

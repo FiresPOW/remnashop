@@ -12,6 +12,7 @@ import {
   type Gateway,
   type GatewayChannels,
   type GatewayFieldSpec,
+  type PaymentMethodKind,
   type TestPaymentChannel,
   type TestPaymentStatus,
 } from "@entities/gateways/api";
@@ -77,6 +78,8 @@ export function GatewaySettingsCard({
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
+  // "" is the full payment page
+  const [testMethod, setTestMethod] = useState("");
 
   const label = t(`settings.gateways.types.${gateway.type}` as ParseKeys);
   // channels wait for Save too; the tiles and warnings show the draft
@@ -219,7 +222,11 @@ export function GatewaySettingsCard({
     const tab = window.open("", "_blank");
     setIsTesting(true);
     try {
-      const { order_id, confirmation_url } = await createTestPayment(gateway.type, channel);
+      const { order_id, confirmation_url } = await createTestPayment(
+        gateway.type,
+        channel,
+        testMethod === "" ? null : (testMethod as PaymentMethodKind),
+      );
       setTestOrderId(order_id);
       setTestStatus("PENDING");
       if (tab && confirmation_url && isHttpsUrl(confirmation_url)) {
@@ -237,8 +244,27 @@ export function GatewaySettingsCard({
     }
   };
 
+  // the saved methods a shop offers one by one, each checked against the shop's contract
+  const testMethods = (gateway.values.payment_methods ?? "")
+    .split(",")
+    .filter((value) => value !== "" && value !== "ALL");
   const testButton = canTest && (
     <>
+      {testMethods.length > 0 && (
+        <SelectDropdown
+          id={`gateway-${gateway.type}-test-method`}
+          value={testMethod}
+          options={["", ...testMethods].map((value) => ({
+            value,
+            label: t(`settings.gateways.choices.payment_methods.${value === "" ? "ALL" : value}` as ParseKeys),
+          }))}
+          placeholder={t("settings.gateways.testPaymentMethod")}
+          icon={SlidersHorizontal}
+          size="compact"
+          onChange={setTestMethod}
+          disabled={isTesting}
+        />
+      )}
       {testsPerChannel ? (
         <>
           <Button variant="glass" disabled={isTesting} onClick={() => void handleTestPayment("BOT")}>

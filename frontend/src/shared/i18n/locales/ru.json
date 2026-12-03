@@ -1822,6 +1822,7 @@
       "testPayment": "Тестовый платёж",
       "testPaymentTelegram": "Тестовый платёж (Telegram)",
       "testPaymentCabinet": "Тестовый платёж (Веб-кабинет)",
+      "testPaymentMethod": "Способ для теста",
       "testPaymentCreating": "Создание…",
       "testPaymentPaid": "Тестовый платёж прошёл.",
       "testPaymentStatus": {

@@ -252,3 +252,16 @@ async def test_yookassa_without_methods_is_one_row(
 
     assert [(m.gateway_type, m.method) for m in methods] == [(PaymentGatewayType.YOOKASSA, None)]
     assert methods[0].name == "YOOKASSA"
+
+
+async def test_yookassa_with_only_all_methods_stays_the_gateway_row(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="ALL")
+
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert [(m.method, m.name) for m in methods] == [(None, "YOOKASSA")]

@@ -83,7 +83,8 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                     if gateway.type is PaymentGatewayType.YOOKASSA
                     else []
                 )
-                if not kinds:
+                # the full page alone is the gateway's one row, named as the gateway
+                if not any(kinds):
                     methods.append(row)
                     continue
                 if method_names is None:
