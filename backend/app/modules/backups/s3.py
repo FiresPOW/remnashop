@@ -168,15 +168,27 @@ async def probe_bucket_write(settings: BackupSettingsDto) -> Optional[str]:
             )
         try:
             async with asyncio.timeout(_PROBE_CLEANUP_TIMEOUT):
-                version = result.get("VersionId")
-                if version:
-                    await client.delete_object(Bucket=bucket, Key=key, VersionId=version)
-                else:
-                    await client.delete_object(Bucket=bucket, Key=key)
+                await _delete_probe_object(client, bucket, key, result.get("VersionId"))
         except Exception as error:
             # a write-only credential is enough for backups; a denied delete is only a warning
             return f"{_failure_reason(error)} ({key})"
     return None
+
+
+async def _delete_probe_object(
+    client: "S3Client", bucket: str, key: str, version: Optional[str]
+) -> None:
+    if not version:
+        await client.delete_object(Bucket=bucket, Key=key)
+        return
+    try:
+        await client.delete_object(Bucket=bucket, Key=key, VersionId=version)
+    except ClientError as error:
+        # S3-compatible stores without versioning (Cloudflare R2) answer a versioned delete
+        # with NotImplemented even though they return a version id on write
+        if error.response.get("Error", {}).get("Code") != "NotImplemented":
+            raise
+        await client.delete_object(Bucket=bucket, Key=key)
 
 
 def _read_part(path: Path, offset: int, length: int) -> bytes:
