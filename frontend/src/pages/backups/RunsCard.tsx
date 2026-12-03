@@ -156,11 +156,6 @@ export function RunsCard({
                             {t(`backups.status.${run.status}`)}
                           </Badge>
                         )}
-                        <Badge>
-                          {run.triggered_by === null
-                            ? t("backups.runs.triggerSchedule")
-                            : t("backups.runs.triggerManual")}
-                        </Badge>
                         {run.s3_uploaded_at && (
                           <Badge tone="success"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
                         )}
@@ -169,6 +164,11 @@ export function RunsCard({
                             <Badge tone="error" className="cursor-help"><Cloud className="size-3" />{t("backups.s3.badge")}</Badge>
                           } />
                         )}
+                        <Badge>
+                          {run.triggered_by === null
+                            ? t("backups.runs.triggerSchedule")
+                            : t("backups.runs.triggerManual")}
+                        </Badge>
                       </>
                     }
                     description={<p className="truncate">{meta}</p>}
