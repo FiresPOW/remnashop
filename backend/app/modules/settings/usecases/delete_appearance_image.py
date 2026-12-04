@@ -1,5 +1,3 @@
-from typing import ClassVar
-
 from app.core.actor import Actor
 from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
@@ -7,13 +5,12 @@ from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.settings.appearance_images import remove_appearance_image
-from app.modules.settings.dto import AppearanceImageKind, AppearanceSettingsDto, AppearanceTarget
+from app.modules.settings.dto import AppearanceSettingsDto, DeleteAppearanceImageDto
 from app.modules.settings.repository import SettingsRepository
 
 
-class DeleteAppearanceLogoUseCase(UseCase[AppearanceTarget, AppearanceSettingsDto]):
-    required_permission = Permission.APPEARANCE_LOGO_DELETE
-    kind: ClassVar[AppearanceImageKind] = AppearanceImageKind.LOGO
+class DeleteAppearanceImageUseCase(UseCase[DeleteAppearanceImageDto, AppearanceSettingsDto]):
+    required_permission = Permission.APPEARANCE_IMAGE_DELETE
 
     def __init__(
         self,
@@ -27,7 +24,7 @@ class DeleteAppearanceLogoUseCase(UseCase[AppearanceTarget, AppearanceSettingsDt
         self._uow = uow
         self._event_publisher = event_publisher
 
-    async def _execute(self, actor: Actor, data: AppearanceTarget) -> AppearanceSettingsDto:
+    async def _execute(self, actor: Actor, data: DeleteAppearanceImageDto) -> AppearanceSettingsDto:
         return await remove_appearance_image(
             self._settings_repository,
             self._config,
@@ -35,15 +32,4 @@ class DeleteAppearanceLogoUseCase(UseCase[AppearanceTarget, AppearanceSettingsDt
             self._event_publisher,
             actor,
             data,
-            self.kind,
         )
-
-
-class DeleteAppearanceFaviconUseCase(DeleteAppearanceLogoUseCase):
-    required_permission = Permission.APPEARANCE_FAVICON_DELETE
-    kind: ClassVar[AppearanceImageKind] = AppearanceImageKind.FAVICON
-
-
-class DeleteAppearanceAppIconUseCase(DeleteAppearanceLogoUseCase):
-    required_permission = Permission.APPEARANCE_APP_ICON_DELETE
-    kind: ClassVar[AppearanceImageKind] = AppearanceImageKind.APP_ICON

@@ -73,11 +73,9 @@ export function PromocodesPage() {
 
   const permissions = usePermissions();
   const canCreate = permissions.includes("PROMOCODES_CREATE");
-  const canGenerateCode = permissions.includes("PROMOCODES_GENERATE_CODE");
-  const canViewSummary = permissions.includes("PROMOCODES_SUMMARY_VIEW");
 
   const [summaryState, reloadSummary] = useAsyncResource((signal) =>
-    canViewSummary ? getPromocodeSummary(signal) : Promise.resolve(null),
+    getPromocodeSummary(signal),
   );
   const summary = summaryState.kind === "ready" ? summaryState.data : null;
 
@@ -156,40 +154,38 @@ export function PromocodesPage() {
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
       <div className="flex flex-col gap-5">
-      {canViewSummary && (
-        <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
-          <KpiTile
-            panel
-            icon={Ticket}
-            label={t("promocodes.stats.total")}
-            value={summary ? String(summary.total_count) : none}
-            hint={summary ? t("promocodes.stats.active", { count: summary.active_count }) : undefined}
-          />
-          <KpiTile
-            panel
-            icon={TicketCheck}
-            label={t("promocodes.stats.activations")}
-            value={summary ? String(summary.activations_count) : none}
-            hint={summary ? t("promocodes.stats.users", { count: summary.activated_users_count }) : undefined}
-          />
-          <KpiTile
-            panel
-            icon={CalendarPlus}
-            label={t("promocodes.stats.grantedDays")}
-            value={summary ? summary.granted_days.toLocaleString(i18n.language) : none}
-            hint={
-              summary ? t("promocodes.stats.subscriptions", { count: summary.granted_subscriptions_count }) : undefined
-            }
-          />
-          <KpiTile
-            panel
-            icon={Percent}
-            label={t("promocodes.stats.discounts")}
-            value={summary ? formatMoney(summary.discount_amount, summary.report_currency, i18n.language) : none}
-            hint={summary ? t("promocodes.stats.discountedOrders", { count: summary.discounted_orders_count }) : undefined}
-          />
-        </div>
-      )}
+      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+        <KpiTile
+          panel
+          icon={Ticket}
+          label={t("promocodes.stats.total")}
+          value={summary ? String(summary.total_count) : none}
+          hint={summary ? t("promocodes.stats.active", { count: summary.active_count }) : undefined}
+        />
+        <KpiTile
+          panel
+          icon={TicketCheck}
+          label={t("promocodes.stats.activations")}
+          value={summary ? String(summary.activations_count) : none}
+          hint={summary ? t("promocodes.stats.users", { count: summary.activated_users_count }) : undefined}
+        />
+        <KpiTile
+          panel
+          icon={CalendarPlus}
+          label={t("promocodes.stats.grantedDays")}
+          value={summary ? summary.granted_days.toLocaleString(i18n.language) : none}
+          hint={
+            summary ? t("promocodes.stats.subscriptions", { count: summary.granted_subscriptions_count }) : undefined
+          }
+        />
+        <KpiTile
+          panel
+          icon={Percent}
+          label={t("promocodes.stats.discounts")}
+          value={summary ? formatMoney(summary.discount_amount, summary.report_currency, i18n.language) : none}
+          hint={summary ? t("promocodes.stats.discountedOrders", { count: summary.discounted_orders_count }) : undefined}
+        />
+      </div>
 
       <div className="glass-panel relative shrink-0 rounded-3xl p-4">
         {state.kind === "ready" && isFetching && <RefetchSpinner />}
@@ -286,7 +282,6 @@ export function PromocodesPage() {
 
       {isCreateOpen && (
         <PromocodeCreateDialog
-          canGenerateCode={canGenerateCode}
           addons={addons}
           plans={plans}
           onClose={() => setIsCreateOpen(false)}

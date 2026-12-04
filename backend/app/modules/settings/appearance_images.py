@@ -14,7 +14,7 @@ from app.modules.settings.dto import (
     AppearanceImageFormat,
     AppearanceImageKind,
     AppearanceSettingsDto,
-    AppearanceTarget,
+    DeleteAppearanceImageDto,
     UploadAppearanceImageDto,
 )
 from app.modules.settings.events import AppearanceAction, AppearanceSettingsChangedEvent
@@ -99,9 +99,9 @@ async def upload_appearance_image(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     actor: Actor,
-    kind: AppearanceImageKind,
     data: UploadAppearanceImageDto,
 ) -> AppearanceSettingsDto:
+    kind = data.kind
     limits = _LIMITS_BY_KIND[kind]
     if len(data.data) > limits.max_bytes:
         raise ValidationError(
@@ -143,9 +143,9 @@ async def remove_appearance_image(
     uow: UnitOfWork,
     event_publisher: EventPublisher,
     actor: Actor,
-    target: AppearanceTarget,
-    kind: AppearanceImageKind,
+    data: DeleteAppearanceImageDto,
 ) -> AppearanceSettingsDto:
+    target, kind = data.target, data.kind
     async with uow:
         meta = await settings_repository.find_appearance_image_meta(target, kind)
         if meta is None:

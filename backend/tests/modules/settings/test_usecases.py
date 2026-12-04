@@ -28,6 +28,7 @@ from app.modules.settings.dto import (
     AppearanceImageKind,
     AppearanceTarget,
     BotStatusDto,
+    DeleteAppearanceImageDto,
     GetBotCommandsDto,
     SetBotProxyDto,
     UpdateAppearanceSettingsDto,
@@ -44,7 +45,7 @@ from app.modules.settings.events import (
 )
 from app.modules.settings.repository import SettingsRepository
 from app.modules.settings.usecases import (
-    DeleteAppearanceLogoUseCase,
+    DeleteAppearanceImageUseCase,
     GetBotCommandsUseCase,
     GetBotSettingsUseCase,
     GetBotStatusUseCase,
@@ -60,9 +61,7 @@ from app.modules.settings.usecases import (
     UpdateBotSettingsUseCase,
     UpdateOAuthSettingsUseCase,
     UpdateShopSettingsUseCase,
-    UploadAppearanceAppIconUseCase,
-    UploadAppearanceFaviconUseCase,
-    UploadAppearanceLogoUseCase,
+    UploadAppearanceImageUseCase,
     get_bot_commands,
     update_bot_commands,
 )
@@ -1105,7 +1104,7 @@ async def test_owner_can_upload_and_fetch_logo(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
     cfg = _appearance_config(config, tmp_path)
-    upload_use_case = UploadAppearanceLogoUseCase(
+    upload_use_case = UploadAppearanceImageUseCase(
         settings_repository, cfg, uow, RecordingEventPublisher()
     )
     get_use_case = GetPublicAppearanceImageUseCase(settings_repository, cfg, uow)
@@ -1113,7 +1112,10 @@ async def test_owner_can_upload_and_fetch_logo(
     settings = await upload_use_case(
         OWNER,
         UploadAppearanceImageDto(
-            target=AppearanceTarget.DASHBOARD, content_type="image/png", data=FAKE_PNG_APPEARANCE
+            kind=AppearanceImageKind.LOGO,
+            target=AppearanceTarget.DASHBOARD,
+            content_type="image/png",
+            data=FAKE_PNG_APPEARANCE,
         ),
     )
     assert settings.has_logo is True
@@ -1131,7 +1133,7 @@ async def test_upload_accepts_plain_square_svg(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
     cfg = _appearance_config(config, tmp_path)
-    logo_use_case = UploadAppearanceLogoUseCase(
+    logo_use_case = UploadAppearanceImageUseCase(
         settings_repository, cfg, uow, RecordingEventPublisher()
     )
     svg_data = f"<svg {_SVG_NS} viewBox='0 0 64 64'><rect width='64' height='64'/></svg>".encode()
@@ -1139,7 +1141,10 @@ async def test_upload_accepts_plain_square_svg(
     settings = await logo_use_case(
         OWNER,
         UploadAppearanceImageDto(
-            target=AppearanceTarget.DASHBOARD, content_type="image/svg+xml", data=svg_data
+            kind=AppearanceImageKind.LOGO,
+            target=AppearanceTarget.DASHBOARD,
+            content_type="image/svg+xml",
+            data=svg_data,
         ),
     )
 
@@ -1168,7 +1173,7 @@ async def test_upload_rejects_unsafe_or_invalid_svg(
     tmp_path: Path,
     svg: str,
 ) -> None:
-    use_case = UploadAppearanceFaviconUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
 
@@ -1176,7 +1181,10 @@ async def test_upload_rejects_unsafe_or_invalid_svg(
         await use_case(
             OWNER,
             UploadAppearanceImageDto(
-                target=AppearanceTarget.DASHBOARD, content_type="image/svg+xml", data=svg.encode()
+                kind=AppearanceImageKind.FAVICON,
+                target=AppearanceTarget.DASHBOARD,
+                content_type="image/svg+xml",
+                data=svg.encode(),
             ),
         )
 
@@ -1184,7 +1192,7 @@ async def test_upload_rejects_unsafe_or_invalid_svg(
 async def test_upload_rejects_unsupported_content_type(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
-    use_case = UploadAppearanceLogoUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
 
@@ -1192,7 +1200,10 @@ async def test_upload_rejects_unsupported_content_type(
         await use_case(
             OWNER,
             UploadAppearanceImageDto(
-                target=AppearanceTarget.DASHBOARD, content_type="application/pdf", data=b"x"
+                kind=AppearanceImageKind.LOGO,
+                target=AppearanceTarget.DASHBOARD,
+                content_type="application/pdf",
+                data=b"x",
             ),
         )
 
@@ -1200,7 +1211,7 @@ async def test_upload_rejects_unsupported_content_type(
 async def test_upload_rejects_content_not_matching_declared_type(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
-    use_case = UploadAppearanceLogoUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
 
@@ -1208,6 +1219,7 @@ async def test_upload_rejects_content_not_matching_declared_type(
         await use_case(
             OWNER,
             UploadAppearanceImageDto(
+                kind=AppearanceImageKind.LOGO,
                 target=AppearanceTarget.DASHBOARD,
                 content_type="image/png",
                 data=b"this is not actually a png",
@@ -1218,7 +1230,7 @@ async def test_upload_rejects_content_not_matching_declared_type(
 async def test_upload_rejects_oversized_file(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
-    use_case = UploadAppearanceLogoUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
     oversized = FAKE_PNG_APPEARANCE + b"x" * (1024 * 1024 + 1)
@@ -1227,7 +1239,10 @@ async def test_upload_rejects_oversized_file(
         await use_case(
             OWNER,
             UploadAppearanceImageDto(
-                target=AppearanceTarget.DASHBOARD, content_type="image/png", data=oversized
+                kind=AppearanceImageKind.LOGO,
+                target=AppearanceTarget.DASHBOARD,
+                content_type="image/png",
+                data=oversized,
             ),
         )
 
@@ -1235,7 +1250,7 @@ async def test_upload_rejects_oversized_file(
 async def test_upload_favicon_has_its_own_weight_limit(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
-    use_case = UploadAppearanceFaviconUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
     oversized = _png(32, 32) + b"x" * (256 * 1024 + 1)
@@ -1244,7 +1259,10 @@ async def test_upload_favicon_has_its_own_weight_limit(
         await use_case(
             OWNER,
             UploadAppearanceImageDto(
-                target=AppearanceTarget.DASHBOARD, content_type="image/png", data=oversized
+                kind=AppearanceImageKind.FAVICON,
+                target=AppearanceTarget.DASHBOARD,
+                content_type="image/png",
+                data=oversized,
             ),
         )
 
@@ -1258,7 +1276,7 @@ async def test_upload_logo_rejects_bad_dimensions(
     width: int,
     height: int,
 ) -> None:
-    use_case = UploadAppearanceLogoUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
 
@@ -1266,6 +1284,7 @@ async def test_upload_logo_rejects_bad_dimensions(
         await use_case(
             OWNER,
             UploadAppearanceImageDto(
+                kind=AppearanceImageKind.LOGO,
                 target=AppearanceTarget.DASHBOARD,
                 content_type="image/png",
                 data=_png(width, height),
@@ -1276,14 +1295,17 @@ async def test_upload_logo_rejects_bad_dimensions(
 async def test_upload_favicon_accepts_small_square(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
-    use_case = UploadAppearanceFaviconUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
 
     settings = await use_case(
         OWNER,
         UploadAppearanceImageDto(
-            target=AppearanceTarget.DASHBOARD, content_type="image/png", data=_png(32, 32)
+            kind=AppearanceImageKind.FAVICON,
+            target=AppearanceTarget.DASHBOARD,
+            content_type="image/png",
+            data=_png(32, 32),
         ),
     )
 
@@ -1293,7 +1315,7 @@ async def test_upload_favicon_accepts_small_square(
 async def test_upload_app_icon_needs_512_px(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
-    use_case = UploadAppearanceAppIconUseCase(
+    use_case = UploadAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
 
@@ -1301,13 +1323,19 @@ async def test_upload_app_icon_needs_512_px(
         await use_case(
             OWNER,
             UploadAppearanceImageDto(
-                target=AppearanceTarget.CABINET, content_type="image/png", data=_png(256, 256)
+                kind=AppearanceImageKind.APP_ICON,
+                target=AppearanceTarget.CABINET,
+                content_type="image/png",
+                data=_png(256, 256),
             ),
         )
     settings = await use_case(
         OWNER,
         UploadAppearanceImageDto(
-            target=AppearanceTarget.CABINET, content_type="image/png", data=_png(512, 512)
+            kind=AppearanceImageKind.APP_ICON,
+            target=AppearanceTarget.CABINET,
+            content_type="image/png",
+            data=_png(512, 512),
         ),
     )
 
@@ -1333,20 +1361,26 @@ async def test_owner_can_delete_uploaded_logo(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
     cfg = _appearance_config(config, tmp_path)
-    upload_use_case = UploadAppearanceLogoUseCase(
+    upload_use_case = UploadAppearanceImageUseCase(
         settings_repository, cfg, uow, RecordingEventPublisher()
     )
-    delete_use_case = DeleteAppearanceLogoUseCase(
+    delete_use_case = DeleteAppearanceImageUseCase(
         settings_repository, cfg, uow, RecordingEventPublisher()
     )
 
     await upload_use_case(
         OWNER,
         UploadAppearanceImageDto(
-            target=AppearanceTarget.DASHBOARD, content_type="image/png", data=FAKE_PNG_APPEARANCE
+            kind=AppearanceImageKind.LOGO,
+            target=AppearanceTarget.DASHBOARD,
+            content_type="image/png",
+            data=FAKE_PNG_APPEARANCE,
         ),
     )
-    settings = await delete_use_case(OWNER, AppearanceTarget.DASHBOARD)
+    settings = await delete_use_case(
+        OWNER,
+        DeleteAppearanceImageDto(target=AppearanceTarget.DASHBOARD, kind=AppearanceImageKind.LOGO),
+    )
 
     assert settings.has_logo is False
     assert not (tmp_path / "appearance" / "logo.png").exists()
@@ -1355,48 +1389,15 @@ async def test_owner_can_delete_uploaded_logo(
 async def test_delete_missing_appearance_image_raises_not_found(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
-    delete_use_case = DeleteAppearanceLogoUseCase(
+    delete_use_case = DeleteAppearanceImageUseCase(
         settings_repository, _appearance_config(config, tmp_path), uow, RecordingEventPublisher()
     )
 
     with pytest.raises(NotFoundError):
-        await delete_use_case(OWNER, AppearanceTarget.DASHBOARD)
-
-
-async def test_admin_with_only_logo_permission_cannot_upload_favicon(
-    settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
-) -> None:
-    cfg = _appearance_config(config, tmp_path)
-    logo_use_case = UploadAppearanceLogoUseCase(
-        settings_repository, cfg, uow, RecordingEventPublisher()
-    )
-    favicon_use_case = UploadAppearanceFaviconUseCase(
-        settings_repository, cfg, uow, RecordingEventPublisher()
-    )
-    limited_admin = UserDto(
-        id=100,
-        login="logo-admin",
-        name="logo-admin",
-        role=Role.ADMIN,
-        language=Locale.EN,
-        permission_grants=[Permission.APPEARANCE_LOGO_UPLOAD.value],
-    )
-
-    settings = await logo_use_case(
-        limited_admin,
-        UploadAppearanceImageDto(
-            target=AppearanceTarget.DASHBOARD, content_type="image/png", data=FAKE_PNG_APPEARANCE
-        ),
-    )
-    assert settings.has_logo is True
-
-    with pytest.raises(PermissionDeniedError):
-        await favicon_use_case(
-            limited_admin,
-            UploadAppearanceImageDto(
-                target=AppearanceTarget.DASHBOARD,
-                content_type="image/png",
-                data=FAKE_PNG_APPEARANCE,
+        await delete_use_case(
+            OWNER,
+            DeleteAppearanceImageDto(
+                target=AppearanceTarget.DASHBOARD, kind=AppearanceImageKind.LOGO
             ),
         )
 
@@ -1405,10 +1406,10 @@ async def test_admin_with_upload_permission_cannot_delete(
     settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
 ) -> None:
     cfg = _appearance_config(config, tmp_path)
-    upload_use_case = UploadAppearanceLogoUseCase(
+    upload_use_case = UploadAppearanceImageUseCase(
         settings_repository, cfg, uow, RecordingEventPublisher()
     )
-    delete_use_case = DeleteAppearanceLogoUseCase(
+    delete_use_case = DeleteAppearanceImageUseCase(
         settings_repository, cfg, uow, RecordingEventPublisher()
     )
     upload_only_admin = UserDto(
@@ -1417,54 +1418,24 @@ async def test_admin_with_upload_permission_cannot_delete(
         name="upload-only-admin",
         role=Role.ADMIN,
         language=Locale.EN,
-        permission_grants=[Permission.APPEARANCE_LOGO_UPLOAD.value],
+        permission_grants=[Permission.APPEARANCE_IMAGE_UPLOAD.value],
     )
 
     await upload_use_case(
         upload_only_admin,
         UploadAppearanceImageDto(
-            target=AppearanceTarget.DASHBOARD, content_type="image/png", data=FAKE_PNG_APPEARANCE
+            kind=AppearanceImageKind.LOGO,
+            target=AppearanceTarget.DASHBOARD,
+            content_type="image/png",
+            data=FAKE_PNG_APPEARANCE,
         ),
     )
 
     with pytest.raises(PermissionDeniedError):
-        await delete_use_case(upload_only_admin, AppearanceTarget.DASHBOARD)
-
-
-async def test_admin_with_only_favicon_permission_cannot_upload_logo(
-    settings_repository: SettingsRepository, config: AppConfig, uow: UnitOfWork, tmp_path: Path
-) -> None:
-    cfg = _appearance_config(config, tmp_path)
-    logo_use_case = UploadAppearanceLogoUseCase(
-        settings_repository, cfg, uow, RecordingEventPublisher()
-    )
-    favicon_use_case = UploadAppearanceFaviconUseCase(
-        settings_repository, cfg, uow, RecordingEventPublisher()
-    )
-    limited_admin = UserDto(
-        id=101,
-        login="favicon-admin",
-        name="favicon-admin",
-        role=Role.ADMIN,
-        language=Locale.EN,
-        permission_grants=[Permission.APPEARANCE_FAVICON_UPLOAD.value],
-    )
-
-    settings = await favicon_use_case(
-        limited_admin,
-        UploadAppearanceImageDto(
-            target=AppearanceTarget.DASHBOARD, content_type="image/png", data=FAKE_PNG_APPEARANCE
-        ),
-    )
-    assert settings.has_favicon is True
-
-    with pytest.raises(PermissionDeniedError):
-        await logo_use_case(
-            limited_admin,
-            UploadAppearanceImageDto(
-                target=AppearanceTarget.DASHBOARD,
-                content_type="image/png",
-                data=FAKE_PNG_APPEARANCE,
+        await delete_use_case(
+            upload_only_admin,
+            DeleteAppearanceImageDto(
+                target=AppearanceTarget.DASHBOARD, kind=AppearanceImageKind.LOGO
             ),
         )
 

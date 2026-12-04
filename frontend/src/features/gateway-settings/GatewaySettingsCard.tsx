@@ -203,8 +203,7 @@ export function GatewaySettingsCard({
   const dirty =
     (settingsDirty || channelsDirty || recommendedDirty || changedMarkups.length > 0) && !markupInvalid;
   const permissions = usePermissions();
-  const canSetMarkups =
-    permissions.includes("GATEWAYS_MARKUPS_SET") && permissions.includes("GATEWAYS_MARKUPS_CLEAR");
+  const canSetMarkups = permissions.includes("GATEWAYS_MARKUPS_SET");
   const canRecommend =
     permissions.includes("GATEWAYS_RECOMMENDED_SET") && permissions.includes("GATEWAYS_RECOMMENDED_CLEAR");
   const canUpdate = permissions.includes("GATEWAYS_UPDATE");

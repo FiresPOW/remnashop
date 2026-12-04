@@ -11,7 +11,7 @@ from app.modules.recurring_payments.dto import RecurringPaymentSummaryDto
 
 
 class GetRecurringPaymentSummaryUseCase(UseCase[None, RecurringPaymentSummaryDto]):
-    required_permission = Permission.TRANSACTIONS_RECURRING_SUMMARY_VIEW
+    required_permission = Permission.TRANSACTIONS_RECURRING_VIEW
 
     def __init__(
         self,

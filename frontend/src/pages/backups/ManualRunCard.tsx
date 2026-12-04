@@ -45,7 +45,7 @@ export function ManualRunCard({ stats, onRunStarted }: { stats: BackupStats | nu
 
   const permissions = usePermissions();
   const canCreateRun = permissions.includes("BACKUPS_RUN_CREATE");
-  const canViewStats = permissions.includes("BACKUPS_STATS_VIEW");
+  const canViewStats = permissions.includes("BACKUPS_VIEW");
 
   const handleRunNow = async () => {
     setIsStartingRun(true);

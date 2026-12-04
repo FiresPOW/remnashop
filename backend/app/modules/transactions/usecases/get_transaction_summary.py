@@ -12,7 +12,7 @@ from app.modules.transactions.repository import TransactionRepository
 
 
 class GetTransactionSummaryUseCase(UseCase[GetTransactionSummaryDto, TransactionSummaryDto]):
-    required_permission = Permission.TRANSACTIONS_SUMMARY_VIEW
+    required_permission = Permission.TRANSACTIONS_VIEW
 
     def __init__(
         self,

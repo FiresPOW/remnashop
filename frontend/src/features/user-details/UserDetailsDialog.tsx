@@ -147,7 +147,7 @@ function UserDetailsDialogBody({
     ...(canEditPermissions
       ? [{ key: "permissions" as const, label: t("admins.details.tabs.permissions"), icon: ShieldCheck }]
       : []),
-    ...(hasAny("TRANSACTIONS_VIEW", "TRANSACTIONS_SUMMARY_VIEW", "REFERRALS_VIEW")
+    ...(hasAny("TRANSACTIONS_VIEW", "REFERRALS_VIEW")
       ? [{ key: "analytics" as const, label: t("users.details.tabs.analytics"), icon: BarChart3 }]
       : []),
     ...(hasAny("SUBSCRIPTIONS_VIEW")

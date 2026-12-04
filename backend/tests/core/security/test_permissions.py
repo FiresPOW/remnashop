@@ -171,13 +171,8 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.USER_SESSIONS_VIEW,
         Permission.USER_SESSIONS_REVOKE,
         Permission.APPEARANCE_SETTINGS_MANAGE,
-        Permission.APPEARANCE_SETTINGS_RESET,
-        Permission.APPEARANCE_LOGO_UPLOAD,
-        Permission.APPEARANCE_LOGO_DELETE,
-        Permission.APPEARANCE_FAVICON_UPLOAD,
-        Permission.APPEARANCE_FAVICON_DELETE,
-        Permission.APPEARANCE_APP_ICON_UPLOAD,
-        Permission.APPEARANCE_APP_ICON_DELETE,
+        Permission.APPEARANCE_IMAGE_UPLOAD,
+        Permission.APPEARANCE_IMAGE_DELETE,
         Permission.GATEWAYS_VIEW,
         Permission.GATEWAYS_UPDATE,
         Permission.GATEWAYS_ACTIVE_SET,
@@ -187,7 +182,6 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.GATEWAYS_RECOMMENDED_CLEAR,
         Permission.GATEWAYS_MARKUPS_VIEW,
         Permission.GATEWAYS_MARKUPS_SET,
-        Permission.GATEWAYS_MARKUPS_CLEAR,
         Permission.GATEWAYS_TEST,
         Permission.GATEWAYS_TEST_VIEW,
         Permission.TRANSACTIONS_REFUND,
@@ -200,7 +194,6 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.BACKUPS_RUN_CREATE,
         Permission.BACKUPS_RUN_DELETE,
         Permission.BACKUPS_RUN_CANCEL,
-        Permission.BACKUPS_STATS_VIEW,
         Permission.BACKUPS_RUN_S3_CREATE,
         Permission.BACKUPS_S3_OBJECTS_VIEW,
         Permission.BACKUPS_S3_CONNECTION_TEST,
@@ -331,10 +324,8 @@ def test_admin_role_has_all_referrals_permissions() -> None:
     assert Permission.REFERRALS_INVITED_VIEW in admin_perms
     assert Permission.REFERRALS_REVENUE_VIEW in admin_perms
     assert Permission.REFERRALS_LIST in admin_perms
-    assert Permission.REFERRALS_SUMMARY_VIEW in admin_perms
     assert Permission.REFERRALS_SETTINGS_VIEW in admin_perms
     assert Permission.REFERRALS_SETTINGS_MANAGE in admin_perms
-    assert Permission.REFERRALS_SETTINGS_RESET in admin_perms
     assert Permission.REFERRALS_POINTS_MANAGE in admin_perms
     assert Permission.REFERRALS_BONUS_DAYS_MANAGE in admin_perms
     assert Permission.REFERRALS_CODE_RESET in admin_perms
@@ -349,7 +340,6 @@ def test_backups_permissions_are_grantable_but_not_default_admin() -> None:
         Permission.BACKUPS_RUN_CREATE,
         Permission.BACKUPS_RUN_DELETE,
         Permission.BACKUPS_RUN_CANCEL,
-        Permission.BACKUPS_STATS_VIEW,
         Permission.BACKUPS_RUN_S3_CREATE,
         Permission.BACKUPS_S3_OBJECTS_VIEW,
         Permission.BACKUPS_S3_CONNECTION_TEST,
@@ -372,7 +362,6 @@ def test_token_cannot_take_over_login_bot_or_payments() -> None:
         Permission.GATEWAYS_UPDATE,
         Permission.GATEWAYS_ACTIVE_SET,
         Permission.GATEWAYS_MARKUPS_SET,
-        Permission.GATEWAYS_MARKUPS_CLEAR,
         Permission.USERS_DELETE,
         Permission.BACKUPS_RUN_DELETE,
     ):

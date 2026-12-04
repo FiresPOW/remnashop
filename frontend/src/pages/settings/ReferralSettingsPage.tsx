@@ -141,7 +141,7 @@ export function ReferralSettingsPage() {
 
   const permissions = usePermissions();
   const canManage = permissions.includes("REFERRALS_SETTINGS_MANAGE");
-  const canReset = permissions.includes("REFERRALS_SETTINGS_RESET");
+  const canReset = permissions.includes("REFERRALS_SETTINGS_MANAGE");
   const isLocked = !canManage || isSaving;
   // a disabled program's settings stay as they are until it's switched back on
   const areSettingsLocked = isLocked || !enabled;

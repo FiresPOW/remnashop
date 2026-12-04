@@ -1,7 +1,5 @@
 from app.modules.settings.usecases.delete_appearance_image import (
-    DeleteAppearanceAppIconUseCase,
-    DeleteAppearanceFaviconUseCase,
-    DeleteAppearanceLogoUseCase,
+    DeleteAppearanceImageUseCase,
 )
 from app.modules.settings.usecases.get_access_settings import GetAccessSettingsUseCase
 from app.modules.settings.usecases.get_bot_commands import GetBotCommandsUseCase
@@ -41,15 +39,11 @@ from app.modules.settings.usecases.update_grace_settings import UpdateGraceSetti
 from app.modules.settings.usecases.update_oauth_settings import UpdateOAuthSettingsUseCase
 from app.modules.settings.usecases.update_shop_settings import UpdateShopSettingsUseCase
 from app.modules.settings.usecases.upload_appearance_image import (
-    UploadAppearanceAppIconUseCase,
-    UploadAppearanceFaviconUseCase,
-    UploadAppearanceLogoUseCase,
+    UploadAppearanceImageUseCase,
 )
 
 __all__ = [
-    "DeleteAppearanceAppIconUseCase",
-    "DeleteAppearanceFaviconUseCase",
-    "DeleteAppearanceLogoUseCase",
+    "DeleteAppearanceImageUseCase",
     "GetAccessSettingsUseCase",
     "GetBotCommandsUseCase",
     "GetBotLogsUseCase",
@@ -83,7 +77,5 @@ __all__ = [
     "UpdateGraceSettingsUseCase",
     "UpdateOAuthSettingsUseCase",
     "UpdateShopSettingsUseCase",
-    "UploadAppearanceAppIconUseCase",
-    "UploadAppearanceFaviconUseCase",
-    "UploadAppearanceLogoUseCase",
+    "UploadAppearanceImageUseCase",
 ]

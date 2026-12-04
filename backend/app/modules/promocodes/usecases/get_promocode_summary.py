@@ -11,7 +11,7 @@ from app.modules.transactions import TransactionRepository
 
 
 class GetPromocodeSummaryUseCase(UseCase[None, PromocodeSummaryDto]):
-    required_permission = Permission.PROMOCODES_SUMMARY_VIEW
+    required_permission = Permission.PROMOCODES_VIEW
 
     def __init__(
         self,

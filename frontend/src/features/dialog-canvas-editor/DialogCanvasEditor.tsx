@@ -394,7 +394,7 @@ export function DialogCanvasEditor() {
             maxLength={MAX_TEXT_LENGTH}
             captionLength={selectedWindow.banner_name ? MAX_CAPTION_LENGTH : undefined}
             canUpdate={permissions.includes("DIALOGS_TEXT_UPDATE")}
-            canReset={permissions.includes("TRANSLATIONS_RESET")}
+            canReset={permissions.includes("TRANSLATIONS_UPDATE")}
             onSaved={handleEntrySaved}
           />
         </>
@@ -413,7 +413,7 @@ export function DialogCanvasEditor() {
           entries={entries}
           activeLocale={previewLocale}
           canEditText={permissions.includes("DIALOGS_TEXT_UPDATE")}
-          canResetText={permissions.includes("TRANSLATIONS_RESET")}
+          canResetText={permissions.includes("TRANSLATIONS_UPDATE")}
           canEditButtons={canEditButtons}
           onEntrySaved={handleEntrySaved}
           onChange={handleButtonChange}
