@@ -1,7 +1,7 @@
 from aiogram.enums import ParseMode
 from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.input import MessageInput
-from aiogram_dialog.widgets.kbd import Button, CopyText, ListGroup, SwitchTo
+from aiogram_dialog.widgets.kbd import Button, CopyText, ListGroup, Row, SwitchTo
 from aiogram_dialog.widgets.media import DynamicMedia
 from aiogram_dialog.widgets.text import Format
 from magic_filter import F
@@ -29,11 +29,19 @@ register_referrals_catalog()
 referrals_main = Window(
     DynamicMedia("banner", when="banner"),
     Format("{window_text}"),
-    CopyText(
-        Format("{copy_text}"),
-        style=LabelIcon("copy_text"),
-        copy_text=Format("{referral_url}"),
-        when=F["referral_url"],
+    Row(
+        CopyText(
+            Format("{copy_text}"),
+            style=LabelIcon("copy_text"),
+            copy_text=Format("{referral_url}"),
+            when=F["referral_url"],
+        ),
+        CopyText(
+            Format("{copy_cabinet_text}"),
+            style=LabelIcon("copy_cabinet_text"),
+            copy_text=Format("{cabinet_referral_url}"),
+            when=F["cabinet_referral_url"],
+        ),
     ),
     ConfigKeyboard(window_key="referrals.main"),
     parse_mode=ParseMode.HTML,
