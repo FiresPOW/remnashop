@@ -17,13 +17,10 @@ from app.modules.plans.usecases import (
     PreviewPricingChangeUseCase,
     ReorderPlansUseCase,
     SetMatrixPricesUseCase,
-    SetPlanDurationsUseCase,
     SwitchAnchorCurrencyUseCase,
     UpdateAddOnUseCase,
     UpdateCurrencyRateUseCase,
-    UpdatePlanAccessUseCase,
     UpdatePlanDiscountUseCase,
-    UpdatePlanSquadsUseCase,
     UpdatePlanUseCase,
 )
 
@@ -42,9 +39,6 @@ class PlansProvider(Provider):
         CreatePlanUseCase,
         UpdatePlanUseCase,
         DeletePlanUseCase,
-        SetPlanDurationsUseCase,
-        UpdatePlanAccessUseCase,
-        UpdatePlanSquadsUseCase,
         UpdatePlanDiscountUseCase,
         ReorderPlansUseCase,
         CreateAddOnUseCase,

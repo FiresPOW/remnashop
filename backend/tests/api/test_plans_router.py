@@ -220,20 +220,17 @@ async def test_catalog_excludes_pii_and_infra_fields_for_active_plan(
         },
     )
     plan_id = create_response.json()["id"]
-    await client.put(
-        f"{API_V1}/plans/{plan_id}/durations",
-        headers=owner_headers,
-        json={"durations": [{"days": 30, "order_index": 0, "base_price": "9.99"}]},
-    )
-    await client.put(
-        f"{API_V1}/plans/{plan_id}/squads",
-        headers=owner_headers,
-        json={"internal_squads": ["11111111-1111-1111-1111-111111111111"], "external_squad": None},
-    )
     await client.patch(
         f"{API_V1}/plans/{plan_id}",
         headers=owner_headers,
-        json={"is_active": True},
+        json={
+            "is_active": True,
+            "durations": [{"days": 30, "order_index": 0, "base_price": "9.99"}],
+            "squads": {
+                "internal_squads": ["11111111-1111-1111-1111-111111111111"],
+                "external_squad": None,
+            },
+        },
     )
 
     user_token = await _token_for(Role.USER, user_repository, session_repository, uow, config)
@@ -285,23 +282,19 @@ async def test_catalog_serves_an_unlimited_duration(
             json={"name": "Forever", "type": "BOTH", "traffic_limit": 100, "device_limit": 3},
         )
     ).json()["id"]
-    durations = await client.put(
-        f"{API_V1}/plans/{plan_id}/durations",
+    activated = await client.patch(
+        f"{API_V1}/plans/{plan_id}",
         headers=owner_headers,
         json={
+            "is_active": True,
             "durations": [
                 {"days": 0, "order_index": 0, "base_price": "500"},
                 {"days": 30, "order_index": 1, "base_price": "9.99"},
-            ]
+            ],
+            "squads": {"internal_squads": ["11111111-1111-1111-1111-111111111111"]},
         },
     )
-    assert durations.status_code == 200
-    await client.put(
-        f"{API_V1}/plans/{plan_id}/squads",
-        headers=owner_headers,
-        json={"internal_squads": ["11111111-1111-1111-1111-111111111111"], "external_squad": None},
-    )
-    await client.patch(f"{API_V1}/plans/{plan_id}", headers=owner_headers, json={"is_active": True})
+    assert activated.status_code == 200
 
     user_token = await _token_for(Role.USER, user_repository, session_repository, uow, config)
     response = await client.get(
@@ -421,17 +414,18 @@ async def test_catalog_leaves_trials_to_the_trial_button_but_opens_a_free_one_by
         },
     )
     plan_id = created.json()["id"]
-    await client.put(
-        f"{API_V1}/plans/{plan_id}/durations",
+    await client.patch(
+        f"{API_V1}/plans/{plan_id}",
         headers=owner_headers,
-        json={"durations": [{"days": 3, "order_index": 0, "base_price": "0"}]},
+        json={
+            "is_active": True,
+            "durations": [{"days": 3, "order_index": 0, "base_price": "0"}],
+            "squads": {
+                "internal_squads": ["11111111-1111-1111-1111-111111111111"],
+                "external_squad": None,
+            },
+        },
     )
-    await client.put(
-        f"{API_V1}/plans/{plan_id}/squads",
-        headers=owner_headers,
-        json={"internal_squads": ["11111111-1111-1111-1111-111111111111"], "external_squad": None},
-    )
-    await client.patch(f"{API_V1}/plans/{plan_id}", headers=owner_headers, json={"is_active": True})
     user_headers = {
         "Authorization": "Bearer "
         + await _token_for(Role.USER, user_repository, session_repository, uow, config)

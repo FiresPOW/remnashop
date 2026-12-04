@@ -2,7 +2,7 @@ import { ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
-import { type Plan, type PlanAvailability, updatePlanAccess } from "@entities/plans/api";
+import { type Plan, type PlanAvailability, updatePlan } from "@entities/plans/api";
 import { type PlanAccessValue, planAccessPayload, planAccessValue } from "@features/plan-access/access-value";
 import { getErrorMessage } from "@shared/api/http";
 import { toast } from "@shared/lib/toast";
@@ -46,7 +46,7 @@ function PlanAccessDialogBody({ plan, onSaved }: Pick<PlanAccessDialogProps, "pl
     event.preventDefault();
     setIsSubmitting(true);
     try {
-      const updated = await updatePlanAccess(plan.id, planAccessPayload(value));
+      const updated = await updatePlan(plan.id, { access: planAccessPayload(value) });
       toast.success(t("plans.access.saved"));
       onSaved(updated);
       close();

@@ -15,6 +15,7 @@ from app.modules.plans.api.schemas import (
     CreateAddOnRequest,
     CreatePlanRequest,
     PlanListResponse,
+    PlanPartsRequest,
     PlanResponse,
     PlanShareUrlsResponse,
     PlanTranslationRequest,
@@ -23,19 +24,19 @@ from app.modules.plans.api.schemas import (
     PricingDiffResponse,
     ReorderPlansRequest,
     SetMatrixPricesRequest,
-    SetPlanDurationsRequest,
     SwitchAnchorRequest,
     UpdateAddOnRequest,
     UpdateCurrencyRateRequest,
-    UpdatePlanAccessRequest,
     UpdatePlanDiscountRequest,
     UpdatePlanRequest,
-    UpdatePlanSquadsRequest,
 )
 from app.modules.plans.dto import (
     AdjustBasePricesDto,
     CreateAddOnDto,
     CreatePlanDto,
+    PlanAccessDto,
+    PlanPartsDto,
+    PlanSquadsDto,
     PlanTranslationDto,
     PricingChangePreviewDto,
     ReorderPlansDto,
@@ -44,14 +45,11 @@ from app.modules.plans.dto import (
     SetMatrixPricesDto,
     SetPlanDurationBasePriceDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SetPlanPriceOverrideDto,
     SwitchAnchorCurrencyDto,
     UpdateAddOnDto,
-    UpdatePlanAccessDto,
     UpdatePlanDiscountDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.usecases import (
     AdjustBasePricesUseCase,
@@ -68,13 +66,10 @@ from app.modules.plans.usecases import (
     PreviewPricingChangeUseCase,
     ReorderPlansUseCase,
     SetMatrixPricesUseCase,
-    SetPlanDurationsUseCase,
     SwitchAnchorCurrencyUseCase,
     UpdateAddOnUseCase,
     UpdateCurrencyRateUseCase,
-    UpdatePlanAccessUseCase,
     UpdatePlanDiscountUseCase,
-    UpdatePlanSquadsUseCase,
     UpdatePlanUseCase,
 )
 from app.modules.pricing import UpdateCurrencyRateDto
@@ -90,6 +85,40 @@ def _translations(items: list[PlanTranslationRequest]) -> list[PlanTranslationDt
         PlanTranslationDto(locale=item.locale, name=item.name, description=item.description)
         for item in items
     ]
+
+
+def _parts(payload: PlanPartsRequest) -> PlanPartsDto:
+    return PlanPartsDto(
+        durations=(
+            [
+                SetPlanDurationDto(
+                    days=duration.days,
+                    order_index=duration.order_index,
+                    base_price=duration.base_price,
+                )
+                for duration in payload.durations
+            ]
+            if payload.durations is not None
+            else None
+        ),
+        squads=(
+            PlanSquadsDto(
+                internal_squads=payload.squads.internal_squads,
+                external_squad=payload.squads.external_squad,
+            )
+            if payload.squads is not None
+            else None
+        ),
+        access=(
+            PlanAccessDto(
+                availability=payload.access.availability,
+                allowed_telegram_ids=payload.access.allowed_telegram_ids,
+                allowed_emails=payload.access.allowed_emails,
+            )
+            if payload.access is not None
+            else None
+        ),
+    )
 
 
 router = APIRouter(prefix="/plans", tags=["plans"])
@@ -138,6 +167,7 @@ async def create_plan(
             allow_promocodes=payload.allow_promocodes,
             allow_renewal=payload.allow_renewal,
             translations=_translations(payload.translations),
+            parts=_parts(payload),
         ),
     )
     return PlanResponse.model_validate(plan, from_attributes=True)
@@ -192,6 +222,7 @@ async def update_plan(
                 for name in _CLEARABLE_FIELDS & payload.model_fields_set
                 if getattr(payload, name) is None
             ),
+            parts=_parts(payload),
         ),
     )
     return PlanResponse.model_validate(plan, from_attributes=True)
@@ -207,74 +238,6 @@ async def delete_plan(
     actor: Actor = Depends(require_admin),
 ) -> None:
     await use_case(actor, plan_id)
-
-
-@router.put(
-    "/{plan_id:int}/durations", response_model=PlanResponse, responses=error_responses(400, 404)
-)
-@inject
-async def set_plan_durations(
-    plan_id: int,
-    payload: SetPlanDurationsRequest,
-    use_case: FromDishka[SetPlanDurationsUseCase],
-    actor: Actor = Depends(require_admin),
-) -> PlanResponse:
-    plan = await use_case(
-        actor,
-        SetPlanDurationsDto(
-            plan_id=plan_id,
-            durations=[
-                SetPlanDurationDto(
-                    days=duration.days,
-                    order_index=duration.order_index,
-                    base_price=duration.base_price,
-                )
-                for duration in payload.durations
-            ],
-        ),
-    )
-    return PlanResponse.model_validate(plan, from_attributes=True)
-
-
-@router.put(
-    "/{plan_id:int}/access", response_model=PlanResponse, responses=error_responses(400, 404)
-)
-@inject
-async def update_plan_access(
-    plan_id: int,
-    payload: UpdatePlanAccessRequest,
-    use_case: FromDishka[UpdatePlanAccessUseCase],
-    actor: Actor = Depends(require_admin),
-) -> PlanResponse:
-    plan = await use_case(
-        actor,
-        UpdatePlanAccessDto(
-            plan_id=plan_id,
-            availability=payload.availability,
-            allowed_telegram_ids=payload.allowed_telegram_ids,
-            allowed_emails=payload.allowed_emails,
-        ),
-    )
-    return PlanResponse.model_validate(plan, from_attributes=True)
-
-
-@router.put("/{plan_id:int}/squads", response_model=PlanResponse, responses=error_responses(404))
-@inject
-async def update_plan_squads(
-    plan_id: int,
-    payload: UpdatePlanSquadsRequest,
-    use_case: FromDishka[UpdatePlanSquadsUseCase],
-    actor: Actor = Depends(require_admin),
-) -> PlanResponse:
-    plan = await use_case(
-        actor,
-        UpdatePlanSquadsDto(
-            plan_id=plan_id,
-            internal_squads=payload.internal_squads,
-            external_squad=payload.external_squad,
-        ),
-    )
-    return PlanResponse.model_validate(plan, from_attributes=True)
 
 
 @router.put(

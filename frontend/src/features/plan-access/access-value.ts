@@ -1,4 +1,4 @@
-import type { Plan, PlanAvailability, UpdatePlanAccessRequest } from "@entities/plans/api";
+import type { Plan, PlanAvailability, PlanAccessRequest } from "@entities/plans/api";
 
 export interface PlanAccessValue {
   availability: PlanAvailability;
@@ -14,7 +14,7 @@ export function planAccessValue(plan: Plan | null): PlanAccessValue {
   };
 }
 
-export function planAccessPayload({ availability, telegramIds, emails }: PlanAccessValue): UpdatePlanAccessRequest {
+export function planAccessPayload({ availability, telegramIds, emails }: PlanAccessValue): PlanAccessRequest {
   return {
     availability,
     // the lists only mean something for ALLOWED; switching away drops them

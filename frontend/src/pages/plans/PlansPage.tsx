@@ -62,14 +62,10 @@ export function PlansPage() {
   const canCreate = permissions.includes("PLANS_CREATE");
   const canUpdate = permissions.includes("PLANS_UPDATE");
   const canDelete = permissions.includes("PLANS_DELETE");
-  const canManageAccess = permissions.includes("PLANS_ACCESS_MANAGE");
+  // access is saved with the plan, so it takes the plan's own permission too
+  const canManageAccess = canUpdate && permissions.includes("PLANS_ACCESS_MANAGE");
   const canManageDiscount = permissions.includes("PLANS_DISCOUNT_MANAGE");
   const canReorder = permissions.includes("PLANS_ORDER_MANAGE");
-  // the dialog gates its fields, durations and squads by their own permissions
-  const canEdit =
-    canUpdate ||
-    permissions.includes("PLANS_DURATIONS_MANAGE") ||
-    (permissions.includes("PLANS_SQUADS_MANAGE") && permissions.includes("SUBSCRIPTIONS_PANEL_SQUADS_VIEW"));
 
   const [state, reload, setPlans] = useAsyncResource(listPlans);
   useEntityChanged("plan", reload);
@@ -173,10 +169,8 @@ export function PlansPage() {
             <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {visibleItems.map((plan) => {
                 const menuItems: ActionMenuItem[] = [];
-                if (canEdit) {
-                  menuItems.push({ label: t("common.edit"), icon: Pencil, onClick: () => setEditingPlan(plan) });
-                }
                 if (canUpdate) {
+                  menuItems.push({ label: t("common.edit"), icon: Pencil, onClick: () => setEditingPlan(plan) });
                   menuItems.push({
                     label: t(plan.is_active ? "plans.disable" : "plans.enable"),
                     icon: plan.is_active ? PowerOff : Power,

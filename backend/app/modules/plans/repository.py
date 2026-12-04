@@ -258,7 +258,9 @@ class PlanRepository:
 
     async def update(self, data: UpdatePlanDto) -> PlanDto:
         row = await self._get_or_raise(data.plan_id)
-        apply_partial_update(row, data, skip=frozenset({"plan_id", "cleared", "translations"}))
+        apply_partial_update(
+            row, data, skip=frozenset({"plan_id", "cleared", "translations", "parts"})
+        )
         for name in data.cleared:
             setattr(row, name, None)
 

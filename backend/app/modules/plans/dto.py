@@ -118,6 +118,36 @@ class PlanDto(BaseDto, TimestampMixin):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SetPlanDurationDto:
+    days: int
+    order_index: int
+    base_price: Decimal
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlanSquadsDto:
+    internal_squads: list[UUID]
+    external_squad: Optional[UUID]
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlanAccessDto:
+    availability: PlanAvailability
+    allowed_telegram_ids: list[int]
+    allowed_emails: list[str]
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlanPartsDto:
+    """Parts of a plan with permissions of their own, saved with its fields;
+    None leaves a part as it is."""
+
+    durations: Optional[list[SetPlanDurationDto]] = None
+    squads: Optional[PlanSquadsDto] = None
+    access: Optional[PlanAccessDto] = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class CreatePlanDto:
     name: str
     type: PlanType
@@ -136,6 +166,7 @@ class CreatePlanDto:
     translations: list[PlanTranslationDto] = field(default_factory=list)
     # left unset by the API: CreatePlanUseCase generates it
     public_code: Optional[str] = None
+    parts: PlanPartsDto = field(default_factory=PlanPartsDto)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,13 +191,7 @@ class UpdatePlanDto:
     translations: Optional[list[PlanTranslationDto]] = None
     # fields sent as null: None above means "leave as is", these are emptied
     cleared: frozenset[str] = frozenset()
-
-
-@dataclass(frozen=True, kw_only=True)
-class SetPlanDurationDto:
-    days: int
-    order_index: int
-    base_price: Decimal
+    parts: PlanPartsDto = field(default_factory=PlanPartsDto)
 
 
 @dataclass(frozen=True, kw_only=True)

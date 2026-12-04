@@ -17,7 +17,9 @@ from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
+    PlanPartsDto,
     SetPlanDurationDto,
     SetPlanDurationsDto,
     UpdatePlanAccessDto,
@@ -27,8 +29,6 @@ from app.modules.plans.dto import (
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.usecases import (
     CreatePlanUseCase,
-    SetPlanDurationsUseCase,
-    UpdatePlanAccessUseCase,
     UpdatePlanUseCase,
 )
 from app.modules.users.dto import UserDto
@@ -50,10 +50,18 @@ class _Plans:
         return await UpdatePlanUseCase(self.repository, self.uow, self.events)(OWNER, data)
 
     async def set_durations(self, data: SetPlanDurationsDto) -> PlanDto:
-        return await SetPlanDurationsUseCase(self.repository, self.uow, self.events)(OWNER, data)
+        parts = PlanPartsDto(durations=data.durations)
+        return await self.update(UpdatePlanDto(plan_id=data.plan_id, parts=parts))
 
     async def update_access(self, data: UpdatePlanAccessDto) -> PlanDto:
-        return await UpdatePlanAccessUseCase(self.repository, self.uow, self.events)(OWNER, data)
+        access = PlanAccessDto(
+            availability=data.availability,
+            allowed_telegram_ids=data.allowed_telegram_ids,
+            allowed_emails=data.allowed_emails,
+        )
+        return await self.update(
+            UpdatePlanDto(plan_id=data.plan_id, parts=PlanPartsDto(access=access))
+        )
 
 
 @pytest.fixture
@@ -299,6 +307,48 @@ async def test_update_rejects_turning_an_existing_only_plan_into_a_trial(
     with pytest.raises(ValidationError) as error:
         await plans.update(UpdatePlanDto(plan_id=created.id, is_trial=True))
     assert error.value.code == ErrorCode.PLAN_TRIAL_EXISTING_ACCESS
+
+
+async def test_update_turns_an_existing_only_plan_into_a_trial_opened_to_all(
+    plans: _Plans,
+) -> None:
+    created = await plans.create(_create_dto())
+    await plans.update_access(
+        UpdatePlanAccessDto(
+            plan_id=created.id,
+            availability=PlanAvailability.EXISTING,
+            allowed_telegram_ids=[],
+            allowed_emails=[],
+        )
+    )
+    to_all = PlanAccessDto(
+        availability=PlanAvailability.ALL, allowed_telegram_ids=[], allowed_emails=[]
+    )
+
+    updated = await plans.update(
+        UpdatePlanDto(plan_id=created.id, is_trial=True, parts=PlanPartsDto(access=to_all))
+    )
+
+    assert (updated.is_trial, updated.availability) == (True, PlanAvailability.ALL)
+
+
+async def test_update_checks_durations_against_the_trial_it_turns_on(plans: _Plans) -> None:
+    created = await plans.create(_create_dto())
+    two = [
+        SetPlanDurationDto(days=days, order_index=index, base_price=Decimal("0"))
+        for index, days in enumerate([3, 7])
+    ]
+
+    with pytest.raises(ValidationError) as error:
+        await plans.update(
+            UpdatePlanDto(
+                plan_id=created.id, name="Renamed", is_trial=True, parts=PlanPartsDto(durations=two)
+            )
+        )
+
+    assert error.value.code is ErrorCode.PLAN_TRIAL_SINGLE_DURATION
+    unchanged = await plans.repository.get_by_id(created.id)
+    assert (unchanged.name, unchanged.is_trial) == (created.name, False)
 
 
 async def test_create_rejects_a_trial_plan_with_a_badge(plans: _Plans) -> None:

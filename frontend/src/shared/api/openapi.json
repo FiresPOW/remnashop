@@ -5686,6 +5686,16 @@
       },
       "CreatePlanRequest": {
         "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAccessRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allow_bonus_days": {
             "default": true,
             "title": "Allow Bonus Days",
@@ -5728,6 +5738,20 @@
             "title": "Device Limit",
             "type": "integer"
           },
+          "durations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlanDurationRequest"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          },
           "icon_emoji_fallback": {
             "anyOf": [
               {
@@ -5764,6 +5788,16 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tag": {
             "anyOf": [
@@ -12872,6 +12906,32 @@
         "title": "PinnedPriceAction",
         "type": "string"
       },
+      "PlanAccessRequest": {
+        "properties": {
+          "allowed_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Emails",
+            "type": "array"
+          },
+          "allowed_telegram_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Telegram Ids",
+            "type": "array"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/PlanAvailability"
+          }
+        },
+        "required": [
+          "availability"
+        ],
+        "title": "PlanAccessRequest",
+        "type": "object"
+      },
       "PlanActiveResponse": {
         "properties": {
           "active": {
@@ -13355,6 +13415,32 @@
           "tag"
         ],
         "title": "PlanSnapshotResponse",
+        "type": "object"
+      },
+      "PlanSquadsRequest": {
+        "properties": {
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
+          "internal_squads": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Internal Squads",
+            "type": "array"
+          }
+        },
+        "title": "PlanSquadsRequest",
         "type": "object"
       },
       "PlanTranslationRequest": {
@@ -17732,22 +17818,6 @@
         "title": "SetMatrixPricesRequest",
         "type": "object"
       },
-      "SetPlanDurationsRequest": {
-        "properties": {
-          "durations": {
-            "items": {
-              "$ref": "#/components/schemas/PlanDurationRequest"
-            },
-            "title": "Durations",
-            "type": "array"
-          }
-        },
-        "required": [
-          "durations"
-        ],
-        "title": "SetPlanDurationsRequest",
-        "type": "object"
-      },
       "SetRecommendedGatewayRequest": {
         "properties": {
           "gateway_type": {
@@ -21891,32 +21961,6 @@
         "title": "UpdateOwnProfileRequest",
         "type": "object"
       },
-      "UpdatePlanAccessRequest": {
-        "properties": {
-          "allowed_emails": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Allowed Emails",
-            "type": "array"
-          },
-          "allowed_telegram_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Allowed Telegram Ids",
-            "type": "array"
-          },
-          "availability": {
-            "$ref": "#/components/schemas/PlanAvailability"
-          }
-        },
-        "required": [
-          "availability"
-        ],
-        "title": "UpdatePlanAccessRequest",
-        "type": "object"
-      },
       "UpdatePlanDiscountRequest": {
         "properties": {
           "discount_ends_at": {
@@ -21958,6 +22002,16 @@
       },
       "UpdatePlanRequest": {
         "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAccessRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allow_bonus_days": {
             "anyOf": [
               {
@@ -22025,6 +22079,20 @@
             ],
             "title": "Device Limit"
           },
+          "durations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlanDurationRequest"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          },
           "icon_emoji_fallback": {
             "anyOf": [
               {
@@ -22085,6 +22153,16 @@
               }
             ],
             "title": "Name"
+          },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tag": {
             "anyOf": [
@@ -22147,32 +22225,6 @@
           }
         },
         "title": "UpdatePlanRequest",
-        "type": "object"
-      },
-      "UpdatePlanSquadsRequest": {
-        "properties": {
-          "external_squad": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Squad"
-          },
-          "internal_squads": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Internal Squads",
-            "type": "array"
-          }
-        },
-        "title": "UpdatePlanSquadsRequest",
         "type": "object"
       },
       "UpdatePromocodeRequest": {
