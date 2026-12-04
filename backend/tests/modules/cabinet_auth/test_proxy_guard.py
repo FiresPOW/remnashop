@@ -4,7 +4,8 @@ from typing import AsyncIterator
 import httpx
 import pytest
 from dishka import AsyncContainer
-from dishka.integrations.fastapi import setup_dishka
+from dishka.integrations.fastapi import ContainerMiddleware
+from fastapi import FastAPI
 from pydantic import SecretStr
 
 from app.api.app import get_app
@@ -26,15 +27,22 @@ _PROXIED = {"X-Cabinet-Proxy-Secret": _SECRET, "X-Cabinet-Client-IP": "203.0.113
 _PASSWORD = "correct-horse-battery"
 
 
-@pytest.fixture
-async def proxied_client(
-    config: AppConfig, container: AsyncContainer
-) -> AsyncIterator[httpx.AsyncClient]:
+@pytest.fixture(scope="module")
+def proxied_app() -> FastAPI:
+    config = AppConfig.get()
     app = get_app(
         config.model_copy(update={"cabinet": CabinetConfig(proxy_secret=SecretStr(_SECRET))})
     )
-    setup_dishka(container, app)
-    transport = httpx.ASGITransport(app=app)
+    app.add_middleware(ContainerMiddleware)
+    return app
+
+
+@pytest.fixture
+async def proxied_client(
+    proxied_app: FastAPI, container: AsyncContainer
+) -> AsyncIterator[httpx.AsyncClient]:
+    proxied_app.state.dishka_container = container
+    transport = httpx.ASGITransport(app=proxied_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as client:
         yield client
 

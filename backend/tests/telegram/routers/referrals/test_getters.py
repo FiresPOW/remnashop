@@ -23,7 +23,7 @@ from app.telegram.routers.referrals.getters import (
     referrals_getter,
     reward_about_values,
 )
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_fluent_source, seeded_hub
 
 
 @pytest.fixture(autouse=True)
@@ -126,7 +126,7 @@ async def test_window_text_drops_zero_stats() -> None:
 
 
 def _about(locale: Locale, **settings: Any) -> str:
-    hub = build_translator_hub([locale], {locale: seeded_fluent_source(locale, "menu.ftl")}, locale)
+    hub = seeded_hub(locale, "menu.ftl")
     runner = hub.get_translator_by_locale(locale.value)
     values = reward_about_values(runner, ReferralSettingsDto(**settings))
     return render_window_text(runner, "msg-referrals-about", **values)

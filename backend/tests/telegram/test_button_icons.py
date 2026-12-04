@@ -2,13 +2,12 @@ from types import SimpleNamespace
 from typing import Any
 
 from app.core.enums import Locale
-from app.telegram.i18n import build_translator_hub
 from app.telegram.middlewares.requirements import channel_keyboard
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_hub
 
 
 def _runner(locale: Locale) -> Any:
-    hub = build_translator_hub([locale], {locale: seeded_fluent_source(locale, "menu.ftl")}, locale)
+    hub = seeded_hub(locale, "menu.ftl")
     return hub.get_translator_by_locale(locale.value)
 
 

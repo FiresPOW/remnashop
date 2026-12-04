@@ -31,10 +31,42 @@ async def legacy_engine(config: AppConfig) -> AsyncIterator[AsyncEngine]:
         await admin.dispose()
 
 
+@pytest.fixture(scope="session")
+async def _legacy_templates() -> AsyncIterator[dict[str, str]]:
+    """revision -> a database already upgraded to it: the legacy chain costs ~2 s,
+    copying a template a fraction of that"""
+    templates: dict[str, str] = {}
+    yield templates
+    admin = create_async_engine(AppConfig.get().database.dsn, isolation_level="AUTOCOMMIT")
+    async with admin.connect() as connection:
+        for name in templates.values():
+            await connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+    await admin.dispose()
+
+
 @pytest.fixture
-def legacy_at() -> Callable[[AsyncEngine, str], Awaitable[None]]:
+def legacy_at(
+    config: AppConfig, _legacy_templates: dict[str, str]
+) -> Callable[[AsyncEngine, str], Awaitable[None]]:
     async def upgrade_to(engine: AsyncEngine, revision: str) -> None:
-        async with engine.connect() as connection:
-            await connection.run_sync(upgrade_legacy, revision)
+        admin = create_async_engine(config.database.dsn, isolation_level="AUTOCOMMIT")
+        template = _legacy_templates.get(revision)
+        if template is None:
+            template = f"remnashop_legacy_tpl_{uuid.uuid4().hex[:8]}"
+            async with admin.connect() as connection:
+                await connection.execute(text(f'CREATE DATABASE "{template}"'))
+            template_engine = create_async_engine(
+                config.database.model_copy(update={"name": template}).dsn
+            )
+            async with template_engine.connect() as connection:
+                await connection.run_sync(upgrade_legacy, revision)
+            await template_engine.dispose()
+            _legacy_templates[revision] = template
+        name = engine.url.database
+        await engine.dispose()
+        async with admin.connect() as connection:
+            await connection.execute(text(f'DROP DATABASE "{name}" WITH (FORCE)'))
+            await connection.execute(text(f'CREATE DATABASE "{name}" TEMPLATE "{template}"'))
+        await admin.dispose()
 
     return upgrade_to
