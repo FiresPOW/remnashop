@@ -20,11 +20,9 @@ from app.modules.plans.dto import (
     PlanAccessDto,
     PlanDto,
     PlanPartsDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.usecases import (
@@ -49,19 +47,12 @@ class _Plans:
     async def update(self, data: UpdatePlanDto) -> PlanDto:
         return await UpdatePlanUseCase(self.repository, self.uow, self.events)(OWNER, data)
 
-    async def set_durations(self, data: SetPlanDurationsDto) -> PlanDto:
-        parts = PlanPartsDto(durations=data.durations)
-        return await self.update(UpdatePlanDto(plan_id=data.plan_id, parts=parts))
+    async def set_durations(self, plan_id: int, durations: list[SetPlanDurationDto]) -> PlanDto:
+        parts = PlanPartsDto(durations=durations)
+        return await self.update(UpdatePlanDto(plan_id=plan_id, parts=parts))
 
-    async def update_access(self, data: UpdatePlanAccessDto) -> PlanDto:
-        access = PlanAccessDto(
-            availability=data.availability,
-            allowed_telegram_ids=data.allowed_telegram_ids,
-            allowed_emails=data.allowed_emails,
-        )
-        return await self.update(
-            UpdatePlanDto(plan_id=data.plan_id, parts=PlanPartsDto(access=access))
-        )
+    async def update_access(self, plan_id: int, access: PlanAccessDto) -> PlanDto:
+        return await self.update(UpdatePlanDto(plan_id=plan_id, parts=PlanPartsDto(access=access)))
 
 
 @pytest.fixture
@@ -79,19 +70,16 @@ def _create_dto(public_code: str = "basic", name: str = "Basic") -> CreatePlanDt
 
 async def _add_minimal_squad(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan_id, internal_squads=[uuid4()], external_squad=None)
+        plan_id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
 
 
-def _one_duration(plan_id: int) -> SetPlanDurationsDto:
-    return SetPlanDurationsDto(
-        plan_id=plan_id,
-        durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))],
-    )
+def _one_duration() -> list[SetPlanDurationDto]:
+    return [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))]
 
 
 async def _add_minimal_duration(plans: _Plans, plan_id: int) -> None:
-    await plans.set_durations(_one_duration(plan_id))
+    await plans.set_durations(plan_id, _one_duration())
 
 
 async def test_activating_plan_without_durations_raises_validation_error(
@@ -123,7 +111,7 @@ async def test_clearing_durations_of_active_plan_raises_validation_error(
     await plans.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
     with pytest.raises(ValidationError):
-        await plans.set_durations(SetPlanDurationsDto(plan_id=created.id, durations=[]))
+        await plans.set_durations(created.id, [])
 
 
 async def test_create_devices_plan_zeroes_traffic_limit(plans: _Plans) -> None:
@@ -248,13 +236,11 @@ async def test_set_durations_rejects_duplicate_days(plans: _Plans) -> None:
 
     with pytest.raises(ValidationError):
         await plans.set_durations(
-            SetPlanDurationsDto(
-                plan_id=created.id,
-                durations=[
-                    SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
-                    SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("9.99")),
-                ],
-            )
+            created.id,
+            [
+                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
+                SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("9.99")),
+            ],
         )
 
 
@@ -265,12 +251,10 @@ async def test_update_access_rejects_allowed_with_empty_allowlists(
 
     with pytest.raises(ValidationError):
         await plans.update_access(
-            UpdatePlanAccessDto(
-                plan_id=created.id,
-                availability=PlanAvailability.ALLOWED,
-                allowed_telegram_ids=[],
-                allowed_emails=[],
-            )
+            created.id,
+            PlanAccessDto(
+                availability=PlanAvailability.ALLOWED, allowed_telegram_ids=[], allowed_emails=[]
+            ),
         )
 
 
@@ -281,12 +265,10 @@ async def test_update_access_rejects_existing_for_a_trial_plan(
 
     with pytest.raises(ValidationError) as error:
         await plans.update_access(
-            UpdatePlanAccessDto(
-                plan_id=created.id,
-                availability=PlanAvailability.EXISTING,
-                allowed_telegram_ids=[],
-                allowed_emails=[],
-            )
+            created.id,
+            PlanAccessDto(
+                availability=PlanAvailability.EXISTING, allowed_telegram_ids=[], allowed_emails=[]
+            ),
         )
     assert error.value.code == ErrorCode.PLAN_TRIAL_EXISTING_ACCESS
 
@@ -296,12 +278,10 @@ async def test_update_rejects_turning_an_existing_only_plan_into_a_trial(
 ) -> None:
     created = await plans.create(_create_dto())
     await plans.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.EXISTING,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.EXISTING, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
 
     with pytest.raises(ValidationError) as error:
@@ -314,12 +294,10 @@ async def test_update_turns_an_existing_only_plan_into_a_trial_opened_to_all(
 ) -> None:
     created = await plans.create(_create_dto())
     await plans.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.EXISTING,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.EXISTING, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     to_all = PlanAccessDto(
         availability=PlanAvailability.ALL, allowed_telegram_ids=[], allowed_emails=[]
@@ -395,7 +373,7 @@ async def race_plan(engine: AsyncEngine) -> AsyncIterator[int]:
             plan = await plans.create(_create_dto("race", _RACE_PLAN_NAME))
             async with plans.uow:
                 await _add_minimal_squad(repository, plan.id)
-            await plans.set_durations(_one_duration(plan.id))
+            await plans.set_durations(plan.id, _one_duration())
             await session.close()
         yield plan.id
     finally:
@@ -418,7 +396,7 @@ async def test_activation_waits_for_durations_being_removed(
 
         async with removing_uow:
             await removing.get_by_id_for_update(race_plan)
-            await removing.set_durations(SetPlanDurationsDto(plan_id=race_plan, durations=[]))
+            await removing.set_durations(race_plan, [])
             activation = asyncio.create_task(
                 activating.update(UpdatePlanDto(plan_id=race_plan, is_active=True))
             )

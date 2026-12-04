@@ -17,7 +17,7 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError
 from app.core.ports import EventPublisher
 from app.core.utils.time import datetime_now
-from app.modules.plans.dto import CreatePlanDto, PlanDto, SetPlanDurationDto, SetPlanDurationsDto
+from app.modules.plans.dto import CreatePlanDto, PlanDto, SetPlanDurationDto
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.repository import PricingRepository
 from app.modules.settings.repository import SettingsRepository
@@ -110,10 +110,7 @@ async def _plan(plan_repository: PlanRepository, code: str, device_limit: int = 
         )
     )
     return await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("300"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("300"))]
     )
 
 

@@ -21,11 +21,9 @@ from app.modules.plans.dto import (
     SetMatrixPricesDto,
     SetPlanDurationBasePriceDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SetPlanPriceOverrideDto,
     UpdatePlanDiscountDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.usecases import (
@@ -49,16 +47,13 @@ REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
 
 async def _add_minimal_squad(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan_id, internal_squads=[uuid4()], external_squad=None)
+        plan_id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
 
 
 async def _add_minimal_duration(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan_id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))],
-        )
+        plan_id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))]
     )
 
 
@@ -336,10 +331,7 @@ async def test_update_plan_turns_an_unlimited_plan_into_a_trial(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("500"))],
-        )
+        created.id, [SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("500"))]
     )
 
     plan = await UpdatePlanUseCase(plan_repository, uow, event_publisher)(
@@ -779,10 +771,7 @@ async def test_update_plan_saves_other_edits_of_a_migrated_unlimited_trial(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("0"))],
-        )
+        created.id, [SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("0"))]
     )
 
     plan = await UpdatePlanUseCase(plan_repository, uow, event_publisher)(

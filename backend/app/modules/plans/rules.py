@@ -6,7 +6,6 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.modules.plans.dto import (
     CreatePlanDto,
-    PlanAccessDto,
     PlanDto,
     PlanPartsDto,
     SetPlanDurationDto,
@@ -54,12 +53,6 @@ def check_allowed_list(
         )
 
 
-def check_access(access: PlanAccessDto, *, is_trial: bool) -> None:
-    check_allowed_list(access.availability, access.allowed_telegram_ids, access.allowed_emails)
-    if is_trial:
-        check_trial_availability(access.availability)
-
-
 def check_durations(
     durations: list[SetPlanDurationDto], *, is_active: bool, is_trial: bool
 ) -> None:
@@ -85,12 +78,15 @@ def _check_parts(parts: PlanPartsDto, *, is_active: bool, is_trial: bool) -> Non
     if parts.durations is not None:
         check_durations(parts.durations, is_active=is_active, is_trial=is_trial)
     if parts.access is not None:
-        check_access(parts.access, is_trial=is_trial)
+        access = parts.access
+        check_allowed_list(access.availability, access.allowed_telegram_ids, access.allowed_emails)
 
 
 def normalize_new_plan(data: CreatePlanDto) -> CreatePlanDto:
     check_trial_badge(data.is_trial, data.badge)
     _check_parts(data.parts, is_active=False, is_trial=data.is_trial)
+    if data.is_trial and data.parts.access is not None:
+        check_trial_availability(data.parts.access.availability)
     traffic_limit, device_limit = zero_irrelevant_limits(
         data.type, data.traffic_limit, data.device_limit
     )
@@ -118,7 +114,7 @@ def normalize_update(plan: PlanDto, data: UpdatePlanDto) -> UpdatePlanDto:
     after = plan.model_copy(update={**changes, **dict.fromkeys(data.cleared)})
 
     _check_parts(parts, is_active=after.is_active, is_trial=after.is_trial)
-    if after.is_trial and not plan.is_trial:
+    if after.is_trial and (not plan.is_trial or parts.access is not None):
         check_trial_availability(after.availability)
     check_trial_badge(after.is_trial, after.badge)
     traffic_limit, device_limit = zero_irrelevant_limits(

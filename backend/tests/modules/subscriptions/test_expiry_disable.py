@@ -21,7 +21,6 @@ from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
 )
 from app.modules.plans.repository import PlanRepository
@@ -237,10 +236,7 @@ async def _plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 

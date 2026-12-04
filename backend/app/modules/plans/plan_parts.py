@@ -1,13 +1,7 @@
 from app.core.actor import Actor
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission, PermissionPolicy
-from app.modules.plans.dto import (
-    PlanDto,
-    PlanPartsDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
-    UpdatePlanSquadsDto,
-)
+from app.modules.plans.dto import PlanDto, PlanPartsDto
 from app.modules.plans.events import PlanChangedEvent
 from app.modules.plans.repository import PlanRepository
 
@@ -30,32 +24,17 @@ async def save_parts(
     parts: PlanPartsDto,
 ) -> PlanDto:
     if parts.durations is not None:
-        plan = await repository.set_durations(
-            SetPlanDurationsDto(plan_id=plan.id, durations=parts.durations)
-        )
+        plan = await repository.set_durations(plan.id, parts.durations)
         await event_publisher.publish(
             PlanChangedEvent(actor=actor, action="durations", plan_id=plan.id)
         )
     if parts.squads is not None:
-        plan = await repository.update_squads(
-            UpdatePlanSquadsDto(
-                plan_id=plan.id,
-                internal_squads=parts.squads.internal_squads,
-                external_squad=parts.squads.external_squad,
-            )
-        )
+        plan = await repository.update_squads(plan.id, parts.squads)
         await event_publisher.publish(
             PlanChangedEvent(actor=actor, action="squads", plan_id=plan.id)
         )
     if parts.access is not None:
-        plan = await repository.update_access(
-            UpdatePlanAccessDto(
-                plan_id=plan.id,
-                availability=parts.access.availability,
-                allowed_telegram_ids=parts.access.allowed_telegram_ids,
-                allowed_emails=parts.access.allowed_emails,
-            )
-        )
+        plan = await repository.update_access(plan.id, parts.access)
         await event_publisher.publish(
             PlanChangedEvent(actor=actor, action="access", plan_id=plan.id)
         )

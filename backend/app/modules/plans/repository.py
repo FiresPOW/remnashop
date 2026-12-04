@@ -18,18 +18,18 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
     PlanDurationDto,
     PlanPriceOverrideDto,
+    PlanSquadsDto,
     PlanTranslationDto,
     ReorderPlansDto,
     SetPlanDurationBasePriceDto,
-    SetPlanDurationsDto,
+    SetPlanDurationDto,
     SetPlanPriceOverrideDto,
-    UpdatePlanAccessDto,
     UpdatePlanDiscountDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 
 # Fixed pg_advisory_xact_lock keys that serialize writes a read-then-write (or
@@ -299,29 +299,29 @@ class PlanRepository:
                 f"Plan '{plan_id}' is still referenced elsewhere", code=ErrorCode.PLAN_IN_USE
             ) from error
 
-    async def set_durations(self, data: SetPlanDurationsDto) -> PlanDto:
-        row = await self._get_or_raise(data.plan_id)
-        kept_days = {duration.days for duration in data.durations}
+    async def set_durations(self, plan_id: int, durations: list[SetPlanDurationDto]) -> PlanDto:
+        row = await self._get_or_raise(plan_id)
+        kept_days = {duration.days for duration in durations}
 
         await self.session.execute(select(func.pg_advisory_xact_lock(_PLAN_DURATIONS_LOCK_KEY)))
         # updated in place by days: a kept duration keeps its pinned per-currency prices
         existing = {
             row.days: row
             for row in await self.session.scalars(
-                select(PlanDuration).where(PlanDuration.plan_id == data.plan_id)
+                select(PlanDuration).where(PlanDuration.plan_id == plan_id)
             )
         }
         await self.session.execute(
             delete(PlanDuration).where(
-                PlanDuration.plan_id == data.plan_id, PlanDuration.days.not_in(kept_days)
+                PlanDuration.plan_id == plan_id, PlanDuration.days.not_in(kept_days)
             )
         )
-        for duration in data.durations:
+        for duration in durations:
             kept = existing.get(duration.days)
             if kept is None:
                 self.session.add(
                     PlanDuration(
-                        plan_id=data.plan_id,
+                        plan_id=plan_id,
                         days=duration.days,
                         order_index=duration.order_index,
                         base_price=duration.base_price,
@@ -418,20 +418,20 @@ class PlanRepository:
             )
         await self.session.flush()
 
-    async def update_access(self, data: UpdatePlanAccessDto) -> PlanDto:
-        row = await self._get_or_raise(data.plan_id)
-        row.availability = data.availability
-        row.allowed_telegram_ids = data.allowed_telegram_ids
-        row.allowed_emails = data.allowed_emails
+    async def update_access(self, plan_id: int, access: PlanAccessDto) -> PlanDto:
+        row = await self._get_or_raise(plan_id)
+        row.availability = access.availability
+        row.allowed_telegram_ids = access.allowed_telegram_ids
+        row.allowed_emails = access.allowed_emails
 
         await self.session.flush()
         await self.session.refresh(row)
         return await self._hydrate(row)
 
-    async def update_squads(self, data: UpdatePlanSquadsDto) -> PlanDto:
-        row = await self._get_or_raise(data.plan_id)
-        row.internal_squads = data.internal_squads
-        row.external_squad = data.external_squad
+    async def update_squads(self, plan_id: int, squads: PlanSquadsDto) -> PlanDto:
+        row = await self._get_or_raise(plan_id)
+        row.internal_squads = squads.internal_squads
+        row.external_squad = squads.external_squad
 
         await self.session.flush()
         await self.session.refresh(row)

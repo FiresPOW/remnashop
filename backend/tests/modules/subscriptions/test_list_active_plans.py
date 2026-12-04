@@ -9,13 +9,12 @@ from app.core.enums import Currency, Locale, PlanAvailability, PlanType, Role, S
 from app.core.utils.time import datetime_now
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
+    PlanSquadsDto,
     PlanTranslationDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDiscountDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.repository import PricingRepository
@@ -39,16 +38,13 @@ REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
 
 async def _add_minimal_squad(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan_id, internal_squads=[uuid4()], external_squad=None)
+        plan_id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
 
 
 async def _add_minimal_duration(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan_id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))],
-        )
+        plan_id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))]
     )
 
 
@@ -114,12 +110,10 @@ async def test_list_active_plans_excludes_plan_restricted_to_other_actor(
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.ALLOWED,
-            allowed_telegram_ids=[999_999],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.ALLOWED, allowed_telegram_ids=[999_999], allowed_emails=[]
+        ),
     )
     use_case = ListActivePlansUseCase(
         plan_repository,
@@ -146,12 +140,10 @@ async def test_list_active_plans_includes_plan_allowed_for_actor_telegram_id(
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.ALLOWED,
-            allowed_telegram_ids=[555],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.ALLOWED, allowed_telegram_ids=[555], allowed_emails=[]
+        ),
     )
     invited_user = UserDto(
         id=3, telegram_id=555, name="Invited", role=Role.USER, language=Locale.EN
@@ -187,12 +179,10 @@ async def test_list_active_plans_excludes_link_availability_plan(
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.LINK,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.LINK, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     use_case = ListActivePlansUseCase(
         plan_repository,
@@ -223,12 +213,10 @@ async def test_list_active_plans_includes_new_availability_plan_for_a_fresh_user
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.NEW,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.NEW, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     use_case = ListActivePlansUseCase(
         plan_repository,
@@ -257,12 +245,10 @@ async def test_list_active_plans_excludes_existing_availability_plan_for_a_fresh
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.EXISTING,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.EXISTING, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     use_case = ListActivePlansUseCase(
         plan_repository,
@@ -307,12 +293,10 @@ async def test_list_active_plans_includes_existing_availability_plan_for_a_retur
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.EXISTING,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.EXISTING, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     use_case = ListActivePlansUseCase(
         plan_repository,
@@ -346,12 +330,10 @@ async def test_invited_plan_visible_only_to_referred_users(
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=PlanAvailability.INVITED,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(
+            availability=PlanAvailability.INVITED, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     referrer = await user_repository.create(CreateUserDto(name="r", telegram_id=7001))
     referred = await user_repository.create(CreateUserDto(name="ref", telegram_id=7002))
@@ -402,12 +384,8 @@ async def _plan_with_access(
     await _add_minimal_duration(plan_repository, created.id)
     await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
-            availability=availability,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        created.id,
+        PlanAccessDto(availability=availability, allowed_telegram_ids=[], allowed_emails=[]),
     )
     return created.id
 
@@ -524,13 +502,11 @@ async def test_renewal_catalog_leaves_out_a_free_duration(
 ) -> None:
     free_id = await _plan_with_access(plan_repository, "freeRenew", PlanAvailability.ALL)
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=free_id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0")),
-                SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("9.99")),
-            ],
-        )
+        free_id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0")),
+            SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("9.99")),
+        ],
     )
     owner = await user_repository.create(CreateUserDto(name="Free", telegram_id=923))
     subscription = await subscription_repository.create(

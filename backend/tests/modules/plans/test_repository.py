@@ -14,16 +14,15 @@ from app.core.exceptions import ConflictError, NotFoundError
 from app.modules.plans.api.schemas import CreatePlanRequest, PlanIconRequest
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
+    PlanSquadsDto,
     PlanTranslationDto,
     ReorderPlansDto,
     SetPlanDurationBasePriceDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SetPlanPriceOverrideDto,
-    UpdatePlanAccessDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.translations import TranslationRepository
@@ -44,16 +43,13 @@ async def _make_plan(plan_repository: PlanRepository) -> PlanDto:
 
 async def _add_minimal_squad(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan_id, internal_squads=[uuid4()], external_squad=None)
+        plan_id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
 
 
 async def _add_minimal_duration(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan_id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))],
-        )
+        plan_id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))]
     )
 
 
@@ -175,13 +171,11 @@ async def test_set_durations_replaces_full_set(plan_repository: PlanRepository) 
     created = await plan_repository.create(_create_dto())
 
     updated = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
-                SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("9.99")),
-            ],
-        )
+        created.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
+            SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("9.99")),
+        ],
     )
 
     assert [duration.days for duration in updated.durations] == [30, 90]
@@ -192,17 +186,11 @@ async def test_set_durations_replaces_full_set(plan_repository: PlanRepository) 
 async def test_set_durations_again_drops_previous_set(plan_repository: PlanRepository) -> None:
     created = await plan_repository.create(_create_dto())
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))]
     )
 
     updated = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=7, order_index=0, base_price=Decimal("0.99"))],
-        )
+        created.id, [SetPlanDurationDto(days=7, order_index=0, base_price=Decimal("0.99"))]
     )
 
     assert [duration.days for duration in updated.durations] == [7]
@@ -212,12 +200,12 @@ async def test_update_access_persists_allowlists(plan_repository: PlanRepository
     created = await plan_repository.create(_create_dto())
 
     updated = await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=created.id,
+        created.id,
+        PlanAccessDto(
             availability=PlanAvailability.ALLOWED,
             allowed_telegram_ids=[111, 222],
             allowed_emails=["a@example.com"],
-        )
+        ),
     )
 
     assert updated.availability == PlanAvailability.ALLOWED
@@ -231,7 +219,7 @@ async def test_update_squads_persists_squad_assignment(plan_repository: PlanRepo
     external = uuid4()
 
     updated = await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[internal], external_squad=external)
+        created.id, PlanSquadsDto(internal_squads=[internal], external_squad=external)
     )
 
     assert updated.internal_squads == [internal]
@@ -266,10 +254,7 @@ async def test_set_durations_stores_base_price(
 ) -> None:
     plan = await _make_plan(plan_repository)
     result = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))]
     )
     assert result.durations[0].base_price == Decimal("3.99")
     assert result.durations[0].overrides == []
@@ -280,10 +265,7 @@ async def test_set_price_override_upserts_and_unpins(
 ) -> None:
     plan = await _make_plan(plan_repository)
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))]
     )
     pinned = await plan_repository.set_price_override(
         SetPlanPriceOverrideDto(
@@ -305,13 +287,11 @@ async def test_set_duration_base_price_preserves_other_durations_overrides(
 ) -> None:
     plan = await _make_plan(plan_repository)
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
-                SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("9.99")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
+            SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("9.99")),
+        ],
     )
     await plan_repository.set_price_override(
         SetPlanPriceOverrideDto(
@@ -371,13 +351,11 @@ async def test_set_durations_keeps_pinned_prices_of_kept_durations(
 ) -> None:
     plan = await _make_plan(plan_repository)
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
-                SetPlanDurationDto(days=60, order_index=1, base_price=Decimal("6.99")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99")),
+            SetPlanDurationDto(days=60, order_index=1, base_price=Decimal("6.99")),
+        ],
     )
     await plan_repository.set_price_override(
         SetPlanPriceOverrideDto(
@@ -387,13 +365,11 @@ async def test_set_durations_keeps_pinned_prices_of_kept_durations(
 
     # 60 dropped, 90 added, 30 moved down
     result = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=90, order_index=0, base_price=Decimal("9.99")),
-                SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("4.99")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=90, order_index=0, base_price=Decimal("9.99")),
+            SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("4.99")),
+        ],
     )
 
     by_days = {duration.days: duration for duration in result.durations}

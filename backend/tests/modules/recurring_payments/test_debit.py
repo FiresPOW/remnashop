@@ -32,7 +32,6 @@ from app.core.enums import (
 from app.core.utils.time import datetime_now
 from app.modules.plans.dto import (
     SetPlanDurationDto,
-    SetPlanDurationsDto,
 )
 from app.modules.recurring_payments.dto import (
     SetRecurringPaymentDto,
@@ -135,10 +134,8 @@ async def test_disabled_gateway_never_starts_a_charge(
 async def test_a_price_above_the_agreed_limit_stops_auto_renew(case, plan_repository, uow) -> None:
     async with uow:
         await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=case.source.plan_id,
-                durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("600"))],
-            )
+            case.source.plan_id,
+            [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("600"))],
         )
     await case.worker.system()
     assert not case.provider.posts
@@ -444,10 +441,7 @@ async def test_one_day_plan_does_not_charge_again_at_purchase(case, session, uow
     expiry = datetime_now() + timedelta(days=1)
     async with uow:
         await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=snapshot.plan_id,
-                durations=[SetPlanDurationDto(days=1, order_index=0, base_price=Decimal("500"))],
-            )
+            snapshot.plan_id, [SetPlanDurationDto(days=1, order_index=0, base_price=Decimal("500"))]
         )
         terms = await build_recurring_terms(
             texts=ShippedRecurringTermsTexts(),

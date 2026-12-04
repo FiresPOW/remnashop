@@ -195,12 +195,6 @@ class UpdatePlanDto:
 
 
 @dataclass(frozen=True, kw_only=True)
-class SetPlanDurationsDto:
-    plan_id: int
-    durations: list[SetPlanDurationDto]
-
-
-@dataclass(frozen=True, kw_only=True)
 class SetPlanPriceOverrideDto:
     plan_id: int
     days: int
@@ -213,21 +207,6 @@ class SetPlanDurationBasePriceDto:
     plan_id: int
     days: int
     base_price: Decimal
-
-
-@dataclass(frozen=True, kw_only=True)
-class UpdatePlanAccessDto:
-    plan_id: int
-    availability: PlanAvailability
-    allowed_telegram_ids: list[int]
-    allowed_emails: list[str]
-
-
-@dataclass(frozen=True, kw_only=True)
-class UpdatePlanSquadsDto:
-    plan_id: int
-    internal_squads: list[UUID]
-    external_squad: Optional[UUID]
 
 
 @dataclass(frozen=True, kw_only=True)
