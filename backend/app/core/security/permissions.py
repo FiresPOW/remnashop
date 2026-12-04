@@ -132,6 +132,8 @@ class Permission(UpperStrEnum):
     GATEWAYS_REORDER = auto()
     GATEWAYS_RECOMMENDED_SET = auto()
     GATEWAYS_RECOMMENDED_CLEAR = auto()
+    GATEWAYS_MARKUPS_VIEW = auto()
+    GATEWAYS_MARKUPS_UPDATE = auto()
     GATEWAYS_TEST = auto()
     GATEWAYS_TEST_VIEW = auto()
     PLANS_VIEW = auto()
@@ -412,6 +414,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.GATEWAYS_REORDER: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_RECOMMENDED_SET: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_RECOMMENDED_CLEAR: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_MARKUPS_VIEW: PermissionMeta(resource="gateways", kind="read"),
+    Permission.GATEWAYS_MARKUPS_UPDATE: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.PLANS_VIEW: PermissionMeta(resource="plans", kind="read"),
@@ -615,6 +619,8 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.GATEWAYS_ACTIVE_SET,
         # a gateway other than Stars offered in Telegram can get the bot blocked
         Permission.GATEWAYS_CHANNELS_UPDATE,
+        # raises what every customer pays
+        Permission.GATEWAYS_MARKUPS_UPDATE,
         # provisions an order nobody paid for
         Permission.TRANSACTIONS_FULFILL,
         # sends money back

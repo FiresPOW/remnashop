@@ -1018,7 +1018,8 @@
         "settings": "Payment gateway settings changed",
         "reorder": "Payment gateways reordered",
         "channels": "Payment gateway channels changed",
-        "recommend": "Recommended payment method changed"
+        "recommend": "Recommended payment method changed",
+        "markup": "Payment method markup changed"
       },
       "LegalDocumentChangedEvent": {
         "update": "Legal document changed",
@@ -2486,6 +2487,8 @@
     "GATEWAYS_REORDER": "Reorder gateways",
     "GATEWAYS_RECOMMENDED_SET": "Set the recommended payment method",
     "GATEWAYS_RECOMMENDED_CLEAR": "Clear the recommended payment method",
+    "GATEWAYS_MARKUPS_VIEW": "View payment method markups",
+    "GATEWAYS_MARKUPS_UPDATE": "Change payment method markups",
     "GATEWAYS_TEST": "Create test payments",
     "GATEWAYS_TEST_VIEW": "View test payment status",
     "PLANS_VIEW": "View plans",

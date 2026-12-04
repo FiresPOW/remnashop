@@ -1,15 +1,18 @@
 from dataclasses import dataclass, field
+from decimal import Decimal
 from typing import ClassVar, Literal, Optional
 
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.core.events import ActorEvent, EventCategory
 
 
 @dataclass(frozen=True, kw_only=True)
 class GatewayChangedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.PAYMENT
-    action: Literal["channels", "disable", "enable", "recommend", "reorder", "settings"]
+    action: Literal["channels", "disable", "enable", "markup", "recommend", "reorder", "settings"]
     gateway_type: Optional[PaymentGatewayType] = None
     # names only, these are merchant credentials
     changed_fields: list[str] = field(default_factory=list)
     is_active: Optional[bool] = None
+    method: Optional[PaymentMethodKind] = None
+    percent: Optional[Decimal] = None

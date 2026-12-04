@@ -39,6 +39,14 @@ class PaymentMethodMarkupDto(BaseDto):
 
 
 @dataclass(frozen=True, kw_only=True)
+class SetMarkupDto:
+    gateway_type: PaymentGatewayType
+    method: Optional[PaymentMethodKind] = None
+    # 0 removes the markup
+    percent: Decimal
+
+
+@dataclass(frozen=True, kw_only=True)
 class UpdateGatewaySettingsDto:
     type: PaymentGatewayType
     values: dict[str, str]

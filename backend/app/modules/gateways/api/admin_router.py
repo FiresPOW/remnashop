@@ -13,15 +13,20 @@ from app.modules.gateways.api.schemas import (
     GatewayFieldConditionResponse,
     GatewayFieldSpecResponse,
     GatewayListResponse,
+    GatewayMarkupListResponse,
+    GatewayMarkupResponse,
     GatewayResponse,
     ReorderGatewaysRequest,
+    SetGatewayMarkupRequest,
     SetRecommendedGatewayRequest,
     UpdateGatewayRequest,
     UpdateGatewaySettingsRequest,
 )
 from app.modules.gateways.dto import (
+    PaymentMethodMarkupDto,
     ReorderGatewaysDto,
     SetGatewayActiveDto,
+    SetMarkupDto,
     SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
@@ -30,8 +35,10 @@ from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
 from app.modules.gateways.usecases import (
     ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
+    ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
+    SetMarkupUseCase,
     SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
@@ -39,6 +46,39 @@ from app.modules.gateways.usecases import (
 from app.modules.users import UserDto
 
 router = APIRouter(prefix="/gateways", tags=["gateways"])
+
+
+def _markup_list(markups: list[PaymentMethodMarkupDto]) -> GatewayMarkupListResponse:
+    items = [GatewayMarkupResponse.model_validate(m, from_attributes=True) for m in markups]
+    return GatewayMarkupListResponse(items=items, total=len(items))
+
+
+@router.get("/markups", response_model=GatewayMarkupListResponse)
+@inject
+async def list_gateway_markups(
+    use_case: FromDishka[ListMarkupsUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayMarkupListResponse:
+    return _markup_list(await use_case(actor))
+
+
+@router.put(
+    "/markups/{gateway_type}",
+    response_model=GatewayMarkupListResponse,
+    responses=error_responses(400),
+)
+@inject
+async def set_gateway_markup(
+    gateway_type: PaymentGatewayType,
+    payload: SetGatewayMarkupRequest,
+    use_case: FromDishka[SetMarkupUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayMarkupListResponse:
+    markups = await use_case(
+        actor,
+        SetMarkupDto(gateway_type=gateway_type, method=payload.method, percent=payload.percent),
+    )
+    return _markup_list(markups)
 
 
 @router.get("", response_model=GatewayListResponse)
