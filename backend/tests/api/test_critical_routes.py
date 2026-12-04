@@ -5,10 +5,9 @@ from typing import AsyncIterator, Final
 import httpx
 import pytest
 from dishka import AsyncContainer
-from dishka.integrations.fastapi import setup_dishka
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.app import get_app
 from app.core.config import AppConfig
 from app.core.constants import API_V1, REFRESH_COOKIE_NAME
 from app.core.db.uow import UnitOfWork
@@ -44,11 +43,10 @@ async def test_container(
 
 @pytest.fixture
 async def client(
-    app_config: AppConfig, test_container: AsyncContainer
+    api_app: FastAPI, test_container: AsyncContainer
 ) -> AsyncIterator[httpx.AsyncClient]:
-    app = get_app(app_config)
-    setup_dishka(test_container, app)
-    transport = httpx.ASGITransport(app=app)
+    api_app.state.dishka_container = test_container
+    transport = httpx.ASGITransport(app=api_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as async_client:
         yield async_client
 

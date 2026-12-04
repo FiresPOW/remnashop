@@ -18,7 +18,6 @@ from app.modules.settings.bot_commands import BOT_COMMANDS
 from app.modules.subscriptions import PlanCatalogDto
 from app.modules.users import UserDto
 from app.telegram.dialogs.rendering import label_with_icon
-from app.telegram.i18n import build_translator_hub
 from app.telegram.legal_gate import LegalAcceptCallback, LegalDocumentCallback, gate_message_key
 from app.telegram.middlewares.requirements import CHANNEL_CHECK_CALLBACK
 from app.telegram.routers import legal as legal_router
@@ -31,13 +30,13 @@ from app.telegram.routers.legal.handlers import (
 from app.telegram.routers.legal.keyboard import legal_keyboard
 from app.telegram.routers.purchase.getters import confirm_getter
 from tests.fakes.aiogram_bot import FakeAiogramSession
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_hub
 
 _USER: Any = SimpleNamespace(id=1, telegram_id=9, language=Locale.EN, log="[user 1]")
 
 
 def _hub(locale: Locale = Locale.EN) -> Any:
-    return build_translator_hub([locale], {locale: seeded_fluent_source(locale)}, locale)
+    return seeded_hub(locale)
 
 
 def _revision(
