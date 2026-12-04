@@ -8,12 +8,14 @@ import {
   createTestPayment,
   getTestPaymentStatus,
   setGatewayActive,
+  setGatewayMarkup,
   setRecommendedGateway,
   updateGatewayChannels,
   updateGatewaySettings,
   type Gateway,
   type GatewayChannels,
   type GatewayFieldSpec,
+  type GatewayMarkup,
   type PaymentGatewayType,
   type PaymentMethodKind,
   type TestPaymentChannel,
@@ -40,6 +42,7 @@ import { ChannelTiles } from "./ChannelTiles";
 import { GATEWAY_DOCS_URLS } from "./docs-links";
 import { GATEWAY_LOGOS, METHOD_LOGOS } from "./logos";
 import { inputModeFor, sanitizeFieldValue } from "./field-input";
+import { MarkupFields, parseMarkup, type MarkupKey } from "./MarkupFields";
 import { OrderedChoicesField } from "./OrderedChoicesField";
 import { PaygateGuideDialog } from "./PaygateGuideDialog";
 
@@ -72,6 +75,9 @@ interface GatewaySettingsCardProps {
   onChanged: (gateway: Gateway) => void;
   // recommending one gateway takes the mark off another
   onListChanged: (gateways: Gateway[]) => void;
+  // the shop's payment method markups; null: not the admin's to see
+  markups: GatewayMarkup[] | null;
+  onMarkupsChanged: (markups: GatewayMarkup[]) => void;
 }
 
 interface RecommendedDraft {
@@ -86,6 +92,8 @@ export function GatewaySettingsCard({
   recommendedElsewhere,
   onChanged,
   onListChanged,
+  markups,
+  onMarkupsChanged,
 }: GatewaySettingsCardProps) {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -97,6 +105,7 @@ export function GatewaySettingsCard({
   const [channelsDraft, setChannelsDraft] = useState<GatewayChannels>({});
   // null: as saved
   const [recommendedDraft, setRecommendedDraft] = useState<RecommendedDraft | null>(null);
+  const [markupDraft, setMarkupDraft] = useState<Partial<Record<MarkupKey, string>>>({});
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
@@ -162,8 +171,32 @@ export function GatewaySettingsCard({
     method: gateway.recommended_method,
   };
   const recommendedDirty = recommendedDraft !== null;
-  const dirty = settingsDirty || channelsDirty || recommendedDirty;
+  const savedMarkup = (key: MarkupKey) =>
+    markups?.find((markup) => markup.gateway_type === gateway.type && (markup.method ?? "ALL") === key)?.percent;
+  const markupValue = (key: MarkupKey) => {
+    const saved = savedMarkup(key);
+    return markupDraft[key] ?? (saved === undefined ? "" : String(Number(saved)));
+  };
+  // YooKassa's rows as the form has them now; any other gateway is one row
+  const markupRowsShown = current("payment_methods")
+    .split(",")
+    .filter((value): value is MarkupKey => value === "ALL" || PAYMENT_METHOD_KINDS.includes(value as PaymentMethodKind));
+  const markupRows: MarkupKey[] =
+    gateway.type === "YOOKASSA" && markupRowsShown.length > 0 ? markupRowsShown : ["ALL"];
+  // a row taken off the list since it was typed into is not saved
+  const markupEntries = (Object.entries(markupDraft) as [MarkupKey, string][]).filter(([key]) =>
+    markupRows.includes(key),
+  );
+  const changedMarkups = markupEntries.filter(([key, value]) => {
+    const percent = parseMarkup(value);
+    return percent !== null && percent !== Number(savedMarkup(key) ?? 0);
+  });
+  const markupInvalid = markupEntries.some(([, value]) => parseMarkup(value) === null);
+  const dirty =
+    (settingsDirty || channelsDirty || recommendedDirty || changedMarkups.length > 0) && !markupInvalid;
   const permissions = usePermissions();
+  const canSetMarkups =
+    permissions.includes("GATEWAYS_MARKUPS_SET") && permissions.includes("GATEWAYS_MARKUPS_CLEAR");
   const canRecommend =
     permissions.includes("GATEWAYS_RECOMMENDED_SET") && permissions.includes("GATEWAYS_RECOMMENDED_CLEAR");
   const canUpdate = permissions.includes("GATEWAYS_UPDATE");
@@ -199,6 +232,17 @@ export function GatewaySettingsCard({
             : clearRecommendedGateway()),
         );
         setRecommendedDraft(null);
+      }
+      if (changedMarkups.length > 0) {
+        // one request per row: each saved row leaves the draft at once, so a failure keeps only the rest
+        for (const [key, value] of changedMarkups) {
+          onMarkupsChanged(await setGatewayMarkup(gateway.type, key === "ALL" ? null : key, parseMarkup(value) ?? 0));
+          setMarkupDraft((prev) => {
+            const { [key]: _, ...rest } = prev;
+            return rest;
+          });
+        }
+        setMarkupDraft({});
       }
       if (settingsDirty) {
         onChanged(await updateGatewaySettings(gateway.type, changedValues));
@@ -587,7 +631,16 @@ export function GatewaySettingsCard({
               </Collapse>
             </div>
           ))}
-          {(fields.length > 0 && canUpdate) || canSetChannels || canRecommend ? (
+          {markups !== null && (
+            <MarkupFields
+              gatewayType={gateway.type}
+              rows={markupRows}
+              value={markupValue}
+              onChange={(key, value) => setMarkupDraft((prev) => ({ ...prev, [key]: value }))}
+              disabled={!canSetMarkups}
+            />
+          )}
+          {(fields.length > 0 && canUpdate) || canSetChannels || canRecommend || canSetMarkups ? (
             // 4px on the fold-out's 12px gap: 16px above Save, as in a Section's footer
             <div className="mt-1">
               <SaveFooter flush dirty={dirty} saving={isSubmitting} beside={testButton} />

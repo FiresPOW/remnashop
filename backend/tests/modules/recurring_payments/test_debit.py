@@ -14,6 +14,7 @@ from sqlalchemy import text, update
 import app.modules.recurring_payments.debit as worker_module
 import app.modules.recurring_payments.repository as recurring_repository_module
 from app.core.db.models import (
+    RecurringConsent,
     RecurringPayment,
     Subscription,
     Transaction,
@@ -22,6 +23,7 @@ from app.core.enums import (
     Currency,
     DiscountSource,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     SubscriptionStatus,
@@ -811,3 +813,25 @@ async def test_webhook_before_record_settles_once(
     assert len(case.dispatch.messages) == 1
     await tick_again(case, uow)
     assert len(case.provider.posts) == 1 and len(case.dispatch.messages) == 1
+
+
+async def test_reservation_uses_consent_markup_not_current(
+    case, session, gateway_repository, transaction_repository, uow
+) -> None:
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        consent.terms = {**consent.terms, "method_markup_percent": "3.5", "amount_limit": "600"}
+        # raised since the customer agreed: the agreed percent still applies
+        await gateway_repository.set_markup(
+            PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("10")
+        )
+        await gateway_repository.set_markup(PaymentGatewayType.YOOKASSA, None, Decimal("10"))
+
+    await case.worker.system()
+
+    mandate = await case.repository.get(case.subscription.id)
+    order = await transaction_repository.get_by_id(mandate.pending_transaction_id)
+    assert order.method_markup_percent == Decimal("3.50")
+    assert Decimal("500") < order.final_price < Decimal("550")
+    assert order.plan_snapshot.price_paid == Decimal("500")

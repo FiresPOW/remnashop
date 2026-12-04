@@ -6,7 +6,7 @@ from typing import Optional
 
 from pydantic import BaseModel
 
-from app.core.constants import DEFAULT_PAGE_SIZE
+from app.core.constants import DEFAULT_PAGE_SIZE, ZERO_AMOUNT
 from app.core.enums import (
     Currency,
     Locale,
@@ -30,6 +30,8 @@ class RecurringTerms(BaseModel):
     amount_limit: Decimal
     currency: Currency
     duration_days: int
+    # the payment method's markup the customer agreed to; later changes to it don't apply
+    method_markup_percent: Decimal = ZERO_AMOUNT
     lead_minutes: int
     retry_minutes: int
     retry_offsets_hours: tuple[int, ...]

@@ -7,11 +7,12 @@ from sqlalchemy import func, select
 from app.core.actor import SyntheticActor
 from app.core.db.models import EventOutboxEntry, User
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, Role
+from app.core.enums import Locale, PaymentGatewayType, Role
 from app.core.events import ActorTargetEvent, BaseEvent, EventCategory
 from app.core.outbox_event_publisher import OutboxEventPublisher
 from app.core.request_ip import REQUEST_CLIENT_IP
 from app.modules.auth.events import LoginFailedEvent, LoginSucceededEvent
+from app.modules.gateways.events import GatewayChangedEvent
 from app.modules.users.dto import UserDto
 from app.modules.users.events import AdminChangedEvent
 from tests.fakes.dispatch import RecordingDispatch
@@ -270,3 +271,18 @@ async def test_admin_event_outside_a_request_has_no_address(session) -> None:
         session, AdminChangedEvent(actor=OWNER, action="create", target=ADMIN)
     )
     assert row.ip_address is None
+
+
+async def test_gateway_markup_event_is_stored(session) -> None:
+    row = await _published_row(
+        session,
+        GatewayChangedEvent(
+            actor=OWNER,
+            action="markup",
+            gateway_type=PaymentGatewayType.YOOKASSA,
+            percent="3.5",
+        ),
+    )
+    await session.refresh(row)
+
+    assert row.payload["percent"] == "3.5"

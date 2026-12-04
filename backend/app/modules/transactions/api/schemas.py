@@ -50,6 +50,9 @@ class CheckoutResponse(ResponseModel):
 
 class QuoteCheckoutRequest(BaseModel):
     plan_id: int
+    # the payment method the price is for; none: the price before a method is chosen
+    gateway_type: Optional[PaymentGatewayType] = None
+    payment_method: Optional[PaymentMethodKind] = None
     duration_days: int = Field(ge=0)
     currency: Currency
     plan_code: Optional[str] = Field(default=None, max_length=64)
@@ -101,6 +104,7 @@ class TransactionResponse(ResponseModel):
     plan_discount_percent: int
     # admin only: the customer never learns of a markup
     markup_percent: int
+    method_markup_percent: Decimal
     final_price: Decimal
     change_credit: Decimal
     customer_email: Optional[str]

@@ -174,7 +174,13 @@ _PRICED = {
     "plan_id": 10,
     "purchase_type": "NEW",
     "duration_days": 30,
-    "prices": {"RUB": "199", "XTR": "100", "USD": "2.5"},
+    # keyed by the method row: a payment method markup prices each row on its own
+    "prices": {
+        "YOOKASSA": "199",
+        "YOOKASSA.SBP": "199",
+        "TELEGRAM_STARS": "100",
+        "CRYPTOMUS": "2.5",
+    },
     "methods": [
         {"gateway_type": "YOOKASSA", "currency": "RUB"},
         {"gateway_type": "TELEGRAM_STARS", "currency": "XTR"},
@@ -221,6 +227,8 @@ async def _confirm(
     owned: Optional[list[SubscriptionDto]] = None,
     i18n: Optional[MagicMock] = None,
 ) -> dict:
+    # the chosen row's price; these tests pick rows named after their gateway
+    dialog_data = {"price_key": dialog_data.get("gateway_type") or "", **dialog_data}
     return await confirm_getter.__dishka_orig_func__(
         _manager(dialog_data),
         list_active_plans=AsyncMock(return_value=_CATALOG),
@@ -395,3 +403,20 @@ async def test_method_getter_passes_is_recommended() -> None:
     )
 
     assert [m["is_recommended"] for m in data["methods"]] == [True, False]
+
+
+async def test_method_labels_price_each_yookassa_method_on_its_own() -> None:
+    priced = {
+        **_PRICED,
+        "prices": {"YOOKASSA.SBP": "199", "YOOKASSA.BANK_CARD": "205.97"},
+        "methods": [
+            {"id": "YOOKASSA.SBP", "gateway_type": "YOOKASSA", "currency": "RUB"},
+            {"id": "YOOKASSA.BANK_CARD", "gateway_type": "YOOKASSA", "currency": "RUB"},
+        ],
+    }
+    data = await method_getter.__dishka_orig_func__(
+        _manager(priced), list_active_plans=AsyncMock(return_value=_CATALOG), i18n=_i18n()
+    )
+
+    assert "'price': '199'" in data["methods"][0]["label"].text
+    assert "'price': '205.97'" in data["methods"][1]["label"].text

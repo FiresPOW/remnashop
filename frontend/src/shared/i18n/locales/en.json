@@ -1018,7 +1018,8 @@
         "settings": "Payment gateway settings changed",
         "reorder": "Payment gateways reordered",
         "channels": "Payment gateway channels changed",
-        "recommend": "Recommended payment method changed"
+        "recommend": "Recommended payment method changed",
+        "markup": "Payment method markup changed"
       },
       "LegalDocumentChangedEvent": {
         "update": "Legal document changed",
@@ -1741,6 +1742,13 @@
       "testPaymentCabinet": "Test payment (Web cabinet)",
       "testPaymentMethod": "Method to test",
       "recommended": "Recommended method",
+      "markup": {
+        "title": "Payment method markup",
+        "label": "Markup",
+        "hint": "The customer sees only the method’s total price. Turn it on once the cabinet is updated.",
+        "allHint": "YooKassa’s full payment page. Without a markup here, customers can skip the methods’ markups through it.",
+        "invalid": "From 0 to 500, at most two decimal places."
+      },
       "recommendedHint": "Highlight this method on the payment screen. Only one method can be recommended.",
       "recommendedMethod": "Method to recommend",
       "recommendedReplaces": "{{name}} is recommended now. It will be replaced.",
@@ -2486,6 +2494,9 @@
     "GATEWAYS_REORDER": "Reorder gateways",
     "GATEWAYS_RECOMMENDED_SET": "Set the recommended payment method",
     "GATEWAYS_RECOMMENDED_CLEAR": "Clear the recommended payment method",
+    "GATEWAYS_MARKUPS_VIEW": "View payment method markups",
+    "GATEWAYS_MARKUPS_SET": "Set payment method markups",
+    "GATEWAYS_MARKUPS_CLEAR": "Remove payment method markups",
     "GATEWAYS_TEST": "Create test payments",
     "GATEWAYS_TEST_VIEW": "View test payment status",
     "PLANS_VIEW": "View plans",
@@ -3997,6 +4008,7 @@
       "changeCredit": "credit {{amount}}",
       "planDiscount": "{{percent}}% off · plan",
       "markup": "+{{percent}}% markup",
+      "methodMarkup": "+{{percent}}% payment method markup",
       "customerEmail": "Receipt email",
       "idempotencyKey": "Idempotency key",
       "createdAt": "Created at",

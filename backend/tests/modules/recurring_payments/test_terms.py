@@ -2,7 +2,7 @@ from decimal import Decimal
 from typing import Union
 
 from app.core.enums import Currency, Locale, PurchaseChannel, PurchaseType
-from app.modules.recurring_payments.dto import RecurringTermsTextDto
+from app.modules.recurring_payments.dto import RecurringTerms, RecurringTermsTextDto
 from app.modules.recurring_payments.policy import RecurringPolicy, recurring_policy
 from app.modules.recurring_payments.terms import build_recurring_terms
 from tests.fakes.recurring import ShippedRecurringTermsTexts
@@ -105,3 +105,36 @@ async def test_terms_leave_out_the_current_payment_when_nothing_is_charged_now()
 
     assert (await build("0")).startswith("- Продление: не более 100 ₽")
     assert (await build("90")).startswith("- Текущая оплата: 90 ₽\n- Продление")
+
+
+async def _card_terms(markup: Decimal):  # type: ignore[no-untyped-def]
+    return await build_recurring_terms(
+        texts=_EchoTexts(),
+        policy=recurring_policy({}),
+        user_id=3,
+        plan_id=1,
+        target_subscription_id=None,
+        purchase_type=PurchaseType.NEW,
+        initial_amount=Decimal("93.15"),
+        amount_limit=Decimal("103.50"),
+        currency=Currency.RUB,
+        duration_days=30,
+        locale=Locale.RU,
+        channel=PurchaseChannel.BOT,
+        method_markup_percent=markup,
+    )
+
+
+async def test_terms_carry_method_markup() -> None:
+    terms = await _card_terms(Decimal("3.5"))
+    plain = await _card_terms(Decimal("0"))
+
+    assert terms.method_markup_percent == Decimal("3.5")
+    assert terms.terms_id != plain.terms_id
+
+
+async def test_terms_without_method_markup_read_as_zero() -> None:
+    stored = (await _card_terms(Decimal("0"))).model_dump(mode="json")
+    stored.pop("method_markup_percent")
+
+    assert RecurringTerms.model_validate(stored).method_markup_percent == 0

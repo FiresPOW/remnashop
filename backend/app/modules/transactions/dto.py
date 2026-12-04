@@ -44,6 +44,16 @@ class PriceQuote:
     plan_discount_percent: int = 0
     # the customer's markup, already in base_price
     markup_percent: int = 0
+    # final_price before the payment method's markup: what the plan was paid, credited on a change
+    plan_price: Decimal
+    # base_price with the payment method's markup: the most an auto-renewal may charge,
+    # and the list price the customer sees for that method
+    method_base_price: Decimal
+    # change_credit as the customer sees it next to method_base_price, so their difference
+    # is what's left to pay with the markup in
+    method_change_credit: Decimal
+    # the payment method's, on top of plan_price; 0 for a free order
+    method_markup_percent: Decimal = ZERO_AMOUNT
     # what the unlimited subscription being changed was paid, off base_price
     change_credit: Decimal = ZERO_AMOUNT
     # days a change to a fixed-term plan adds for the unused part of the old one
@@ -96,6 +106,7 @@ class TransactionDto(BaseDto, TimestampMixin):
     discount_source: DiscountSource = DiscountSource.NONE
     plan_discount_percent: int = 0
     markup_percent: int = 0
+    method_markup_percent: Decimal = ZERO_AMOUNT
     final_price: Decimal
     change_credit: Decimal = ZERO_AMOUNT
     anchor_base_price: Decimal
@@ -119,6 +130,11 @@ class TransactionDto(BaseDto, TimestampMixin):
     fulfillment_hold: Optional[FulfillmentHold] = None
     fulfillment_approved: bool = False
     purchase_discount_returned: bool = False
+
+    @property
+    def plan_paid(self) -> Decimal:
+        # the plan's share of the total: a plan-change credit never hands back the method's fee
+        return self.plan_snapshot.price_paid if self.method_markup_percent else self.final_price
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -145,6 +161,7 @@ class CreateTransactionDto:
     discount_source: DiscountSource
     plan_discount_percent: int = 0
     markup_percent: int = 0
+    method_markup_percent: Decimal = ZERO_AMOUNT
     final_price: Decimal
     anchor_base_price: Decimal
     anchor_final_price: Decimal
@@ -213,6 +230,9 @@ class QuoteCheckoutDto:
     plan_id: int
     duration_days: int
     currency: Currency
+    # the payment method the price is for; none: the price before a method is chosen
+    gateway_type: Optional[PaymentGatewayType] = None
+    payment_method: Optional[PaymentMethodKind] = None
     plan_code: Optional[str] = None
     renew_subscription_id: Optional[int] = None
     # a CHANGE quote: the subscription being changed, for its credit

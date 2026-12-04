@@ -8661,6 +8661,55 @@
         "title": "GatewayListResponse",
         "type": "object"
       },
+      "GatewayMarkupListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GatewayMarkupResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "GatewayMarkupListResponse",
+        "type": "object"
+      },
+      "GatewayMarkupResponse": {
+        "properties": {
+          "gateway_type": {
+            "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gateway_type",
+          "method",
+          "percent"
+        ],
+        "title": "GatewayMarkupResponse",
+        "type": "object"
+      },
       "GatewayResponse": {
         "properties": {
           "cabinet_enabled": {
@@ -12564,6 +12613,9 @@
           "GATEWAYS_REORDER",
           "GATEWAYS_RECOMMENDED_SET",
           "GATEWAYS_RECOMMENDED_CLEAR",
+          "GATEWAYS_MARKUPS_VIEW",
+          "GATEWAYS_MARKUPS_SET",
+          "GATEWAYS_MARKUPS_CLEAR",
           "GATEWAYS_TEST",
           "GATEWAYS_TEST_VIEW",
           "PLANS_VIEW",
@@ -14811,6 +14863,26 @@
             "minimum": 0.0,
             "title": "Duration Days",
             "type": "integer"
+          },
+          "gateway_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentGatewayType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan_code": {
             "anyOf": [
@@ -17556,6 +17628,28 @@
         "title": "SetDiscountRequest",
         "type": "object"
       },
+      "SetGatewayMarkupRequest": {
+        "properties": {
+          "percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "required": [
+          "percent"
+        ],
+        "title": "SetGatewayMarkupRequest",
+        "type": "object"
+      },
       "SetMarkupRequest": {
         "properties": {
           "markup_percent": {
@@ -19475,6 +19569,10 @@
             "title": "Markup Percent",
             "type": "integer"
           },
+          "method_markup_percent": {
+            "title": "Method Markup Percent",
+            "type": "string"
+          },
           "payment_method": {
             "anyOf": [
               {
@@ -19571,6 +19669,7 @@
           "discount_source",
           "plan_discount_percent",
           "markup_percent",
+          "method_markup_percent",
           "final_price",
           "change_credit",
           "customer_email",
