@@ -77,7 +77,6 @@ from app.modules.subscriptions.usecases import (
     SyncAllFromPanelUseCase,
     SyncAllToPanelUseCase,
     SyncSubscriptionStatusUseCase,
-    UpdateSubscriptionSquadsUseCase,
     UpdateSubscriptionUseCase,
     WarnOfExpiryDisableUseCase,
 )
@@ -114,7 +113,6 @@ class SubscriptionsProvider(Provider):
         SetSubscriptionEnabledUseCase,
         ChangeSubscriptionPlanUseCase,
         GrantSubscriptionUseCase,
-        UpdateSubscriptionSquadsUseCase,
         DeleteSubscriptionUseCase,
         DeleteUserSubscriptionsUseCase,
         GetAvailableTrialUseCase,

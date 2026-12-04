@@ -440,9 +440,12 @@ class SubscriptionRepository:
         # local row only; UpdateSubscriptionUseCase pushes it to the panel
         row = await self._get_or_raise(data.subscription_id)
 
-        apply_partial_update(row, data, skip=frozenset({"subscription_id", "cleared"}))
+        apply_partial_update(row, data, skip=frozenset({"subscription_id", "cleared", "squads"}))
         for name in data.cleared:
             setattr(row, name, None)
+        if data.squads is not None:
+            row.internal_squads = data.squads.internal_squads
+            row.external_squad = data.squads.external_squad
 
         await self.session.flush()
         await self.session.refresh(row)
@@ -527,7 +530,7 @@ class SubscriptionRepository:
         return self._to_dto(row, entitlements_by_subscription.get(row.id, []))
 
     async def update_squads(self, data: UpdateSubscriptionSquadsDto) -> SubscriptionDto:
-        # local row only; UpdateSubscriptionSquadsUseCase pushes it to the panel
+        # local row only, for a sync with the panel
         row = await self._get_or_raise(data.subscription_id)
         row.internal_squads = data.internal_squads
         row.external_squad = data.external_squad

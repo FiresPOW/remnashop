@@ -21,8 +21,10 @@ from app.modules.subscriptions.credit_segment_repository import CreditSegmentRep
 from app.modules.subscriptions.dto import (
     PushSubscriptionToPanelDto,
     SubscriptionDto,
+    SubscriptionSquadsDto,
     SyncSubscriptionStatusDto,
     SyncToPanelOptionsDto,
+    UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
@@ -34,7 +36,7 @@ from app.modules.subscriptions.usecases import (
     PushSubscriptionToPanelUseCase,
     SyncAllToPanelUseCase,
     SyncSubscriptionStatusUseCase,
-    UpdateSubscriptionSquadsUseCase,
+    UpdateSubscriptionUseCase,
 )
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
@@ -474,14 +476,23 @@ async def test_squad_edit_racing_grace_entry_is_marked_for_the_restore_cron(
         return await real_update_user(request)
 
     monkeypatch.setattr(remnawave_sdk.users, "update_user", grace_enters_meanwhile)
-    use_case = UpdateSubscriptionSquadsUseCase(
-        subscription_repository, user_repository, remnawave_sdk, event_publisher, uow
+    use_case = UpdateSubscriptionUseCase(
+        subscription_repository,
+        user_repository,
+        remnawave_sdk,
+        event_publisher,
+        uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )
 
     await use_case(
         OWNER,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=before.id, internal_squads=[_PLAN_SQUAD], external_squad=None
+        UpdateSubscriptionDto(
+            subscription_id=before.id,
+            squads=SubscriptionSquadsDto(internal_squads=[_PLAN_SQUAD], external_squad=None),
         ),
     )
 
@@ -513,14 +524,23 @@ async def test_reverse_squad_race_grace_ended_during_the_edit_is_marked(
         return await real_get(subscription_id)
 
     monkeypatch.setattr(subscription_repository, "get_by_id_for_update", renewal_lands_meanwhile)
-    use_case = UpdateSubscriptionSquadsUseCase(
-        subscription_repository, user_repository, remnawave_sdk, event_publisher, uow
+    use_case = UpdateSubscriptionUseCase(
+        subscription_repository,
+        user_repository,
+        remnawave_sdk,
+        event_publisher,
+        uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )
 
     await use_case(
         OWNER,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=graced.id, internal_squads=[_PLAN_SQUAD], external_squad=None
+        UpdateSubscriptionDto(
+            subscription_id=graced.id,
+            squads=SubscriptionSquadsDto(internal_squads=[_PLAN_SQUAD], external_squad=None),
         ),
     )
 

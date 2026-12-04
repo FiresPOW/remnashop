@@ -47,6 +47,7 @@ from app.modules.subscriptions.dto import (
     GrantAddOnDto,
     PurchaseSubscriptionDto,
     SubscriptionDto,
+    SubscriptionSquadsDto,
     UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
@@ -61,7 +62,6 @@ from app.modules.subscriptions.usecases import (
     GrantAddOnUseCase,
     PurchaseSubscriptionUseCase,
     SyncSubscriptionStatusUseCase,
-    UpdateSubscriptionSquadsUseCase,
     UpdateSubscriptionUseCase,
 )
 from app.modules.users.dto import UserDto
@@ -1030,12 +1030,21 @@ async def test_squad_edit_in_grace_waits_in_the_row(
         subscription_repository, user_repository, settings_repository, remnawave_store, plan, 95_102
     )
 
-    edited = await UpdateSubscriptionSquadsUseCase(
-        subscription_repository, user_repository, remnawave_sdk, event_publisher, uow
+    edited = await UpdateSubscriptionUseCase(
+        subscription_repository,
+        user_repository,
+        remnawave_sdk,
+        event_publisher,
+        uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )(
         OWNER,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=target.id, internal_squads=[_NEW_PLAN_SQUAD], external_squad=None
+        UpdateSubscriptionDto(
+            subscription_id=target.id,
+            squads=SubscriptionSquadsDto(internal_squads=[_NEW_PLAN_SQUAD], external_squad=None),
         ),
     )
 

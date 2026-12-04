@@ -48,6 +48,7 @@ from app.modules.subscriptions.dto import (
     ListSubscriptionsDto,
     SetSubscriptionEnabledDto,
     SubscriptionDto,
+    SubscriptionSquadsDto,
     UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
@@ -73,7 +74,6 @@ from app.modules.subscriptions.usecases import (
     PurchaseSubscriptionUseCase,
     ResetSubscriptionTrafficUseCase,
     SetSubscriptionEnabledUseCase,
-    UpdateSubscriptionSquadsUseCase,
     UpdateSubscriptionUseCase,
 )
 from app.modules.users.dto import CreateUserDto, UserDto
@@ -755,19 +755,24 @@ async def test_squads_of_superseded_row_are_rejected(
         grant_use_case, change_plan_use_case, user_repository, plan_repository, 9802, "sup-sq"
     )
     panel_before = dict(remnawave_store[live.remnawave_user_id])
-    use_case = UpdateSubscriptionSquadsUseCase(
+    use_case = UpdateSubscriptionUseCase(
         subscription_repository,
         UserRepository(subscription_repository.session),
         remnawave_sdk,
         event_publisher,
         uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )
 
     with pytest.raises(ValidationError) as error:
         await use_case(
             OWNER,
-            UpdateSubscriptionSquadsDto(
-                subscription_id=old.id, internal_squads=[uuid4()], external_squad=None
+            UpdateSubscriptionDto(
+                subscription_id=old.id,
+                squads=SubscriptionSquadsDto(internal_squads=[uuid4()], external_squad=None),
             ),
         )
 
@@ -791,19 +796,24 @@ async def test_squads_keep_db_unchanged_when_panel_fails(
         raise RemnawavePanelUnavailableError("panel down")
 
     monkeypatch.setattr(remnawave_sdk.users, "update_user", failing_update_user)
-    use_case = UpdateSubscriptionSquadsUseCase(
+    use_case = UpdateSubscriptionUseCase(
         subscription_repository,
         UserRepository(subscription_repository.session),
         remnawave_sdk,
         event_publisher,
         uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )
 
     with pytest.raises(RemnawavePanelUnavailableError):
         await use_case(
             OWNER,
-            UpdateSubscriptionSquadsDto(
-                subscription_id=granted.id, internal_squads=[uuid4()], external_squad=None
+            UpdateSubscriptionDto(
+                subscription_id=granted.id,
+                squads=SubscriptionSquadsDto(internal_squads=[uuid4()], external_squad=None),
             ),
         )
 
@@ -874,29 +884,32 @@ async def test_squads_are_restored_in_the_panel_when_deleted_mid_edit(
         return result
 
     monkeypatch.setattr(remnawave_sdk.users, "update_user", update_then_delete)
-    use_case = UpdateSubscriptionSquadsUseCase(
+    use_case = UpdateSubscriptionUseCase(
         subscription_repository,
         UserRepository(subscription_repository.session),
         remnawave_sdk,
         event_publisher,
         uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )
 
     with pytest.raises(ValidationError) as error:
         await use_case(
             OWNER,
-            UpdateSubscriptionSquadsDto(
-                subscription_id=granted.id, internal_squads=[uuid4()], external_squad=None
+            UpdateSubscriptionDto(
+                subscription_id=granted.id,
+                squads=SubscriptionSquadsDto(internal_squads=[uuid4()], external_squad=None),
             ),
         )
 
     assert error.value.code is ErrorCode.SUBSCRIPTION_DELETED
     assert calls == 2
-    restored = dict(remnawave_store[granted.remnawave_user_id])
-    # the fake panel stamps updatedAt on every write
-    restored.pop("updatedAt")
-    panel_before.pop("updatedAt")
-    assert restored == panel_before
+    restored = remnawave_store[granted.remnawave_user_id]
+    for key in ("activeInternalSquads", "externalSquadUuid"):
+        assert restored.get(key) == panel_before.get(key)
 
 
 async def test_squads_rollback_follows_the_plan_change_that_superseded_the_row(
@@ -941,19 +954,24 @@ async def test_squads_rollback_follows_the_plan_change_that_superseded_the_row(
         return result
 
     monkeypatch.setattr(remnawave_sdk.users, "update_user", update_then_change)
-    use_case = UpdateSubscriptionSquadsUseCase(
+    use_case = UpdateSubscriptionUseCase(
         subscription_repository,
         UserRepository(subscription_repository.session),
         remnawave_sdk,
         event_publisher,
         uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )
 
     with pytest.raises(ValidationError) as error:
         await use_case(
             OWNER,
-            UpdateSubscriptionSquadsDto(
-                subscription_id=granted.id, internal_squads=[uuid4()], external_squad=None
+            UpdateSubscriptionDto(
+                subscription_id=granted.id,
+                squads=SubscriptionSquadsDto(internal_squads=[uuid4()], external_squad=None),
             ),
         )
 

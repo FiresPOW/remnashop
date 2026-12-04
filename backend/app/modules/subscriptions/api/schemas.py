@@ -109,6 +109,11 @@ class SubscriptionListStatsResponse(ResponseModel):
     paying_never_connected: int
 
 
+class SubscriptionSquadsRequest(BaseModel):
+    internal_squads: list[UUID] = Field(default_factory=list)
+    external_squad: Optional[UUID] = None
+
+
 class UpdateSubscriptionRequest(BaseModel):
     tag: Optional[str] = Field(
         default=None, max_length=PANEL_TAG_MAX_LENGTH, pattern=PANEL_TAG_PATTERN
@@ -117,15 +122,12 @@ class UpdateSubscriptionRequest(BaseModel):
     device_limit: Optional[int] = Field(default=None, ge=0)
     traffic_limit_strategy: Optional[TrafficLimitStrategy] = None
     expire_at: Optional[datetime] = None
+    # needs SUBSCRIPTIONS_SQUADS_MANAGE too; left out, the squads stay as they are
+    squads: Optional[SubscriptionSquadsRequest] = None
 
 
 class DeletedSubscriptionsResponse(ResponseModel):
     deleted: int
-
-
-class UpdateSubscriptionSquadsRequest(BaseModel):
-    internal_squads: list[UUID] = Field(default_factory=list)
-    external_squad: Optional[UUID] = None
 
 
 class GrantSubscriptionRequest(BaseModel):
