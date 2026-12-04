@@ -1017,7 +1017,8 @@
         "disable": "Payment gateway disabled",
         "settings": "Payment gateway settings changed",
         "reorder": "Payment gateways reordered",
-        "channels": "Payment gateway channels changed"
+        "channels": "Payment gateway channels changed",
+        "recommend": "Recommended payment method changed"
       },
       "LegalDocumentChangedEvent": {
         "update": "Legal document changed",
