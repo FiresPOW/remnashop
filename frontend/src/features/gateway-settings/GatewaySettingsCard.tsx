@@ -106,6 +106,8 @@ export function GatewaySettingsCard({
   // null: as saved
   const [recommendedDraft, setRecommendedDraft] = useState<RecommendedDraft | null>(null);
   const [markupDraft, setMarkupDraft] = useState<Partial<Record<MarkupKey, string>>>({});
+  // null: as saved, on while the gateway has any markup
+  const [markupOnDraft, setMarkupOnDraft] = useState<boolean | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
@@ -187,11 +189,17 @@ export function GatewaySettingsCard({
   const markupEntries = (Object.entries(markupDraft) as [MarkupKey, string][]).filter(([key]) =>
     markupRows.includes(key),
   );
-  const changedMarkups = markupEntries.filter(([key, value]) => {
-    const percent = parseMarkup(value);
-    return percent !== null && percent !== Number(savedMarkup(key) ?? 0);
-  });
-  const markupInvalid = markupEntries.some(([, value]) => parseMarkup(value) === null);
+  const gatewayMarkups = markups?.filter((markup) => markup.gateway_type === gateway.type) ?? [];
+  const markupSavedOn = gatewayMarkups.length > 0;
+  const markupOn = markupOnDraft ?? markupSavedOn;
+  // switched off: every saved row of the gateway is taken off, shown or not
+  const changedMarkups: [MarkupKey, string][] = markupOn
+    ? markupEntries.filter(([key, value]) => {
+        const percent = parseMarkup(value);
+        return percent !== null && percent !== Number(savedMarkup(key) ?? 0);
+      })
+    : gatewayMarkups.map((markup) => [markup.method ?? "ALL", "0"]);
+  const markupInvalid = markupOn && markupEntries.some(([, value]) => parseMarkup(value) === null);
   const dirty =
     (settingsDirty || channelsDirty || recommendedDirty || changedMarkups.length > 0) && !markupInvalid;
   const permissions = usePermissions();
@@ -243,6 +251,7 @@ export function GatewaySettingsCard({
           });
         }
         setMarkupDraft({});
+        setMarkupOnDraft(null);
       }
       if (settingsDirty) {
         onChanged(await updateGatewaySettings(gateway.type, changedValues));
@@ -637,6 +646,8 @@ export function GatewaySettingsCard({
               rows={markupRows}
               value={markupValue}
               onChange={(key, value) => setMarkupDraft((prev) => ({ ...prev, [key]: value }))}
+              on={markupOn}
+              onToggle={(on) => setMarkupOnDraft(on === markupSavedOn ? null : on)}
               disabled={!canSetMarkups}
             />
           )}
