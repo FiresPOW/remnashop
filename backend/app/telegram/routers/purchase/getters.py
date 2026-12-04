@@ -63,6 +63,7 @@ from app.telegram.routers.purchase.handlers import (
     price_key,
     selected_plan,
     selected_price,
+    selected_price_key,
 )
 
 
@@ -72,7 +73,7 @@ def _price(prices: dict[str, str], key: str) -> str:
 
 def _original_price(data: dict[str, Any]) -> str:
     # empty without a discount: the confirm text drops the line
-    base = data.get("base_prices", {}).get(data["price_key"])
+    base = data.get("base_prices", {}).get(selected_price_key(data))
     if base is None or Decimal(base) <= selected_price(data):
         return ""
     return format_price(Decimal(base))
@@ -376,8 +377,8 @@ async def confirm_getter(
         clear_recurring_choice(data)
     if terms is not None:
         data[RECURRING_TERMS_KEY] = terms.model_dump(mode="json")
-        data["prices"][data["price_key"]] = str(terms.initial_amount)
-        data.setdefault("base_prices", {})[data["price_key"]] = str(terms.amount_limit)
+        data["prices"][selected_price_key(data)] = str(terms.initial_amount)
+        data.setdefault("base_prices", {})[selected_price_key(data)] = str(terms.amount_limit)
         if prechecked and not data.get(RECURRING_DECLINED_KEY):
             # the shop starts the box ticked: these terms, until the customer unticks it
             data.setdefault(RECURRING_ACCEPTED_KEY, terms.terms_id)
@@ -412,7 +413,7 @@ async def confirm_getter(
             traffic_limit=traffic_limit,
             device_limit=device_limit,
             period=format_period(runner, data["duration_days"]),
-            price=_price(data["prices"], data["price_key"]),
+            price=_price(data["prices"], selected_price_key(data)),
             is_free=int(selected_price(data) == 0),
             original_price=_original_price(data),
             currency_symbol=Currency(data["currency"]).symbol,

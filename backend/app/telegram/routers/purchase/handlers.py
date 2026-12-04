@@ -105,8 +105,13 @@ def price_key(method: dict[str, Any]) -> str:
     return _stored_method_id(method) or ""
 
 
+def selected_price_key(data: dict[str, Any]) -> str:
+    # a purchase open across the deploy keeps its prices by currency
+    return str(data.get("price_key", data["currency"]))
+
+
 def selected_price(data: dict[str, Any]) -> Decimal:
-    return Decimal(data["prices"][data["price_key"]])
+    return Decimal(data["prices"][selected_price_key(data)])
 
 
 def price_in(duration: CatalogDurationDto, currency: Currency) -> Decimal:

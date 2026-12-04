@@ -59,6 +59,7 @@ from app.telegram.routers.purchase.handlers import (
     plans_for,
     price_in,
     select_duration,
+    selected_price,
     start_purchase_steps,
 )
 from app.telegram.states import MainMenu, Purchase
@@ -970,3 +971,8 @@ async def test_free_order_has_no_method_price() -> None:
 
     assert manager.dialog_data["prices"] == {"": "0"}
     assert checkout_data(manager).expected_price == 0
+
+
+def test_a_dialog_saved_before_method_prices_reads_its_currency_price() -> None:
+    # a purchase open across the deploy kept its prices by currency
+    assert selected_price({"prices": {"RUB": "199"}, "currency": "RUB"}) == Decimal("199")
