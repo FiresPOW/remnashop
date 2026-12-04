@@ -2,7 +2,6 @@ from loguru import logger
 
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
-from app.core.exceptions import PermissionDeniedError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.core.usecase import UseCase
@@ -66,9 +65,8 @@ class SetMatrixPricesUseCase(UseCase[SetMatrixPricesDto, PriceBookDto]):
             (data.addon_overrides, Permission.ADDONS_PRICE_OVERRIDE_MANAGE),
         )
         for edits, permission in needed:
-            if edits and not PermissionPolicy.has_permission(actor, permission):
-                logger.warning(f"Permission denied for actor {actor.log}")
-                raise PermissionDeniedError
+            if edits:
+                PermissionPolicy.require(actor, permission)
 
     async def _apply(self, data: SetMatrixPricesDto) -> None:
         for plan_price in data.plan_base_prices:

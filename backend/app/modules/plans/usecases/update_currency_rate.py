@@ -7,25 +7,31 @@ from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
-from app.modules.pricing.dto import CurrencyRateDto, UpdateCurrencyRateDto
-from app.modules.pricing.events import CurrencyRateChangedEvent
-from app.modules.pricing.repository import PricingRepository
+from app.modules.plans.addon_repository import AddOnRepository
+from app.modules.plans.dto import PriceBookDto
+from app.modules.plans.price_book import build_price_book
+from app.modules.plans.repository import PlanRepository
+from app.modules.pricing import CurrencyRateChangedEvent, PricingRepository, UpdateCurrencyRateDto
 
 
-class UpdateCurrencyRateUseCase(UseCase[UpdateCurrencyRateDto, list[CurrencyRateDto]]):
+class UpdateCurrencyRateUseCase(UseCase[UpdateCurrencyRateDto, PriceBookDto]):
     required_permission = Permission.PRICING_RATES_MANAGE
 
     def __init__(
         self,
         pricing_repository: PricingRepository,
+        plan_repository: PlanRepository,
+        addon_repository: AddOnRepository,
         uow: UnitOfWork,
         event_publisher: EventPublisher,
     ) -> None:
         self._pricing_repository = pricing_repository
+        self._plan_repository = plan_repository
+        self._addon_repository = addon_repository
         self._uow = uow
         self._event_publisher = event_publisher
 
-    async def _execute(self, actor: Actor, data: UpdateCurrencyRateDto) -> list[CurrencyRateDto]:
+    async def _execute(self, actor: Actor, data: UpdateCurrencyRateDto) -> PriceBookDto:
         async with self._uow:
             # under the same lock update_rate takes, so the audited old rate is the replaced one
             await self._pricing_repository.lock_settings()
@@ -44,6 +50,8 @@ class UpdateCurrencyRateUseCase(UseCase[UpdateCurrencyRateDto, list[CurrencyRate
                     new_rate=str(data.rate),
                 )
             )
-            table = await self._pricing_repository.get_rate_table()
         logger.info(f"{actor.log} Updated currency rate for '{data.currency}'")
-        return list(table.rows.values())
+        async with self._uow:
+            return await build_price_book(
+                self._plan_repository, self._addon_repository, self._pricing_repository
+            )

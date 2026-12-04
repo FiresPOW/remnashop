@@ -15,6 +15,7 @@ from app.modules.plans.usecases.set_matrix_prices import SetMatrixPricesUseCase
 from app.modules.plans.usecases.set_plan_durations import SetPlanDurationsUseCase
 from app.modules.plans.usecases.switch_anchor_currency import SwitchAnchorCurrencyUseCase
 from app.modules.plans.usecases.update_addon import UpdateAddOnUseCase
+from app.modules.plans.usecases.update_currency_rate import UpdateCurrencyRateUseCase
 from app.modules.plans.usecases.update_plan import UpdatePlanUseCase
 from app.modules.plans.usecases.update_plan_access import UpdatePlanAccessUseCase
 from app.modules.plans.usecases.update_plan_discount import UpdatePlanDiscountUseCase
@@ -38,6 +39,7 @@ __all__ = [
     "SetPlanDurationsUseCase",
     "SwitchAnchorCurrencyUseCase",
     "UpdateAddOnUseCase",
+    "UpdateCurrencyRateUseCase",
     "UpdatePlanAccessUseCase",
     "UpdatePlanDiscountUseCase",
     "UpdatePlanSquadsUseCase",

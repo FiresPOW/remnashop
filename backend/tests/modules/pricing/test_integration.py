@@ -32,10 +32,9 @@ from app.modules.plans.dto import (
     UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
-from app.modules.plans.usecases import SwitchAnchorCurrencyUseCase
+from app.modules.plans.usecases import SwitchAnchorCurrencyUseCase, UpdateCurrencyRateUseCase
 from app.modules.pricing.dto import UpdateCurrencyRateDto
 from app.modules.pricing.repository import PricingRepository
-from app.modules.pricing.usecases import UpdateCurrencyRateUseCase
 from app.modules.promocodes.availability import PromocodeLivenessCheck
 from app.modules.promocodes.repository import PromocodeRepository
 from app.modules.referrals.repository import ReferralRepository
@@ -126,6 +125,7 @@ async def _rub_catalog_price(
 
 async def test_rate_change_moves_catalog_but_not_existing_order(
     plan_repository: PlanRepository,
+    addon_repository: AddOnRepository,
     pricing_repository: PricingRepository,
     transaction_repository: TransactionRepository,
     subscription_repository: SubscriptionRepository,
@@ -208,7 +208,9 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
     order = await transaction_repository.get_by_id(result.order_id)
     assert order.base_price == Decimal("180")  # 2.00 * 90
 
-    await UpdateCurrencyRateUseCase(pricing_repository, uow, event_publisher)(
+    await UpdateCurrencyRateUseCase(
+        pricing_repository, plan_repository, addon_repository, uow, event_publisher
+    )(
         OWNER,
         UpdateCurrencyRateDto(
             currency=Currency.RUB,

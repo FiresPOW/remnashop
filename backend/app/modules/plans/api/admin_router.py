@@ -71,15 +71,13 @@ from app.modules.plans.usecases import (
     SetPlanDurationsUseCase,
     SwitchAnchorCurrencyUseCase,
     UpdateAddOnUseCase,
+    UpdateCurrencyRateUseCase,
     UpdatePlanAccessUseCase,
     UpdatePlanDiscountUseCase,
     UpdatePlanSquadsUseCase,
     UpdatePlanUseCase,
 )
-from app.modules.pricing import (
-    UpdateCurrencyRateDto,
-    UpdateCurrencyRateUseCase,
-)
+from app.modules.pricing import UpdateCurrencyRateDto
 
 # optional texts an admin can empty by sending null
 _CLEARABLE_FIELDS: Final[frozenset[str]] = frozenset(
@@ -423,10 +421,9 @@ async def update_currency_rate(
     currency: Currency,
     payload: UpdateCurrencyRateRequest,
     use_case: FromDishka[UpdateCurrencyRateUseCase],
-    price_book_use_case: FromDishka[GetPriceBookUseCase],
     actor: Actor = Depends(require_admin),
 ) -> PriceBookResponse:
-    await use_case(
+    book = await use_case(
         actor,
         UpdateCurrencyRateDto(
             currency=currency,
@@ -436,7 +433,6 @@ async def update_currency_rate(
             min_amount=payload.min_amount,
         ),
     )
-    book = await price_book_use_case(actor)
     return PriceBookResponse.model_validate(book, from_attributes=True)
 
 
