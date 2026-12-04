@@ -51,6 +51,25 @@ export function clearRecommendedGateway(): Promise<Gateway[]> {
   return apiDelete<ApiSchema<"GatewayListResponse">>("/gateways/recommended").then((response) => response.items);
 }
 
+export type GatewayMarkup = ApiSchema<"GatewayMarkupResponse">;
+
+export function listGatewayMarkups(signal?: AbortSignal): Promise<GatewayMarkup[]> {
+  return apiGet<ApiSchema<"GatewayMarkupListResponse">>("/gateways/markups", signal).then(
+    (response) => response.items,
+  );
+}
+
+export function setGatewayMarkup(
+  type: PaymentGatewayType,
+  method: PaymentMethodKind | null,
+  percent: number,
+): Promise<GatewayMarkup[]> {
+  return apiPut<ApiSchema<"GatewayMarkupListResponse">, ApiSchema<"SetGatewayMarkupRequest">>(
+    `/gateways/markups/${type}`,
+    { method, percent: String(percent) },
+  ).then((response) => response.items);
+}
+
 export type TestPayment = ApiSchema<"TestPaymentResponse">;
 
 export type TestPaymentStatus = ApiSchema<"TransactionStatus">;
