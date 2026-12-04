@@ -18,6 +18,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
+from app.api.cabinet_build import record_cabinet_build
 from app.api.dependencies.public import get_auth_context, refuse_outside_cabinet
 from app.api.dependencies.rate_limit import global_rate_limit
 from app.api.errors import (
@@ -224,7 +225,7 @@ def get_app(config: AppConfig, frontend_dist: Path = FRONTEND_DIST) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
-        dependencies=[Depends(global_rate_limit)],
+        dependencies=[Depends(global_rate_limit), Depends(record_cabinet_build)],
         generate_unique_id_function=_operation_id,
         responses=GLOBAL_ERROR_RESPONSES,
     )

@@ -4216,6 +4216,35 @@
         "title": "CabinetAuthSettingsResponse",
         "type": "object"
       },
+      "CabinetBuildResponse": {
+        "properties": {
+          "git": {
+            "$ref": "#/components/schemas/GitInfoResponse"
+          },
+          "repository_url": {
+            "title": "Repository Url",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "repository_url",
+          "version",
+          "git"
+        ],
+        "title": "CabinetBuildResponse",
+        "type": "object"
+      },
       "CabinetMethodsResponse": {
         "properties": {
           "allowed_email_domains": {
@@ -19187,6 +19216,16 @@
       },
       "SystemMetadataResponse": {
         "properties": {
+          "cabinet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CabinetBuildResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "git": {
             "$ref": "#/components/schemas/GitInfoResponse"
           },
@@ -19202,7 +19241,8 @@
         "required": [
           "version",
           "repository_url",
-          "git"
+          "git",
+          "cabinet"
         ],
         "title": "SystemMetadataResponse",
         "type": "object"

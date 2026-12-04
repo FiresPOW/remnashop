@@ -27,6 +27,7 @@ REMNAWAVE_MIN_VERSION: Final[Version] = Version("3.0.0")
 REMNAWAVE_MAX_VERSION: Final[Version] = Version("4.0.0")
 
 REPOSITORY: Final[str] = "https://github.com/remnashop/remnashop"
+CABINET_REPOSITORY: Final[str] = "https://github.com/remnashop/cabinet"
 T_ME: Final[str] = "https://t.me/"
 API_V1: Final[str] = "/api/v1"
 BOT_WEBHOOK_PATH: Final[str] = "/telegram"
@@ -99,6 +100,10 @@ DOCS_COOKIE_NAME: Final[str] = "docs_access"
 # Set by the web cabinet's nginx, which overwrites both on every request.
 CABINET_CLIENT_IP_HEADER: Final[str] = "x-cabinet-client-ip"
 CABINET_PROXY_SECRET_HEADER: Final[str] = "x-cabinet-proxy-secret"
+CABINET_VERSION_HEADER: Final[str] = "x-cabinet-version"
+CABINET_COMMIT_HEADER: Final[str] = "x-cabinet-commit"
+CABINET_BRANCH_HEADER: Final[str] = "x-cabinet-branch"
+CABINET_BUILD_TIME_HEADER: Final[str] = "x-cabinet-build-time"
 CABINET_OAUTH_PROVIDERS: Final[frozenset[OAuthProvider]] = frozenset(
     {OAuthProvider.TELEGRAM, OAuthProvider.GOOGLE, OAuthProvider.YANDEX}
 )

@@ -1336,6 +1336,14 @@ export interface components {
             /** Yandex Enabled */
             yandex_enabled: boolean;
         };
+        /** CabinetBuildResponse */
+        CabinetBuildResponse: {
+            git: components["schemas"]["GitInfoResponse"];
+            /** Repository Url */
+            repository_url: string;
+            /** Version */
+            version: string | null;
+        };
         /** CabinetMethodsResponse */
         CabinetMethodsResponse: {
             /** Allowed Email Domains */
@@ -5848,6 +5856,7 @@ export interface components {
         };
         /** SystemMetadataResponse */
         SystemMetadataResponse: {
+            cabinet: components["schemas"]["CabinetBuildResponse"] | null;
             git: components["schemas"]["GitInfoResponse"];
             /** Repository Url */
             repository_url: string;

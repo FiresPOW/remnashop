@@ -2739,10 +2739,12 @@
   },
   "buildInfo": {
     "title": "Build info",
-    "version": "Current version",
     "branch": "Branch",
     "commit": "Commit",
     "commitDate": "Commit date",
+    "shop": "Remnashop",
+    "cabinet": "Cabinet",
+    "cabinetVersionUnknown": "Version unknown",
     "newCommits_one": "{{count}} new commit",
     "newCommits_other": "{{count}} new commits",
     "githubButton": "GitHub",
