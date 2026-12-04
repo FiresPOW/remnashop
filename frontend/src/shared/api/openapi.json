@@ -8745,6 +8745,38 @@
         "title": "GatewayMarkupListResponse",
         "type": "object"
       },
+      "GatewayMarkupRequest": {
+        "properties": {
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "required": [
+          "percent"
+        ],
+        "title": "GatewayMarkupRequest",
+        "type": "object"
+      },
       "GatewayMarkupResponse": {
         "properties": {
           "gateway_type": {
@@ -17743,26 +17775,20 @@
         "title": "SetDiscountRequest",
         "type": "object"
       },
-      "SetGatewayMarkupRequest": {
+      "SetGatewayMarkupsRequest": {
         "properties": {
-          "percent": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 500.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Percent"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GatewayMarkupRequest"
+            },
+            "title": "Items",
+            "type": "array"
           }
         },
         "required": [
-          "percent"
+          "items"
         ],
-        "title": "SetGatewayMarkupRequest",
+        "title": "SetGatewayMarkupsRequest",
         "type": "object"
       },
       "SetMarkupRequest": {
@@ -19260,6 +19286,32 @@
         ],
         "title": "SubscriptionSort",
         "type": "string"
+      },
+      "SubscriptionSquadsRequest": {
+        "properties": {
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
+          "internal_squads": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Internal Squads",
+            "type": "array"
+          }
+        },
+        "title": "SubscriptionSquadsRequest",
+        "type": "object"
       },
       "SubscriptionStatus": {
         "enum": [
@@ -22696,6 +22748,16 @@
             ],
             "title": "Expire At"
           },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tag": {
             "anyOf": [
               {
@@ -22733,32 +22795,6 @@
           }
         },
         "title": "UpdateSubscriptionRequest",
-        "type": "object"
-      },
-      "UpdateSubscriptionSquadsRequest": {
-        "properties": {
-          "external_squad": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Squad"
-          },
-          "internal_squads": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Internal Squads",
-            "type": "array"
-          }
-        },
-        "title": "UpdateSubscriptionSquadsRequest",
         "type": "object"
       },
       "UpdateTranslationRequest": {

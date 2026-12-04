@@ -1,4 +1,5 @@
 from decimal import Decimal
+from typing import Optional
 
 import pytest
 
@@ -7,11 +8,12 @@ from app.core.enums import Locale, PaymentGatewayType, PaymentMethodKind, Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PermissionDeniedError, ValidationError
 from app.core.ports import EventPublisher
+from app.core.security.permissions import Permission
 from app.modules.gateways.dto import (
-    ClearMarkupDto,
+    GatewayMarkupDto,
     ReorderGatewaysDto,
     SetGatewayActiveDto,
-    SetMarkupDto,
+    SetGatewayMarkupsDto,
     SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
@@ -19,13 +21,12 @@ from app.modules.gateways.dto import (
 from app.modules.gateways.events import GatewayChangedEvent
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.gateways.usecases import (
-    ClearMarkupUseCase,
     ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
     ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
-    SetMarkupUseCase,
+    SetGatewayMarkupsUseCase,
     SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
@@ -410,23 +411,27 @@ async def test_recommend_and_clear_publish_events(
     ]
 
 
-def _set_markup(
+def _set_markups(
     repository: GatewayRepository, uow: UnitOfWork, publisher: EventPublisher
-) -> SetMarkupUseCase:
-    return SetMarkupUseCase(repository, publisher, uow)
+) -> SetGatewayMarkupsUseCase:
+    return SetGatewayMarkupsUseCase(repository, publisher, uow)
 
 
-async def test_set_markup_writes_and_publishes(
+def _markups(
+    gateway_type: PaymentGatewayType, *markups: tuple[Optional[PaymentMethodKind], str]
+) -> SetGatewayMarkupsDto:
+    return SetGatewayMarkupsDto(
+        gateway_type=gateway_type,
+        markups=[GatewayMarkupDto(method=method, percent=Decimal(p)) for method, p in markups],
+    )
+
+
+async def test_set_markups_writes_and_publishes(
     gateway_repository: GatewayRepository, uow: UnitOfWork
 ) -> None:
     publisher = RecordingEventPublisher()
-    markups = await _set_markup(gateway_repository, uow, publisher)(
-        OWNER,
-        SetMarkupDto(
-            gateway_type=PaymentGatewayType.YOOKASSA,
-            method=PaymentMethodKind.BANK_CARD,
-            percent=Decimal("3.5"),
-        ),
+    markups = await _set_markups(gateway_repository, uow, publisher)(
+        OWNER, _markups(PaymentGatewayType.YOOKASSA, (PaymentMethodKind.BANK_CARD, "3.5"))
     )
 
     assert [(m.gateway_type, m.method, m.percent) for m in markups] == [
@@ -441,48 +446,73 @@ async def test_set_markup_writes_and_publishes(
     assert event.percent == "3.5"
 
 
-async def test_clear_markup_deletes_and_publishes(
+async def test_set_markups_takes_off_what_is_left_out_and_keeps_other_gateways(
     gateway_repository: GatewayRepository, uow: UnitOfWork
 ) -> None:
-    await _set_markup(gateway_repository, uow, RecordingEventPublisher())(
-        OWNER, SetMarkupDto(gateway_type=PaymentGatewayType.PLATEGA, percent=Decimal("2"))
+    use_case = _set_markups(gateway_repository, uow, RecordingEventPublisher())
+    await use_case(OWNER, _markups(PaymentGatewayType.PLATEGA, (None, "2")))
+    await use_case(
+        OWNER,
+        _markups(
+            PaymentGatewayType.YOOKASSA,
+            (PaymentMethodKind.BANK_CARD, "1"),
+            (PaymentMethodKind.SBP, "2"),
+        ),
     )
     publisher = RecordingEventPublisher()
 
-    markups = await ClearMarkupUseCase(gateway_repository, publisher, uow)(
-        OWNER, ClearMarkupDto(gateway_type=PaymentGatewayType.PLATEGA)
+    markups = await _set_markups(gateway_repository, uow, publisher)(
+        OWNER, _markups(PaymentGatewayType.YOOKASSA, (PaymentMethodKind.SBP, "2"))
     )
 
-    assert markups == []
-    event = publisher.events[-1]
-    assert isinstance(event, GatewayChangedEvent)
-    assert (event.action, event.percent) == ("markup", None)
+    assert {(m.gateway_type, m.method) for m in markups} == {
+        (PaymentGatewayType.PLATEGA, None),
+        (PaymentGatewayType.YOOKASSA, PaymentMethodKind.SBP),
+    }
+    # the unchanged row is not recorded again
+    assert [(e.method, e.percent) for e in publisher.events] == [  # type: ignore[attr-defined]
+        (PaymentMethodKind.BANK_CARD, None)
+    ]
+
+
+async def test_set_markups_needs_the_clear_permission_to_take_one_off(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    await _set_markups(gateway_repository, uow, RecordingEventPublisher())(
+        OWNER, _markups(PaymentGatewayType.PLATEGA, (None, "2"))
+    )
+    admin = UserDto(
+        name="admin",
+        role=Role.ADMIN,
+        language=Locale.EN,
+        permission_revokes=[Permission.GATEWAYS_MARKUPS_CLEAR.value],
+    )
+
+    with pytest.raises(PermissionDeniedError):
+        await _set_markups(gateway_repository, uow, RecordingEventPublisher())(
+            admin, _markups(PaymentGatewayType.PLATEGA)
+        )
+
+    assert len(await gateway_repository.list_markups()) == 1
 
 
 @pytest.mark.parametrize(
     "percent", [Decimal("0"), Decimal("500.01"), Decimal("-1"), Decimal("1.005")]
 )
-async def test_set_markup_rejects_out_of_range(
+async def test_set_markups_rejects_out_of_range(
     gateway_repository: GatewayRepository, uow: UnitOfWork, percent: Decimal
 ) -> None:
-    use_case = _set_markup(gateway_repository, uow, RecordingEventPublisher())
+    use_case = _set_markups(gateway_repository, uow, RecordingEventPublisher())
     with pytest.raises(ValidationError) as error:
-        await use_case(
-            OWNER, SetMarkupDto(gateway_type=PaymentGatewayType.PLATEGA, percent=percent)
-        )
+        await use_case(OWNER, _markups(PaymentGatewayType.PLATEGA, (None, str(percent))))
     assert error.value.code is ErrorCode.MARKUP_PERCENT_INVALID
 
 
-async def test_set_markup_ignores_method_for_other_gateway(
+async def test_set_markups_ignores_method_for_other_gateway(
     gateway_repository: GatewayRepository, uow: UnitOfWork
 ) -> None:
-    markups = await _set_markup(gateway_repository, uow, RecordingEventPublisher())(
-        OWNER,
-        SetMarkupDto(
-            gateway_type=PaymentGatewayType.PLATEGA,
-            method=PaymentMethodKind.SBP,
-            percent=Decimal("1"),
-        ),
+    markups = await _set_markups(gateway_repository, uow, RecordingEventPublisher())(
+        OWNER, _markups(PaymentGatewayType.PLATEGA, (PaymentMethodKind.SBP, "1"))
     )
 
     assert [(m.gateway_type, m.method) for m in markups] == [(PaymentGatewayType.PLATEGA, None)]

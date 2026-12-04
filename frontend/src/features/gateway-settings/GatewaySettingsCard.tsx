@@ -8,7 +8,7 @@ import {
   createTestPayment,
   getTestPaymentStatus,
   setGatewayActive,
-  setGatewayMarkup,
+  setGatewayMarkups,
   setRecommendedGateway,
   updateGatewayChannels,
   updateGatewaySettings,
@@ -242,14 +242,15 @@ export function GatewaySettingsCard({
         setRecommendedDraft(null);
       }
       if (changedMarkups.length > 0) {
-        // one request per row: each saved row leaves the draft at once, so a failure keeps only the rest
-        for (const [key, value] of changedMarkups) {
-          onMarkupsChanged(await setGatewayMarkup(gateway.type, key === "ALL" ? null : key, parseMarkup(value) ?? 0));
-          setMarkupDraft((prev) => {
-            const { [key]: _, ...rest } = prev;
-            return rest;
-          });
-        }
+        // the saved rows with the changes on top; 0 takes a row off
+        const percents = new Map<MarkupKey, number>(
+          gatewayMarkups.map((markup) => [markup.method ?? "ALL", Number(markup.percent)]),
+        );
+        for (const [key, value] of changedMarkups) percents.set(key, parseMarkup(value) ?? 0);
+        const items = [...percents]
+          .filter(([, percent]) => percent > 0)
+          .map(([key, percent]) => ({ method: key === "ALL" ? null : key, percent: String(percent) }));
+        onMarkupsChanged(await setGatewayMarkups(gateway.type, { items }));
         setMarkupDraft({});
         setMarkupOnDraft(null);
       }

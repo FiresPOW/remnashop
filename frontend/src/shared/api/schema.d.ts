@@ -2657,6 +2657,12 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** GatewayMarkupRequest */
+        GatewayMarkupRequest: {
+            method?: components["schemas"]["PaymentMethodKind"] | null;
+            /** Percent */
+            percent: number | string;
+        };
         /** GatewayMarkupResponse */
         GatewayMarkupResponse: {
             gateway_type: components["schemas"]["PaymentGatewayType"];
@@ -5424,10 +5430,10 @@ export interface components {
             /** Purchase Discount */
             purchase_discount?: number | null;
         };
-        /** SetGatewayMarkupRequest */
-        SetGatewayMarkupRequest: {
-            /** Percent */
-            percent: number | string;
+        /** SetGatewayMarkupsRequest */
+        SetGatewayMarkupsRequest: {
+            /** Items */
+            items: components["schemas"]["GatewayMarkupRequest"][];
         };
         /** SetMarkupRequest */
         SetMarkupRequest: {
@@ -5859,6 +5865,13 @@ export interface components {
          * @enum {string}
          */
         SubscriptionSort: "created_at" | "expire_at";
+        /** SubscriptionSquadsRequest */
+        SubscriptionSquadsRequest: {
+            /** External Squad */
+            external_squad?: string | null;
+            /** Internal Squads */
+            internal_squads?: string[];
+        };
         /**
          * SubscriptionStatus
          * @enum {string}
@@ -6657,18 +6670,12 @@ export interface components {
             device_limit?: number | null;
             /** Expire At */
             expire_at?: string | null;
+            squads?: components["schemas"]["SubscriptionSquadsRequest"] | null;
             /** Tag */
             tag?: string | null;
             /** Traffic Limit */
             traffic_limit?: number | null;
             traffic_limit_strategy?: components["schemas"]["TrafficLimitStrategy"] | null;
-        };
-        /** UpdateSubscriptionSquadsRequest */
-        UpdateSubscriptionSquadsRequest: {
-            /** External Squad */
-            external_squad?: string | null;
-            /** Internal Squads */
-            internal_squads?: string[];
         };
         /** UpdateTranslationRequest */
         UpdateTranslationRequest: {
