@@ -4,10 +4,12 @@ from dataclasses import dataclass
 from enum import auto
 from typing import Final, Literal
 
+from loguru import logger
+
 from app.core.actor import Actor
 from app.core.enums import Role, UpperStrEnum
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ValidationError
+from app.core.exceptions import PermissionDeniedError, ValidationError
 
 
 class Permission(UpperStrEnum):
@@ -804,3 +806,9 @@ class PermissionPolicy:
         if permission is Permission.PUBLIC:
             return True
         return permission in PermissionPolicy.effective_permissions(actor)
+
+    @staticmethod
+    def require(actor: Actor, permission: "Permission") -> None:
+        if not PermissionPolicy.has_permission(actor, permission):
+            logger.warning(f"Permission denied for actor {actor.log}")
+            raise PermissionDeniedError
