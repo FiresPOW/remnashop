@@ -1,3 +1,4 @@
+from app.modules.gateways.usecases.clear_markup import ClearMarkupUseCase
 from app.modules.gateways.usecases.clear_recommended_gateway import (
     ClearRecommendedGatewayUseCase,
 )
@@ -11,6 +12,7 @@ from app.modules.gateways.usecases.update_gateway_channels import UpdateGatewayC
 from app.modules.gateways.usecases.update_gateway_settings import UpdateGatewaySettingsUseCase
 
 __all__ = [
+    "ClearMarkupUseCase",
     "ClearRecommendedGatewayUseCase",
     "ListGatewaysUseCase",
     "ListMarkupsUseCase",

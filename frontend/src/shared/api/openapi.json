@@ -12614,7 +12614,8 @@
           "GATEWAYS_RECOMMENDED_SET",
           "GATEWAYS_RECOMMENDED_CLEAR",
           "GATEWAYS_MARKUPS_VIEW",
-          "GATEWAYS_MARKUPS_UPDATE",
+          "GATEWAYS_MARKUPS_SET",
+          "GATEWAYS_MARKUPS_CLEAR",
           "GATEWAYS_TEST",
           "GATEWAYS_TEST_VIEW",
           "PLANS_VIEW",
@@ -17629,21 +17630,11 @@
       },
       "SetGatewayMarkupRequest": {
         "properties": {
-          "method": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PaymentMethodKind"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "percent": {
             "anyOf": [
               {
+                "exclusiveMinimum": 0.0,
                 "maximum": 500.0,
-                "minimum": 0.0,
                 "type": "number"
               },
               {

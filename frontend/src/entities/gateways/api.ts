@@ -59,15 +59,20 @@ export function listGatewayMarkups(signal?: AbortSignal): Promise<GatewayMarkup[
   );
 }
 
+// method null: the gateway as a whole; percent 0 takes the markup off
 export function setGatewayMarkup(
   type: PaymentGatewayType,
   method: PaymentMethodKind | null,
   percent: number,
 ): Promise<GatewayMarkup[]> {
-  return apiPut<ApiSchema<"GatewayMarkupListResponse">, ApiSchema<"SetGatewayMarkupRequest">>(
-    `/gateways/markups/${type}`,
-    { method, percent: String(percent) },
-  ).then((response) => response.items);
+  const path = method === null ? `/gateways/markups/${type}` : `/gateways/markups/${type}/${method}`;
+  const request =
+    percent === 0
+      ? apiDelete<ApiSchema<"GatewayMarkupListResponse">>(path)
+      : apiPut<ApiSchema<"GatewayMarkupListResponse">, ApiSchema<"SetGatewayMarkupRequest">>(path, {
+          percent: String(percent),
+        });
+  return request.then((response) => response.items);
 }
 
 export type TestPayment = ApiSchema<"TestPaymentResponse">;

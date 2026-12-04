@@ -8,6 +8,7 @@ from app.core.error_codes import ErrorCode
 from app.core.exceptions import PermissionDeniedError, ValidationError
 from app.core.ports import EventPublisher
 from app.modules.gateways.dto import (
+    ClearMarkupDto,
     ReorderGatewaysDto,
     SetGatewayActiveDto,
     SetMarkupDto,
@@ -18,6 +19,7 @@ from app.modules.gateways.dto import (
 from app.modules.gateways.events import GatewayChangedEvent
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.gateways.usecases import (
+    ClearMarkupUseCase,
     ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
     ListMarkupsUseCase,
@@ -439,21 +441,27 @@ async def test_set_markup_writes_and_publishes(
     assert event.percent == "3.5"
 
 
-async def test_set_markup_zero_deletes(
+async def test_clear_markup_deletes_and_publishes(
     gateway_repository: GatewayRepository, uow: UnitOfWork
 ) -> None:
-    use_case = _set_markup(gateway_repository, uow, RecordingEventPublisher())
-    await use_case(
+    await _set_markup(gateway_repository, uow, RecordingEventPublisher())(
         OWNER, SetMarkupDto(gateway_type=PaymentGatewayType.PLATEGA, percent=Decimal("2"))
     )
-    markups = await use_case(
-        OWNER, SetMarkupDto(gateway_type=PaymentGatewayType.PLATEGA, percent=Decimal("0"))
+    publisher = RecordingEventPublisher()
+
+    markups = await ClearMarkupUseCase(gateway_repository, publisher, uow)(
+        OWNER, ClearMarkupDto(gateway_type=PaymentGatewayType.PLATEGA)
     )
 
     assert markups == []
+    event = publisher.events[-1]
+    assert isinstance(event, GatewayChangedEvent)
+    assert (event.action, event.percent) == ("markup", None)
 
 
-@pytest.mark.parametrize("percent", [Decimal("500.01"), Decimal("-1"), Decimal("1.005")])
+@pytest.mark.parametrize(
+    "percent", [Decimal("0"), Decimal("500.01"), Decimal("-1"), Decimal("1.005")]
+)
 async def test_set_markup_rejects_out_of_range(
     gateway_repository: GatewayRepository, uow: UnitOfWork, percent: Decimal
 ) -> None:

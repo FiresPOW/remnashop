@@ -177,15 +177,26 @@ export function GatewaySettingsCard({
     const saved = savedMarkup(key);
     return markupDraft[key] ?? (saved === undefined ? "" : String(Number(saved)));
   };
-  const changedMarkups = (Object.entries(markupDraft) as [MarkupKey, string][]).filter(([key, value]) => {
+  // YooKassa's rows as the form has them now; any other gateway is one row
+  const markupRowsShown = current("payment_methods")
+    .split(",")
+    .filter((value): value is MarkupKey => value === "ALL" || PAYMENT_METHOD_KINDS.includes(value as PaymentMethodKind));
+  const markupRows: MarkupKey[] =
+    gateway.type === "YOOKASSA" && markupRowsShown.length > 0 ? markupRowsShown : ["ALL"];
+  // a row taken off the list since it was typed into is not saved
+  const markupEntries = (Object.entries(markupDraft) as [MarkupKey, string][]).filter(([key]) =>
+    markupRows.includes(key),
+  );
+  const changedMarkups = markupEntries.filter(([key, value]) => {
     const percent = parseMarkup(value);
     return percent !== null && percent !== Number(savedMarkup(key) ?? 0);
   });
-  const markupInvalid = Object.values(markupDraft).some((value) => parseMarkup(value) === null);
+  const markupInvalid = markupEntries.some(([, value]) => parseMarkup(value) === null);
   const dirty =
     (settingsDirty || channelsDirty || recommendedDirty || changedMarkups.length > 0) && !markupInvalid;
   const permissions = usePermissions();
-  const canSetMarkups = permissions.includes("GATEWAYS_MARKUPS_UPDATE");
+  const canSetMarkups =
+    permissions.includes("GATEWAYS_MARKUPS_SET") && permissions.includes("GATEWAYS_MARKUPS_CLEAR");
   const canRecommend =
     permissions.includes("GATEWAYS_RECOMMENDED_SET") && permissions.includes("GATEWAYS_RECOMMENDED_CLEAR");
   const canUpdate = permissions.includes("GATEWAYS_UPDATE");
@@ -223,11 +234,14 @@ export function GatewaySettingsCard({
         setRecommendedDraft(null);
       }
       if (changedMarkups.length > 0) {
-        let latest: GatewayMarkup[] = [];
+        // one request per row: each saved row leaves the draft at once, so a failure keeps only the rest
         for (const [key, value] of changedMarkups) {
-          latest = await setGatewayMarkup(gateway.type, key === "ALL" ? null : key, parseMarkup(value) ?? 0);
+          onMarkupsChanged(await setGatewayMarkup(gateway.type, key === "ALL" ? null : key, parseMarkup(value) ?? 0));
+          setMarkupDraft((prev) => {
+            const { [key]: _, ...rest } = prev;
+            return rest;
+          });
         }
-        onMarkupsChanged(latest);
         setMarkupDraft({});
       }
       if (settingsDirty) {
@@ -620,11 +634,7 @@ export function GatewaySettingsCard({
           {markups !== null && (
             <MarkupFields
               gatewayType={gateway.type}
-              rows={
-                gateway.type === "YOOKASSA" && recommendableMethods.length > 0
-                  ? recommendableMethods.map((method) => method ?? "ALL")
-                  : ["ALL"]
-              }
+              rows={markupRows}
               value={markupValue}
               onChange={(key, value) => setMarkupDraft((prev) => ({ ...prev, [key]: value }))}
               disabled={!canSetMarkups}

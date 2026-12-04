@@ -20,7 +20,7 @@ _PERCENT_STEP: Final[Decimal] = Decimal("0.01")
 
 
 class SetMarkupUseCase(UseCase[SetMarkupDto, list[PaymentMethodMarkupDto]]):
-    required_permission = Permission.GATEWAYS_MARKUPS_UPDATE
+    required_permission = Permission.GATEWAYS_MARKUPS_SET
 
     def __init__(
         self,
@@ -34,17 +34,14 @@ class SetMarkupUseCase(UseCase[SetMarkupDto, list[PaymentMethodMarkupDto]]):
 
     async def _execute(self, actor: Actor, data: SetMarkupDto) -> list[PaymentMethodMarkupDto]:
         percent = data.percent
-        if not 0 <= percent <= MAX_MARKUP_PERCENT or percent != percent.quantize(_PERCENT_STEP):
+        if not 0 < percent <= MAX_MARKUP_PERCENT or percent != percent.quantize(_PERCENT_STEP):
             raise ValidationError(
-                f"Markup must be 0..{MAX_MARKUP_PERCENT} with at most two decimals",
+                f"Markup must be 0.01..{MAX_MARKUP_PERCENT} with at most two decimals",
                 code=ErrorCode.MARKUP_PERCENT_INVALID,
             )
         method = markup_method(data.gateway_type, data.method)
         async with self._uow:
-            if percent:
-                await self._gateway_repository.set_markup(data.gateway_type, method, percent)
-            else:
-                await self._gateway_repository.delete_markup(data.gateway_type, method)
+            await self._gateway_repository.set_markup(data.gateway_type, method, percent)
             await self._event_publisher.publish(
                 GatewayChangedEvent(
                     actor=actor,

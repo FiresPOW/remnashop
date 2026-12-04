@@ -42,8 +42,13 @@ class PaymentMethodMarkupDto(BaseDto):
 class SetMarkupDto:
     gateway_type: PaymentGatewayType
     method: Optional[PaymentMethodKind] = None
-    # 0 removes the markup
     percent: Decimal
+
+
+@dataclass(frozen=True, kw_only=True)
+class ClearMarkupDto:
+    gateway_type: PaymentGatewayType
+    method: Optional[PaymentMethodKind] = None
 
 
 @dataclass(frozen=True, kw_only=True)
