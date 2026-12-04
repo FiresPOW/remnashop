@@ -1,5 +1,4 @@
 import logging
-import sys
 from pathlib import Path
 
 import pytest
@@ -8,6 +7,7 @@ from loguru import logger
 import app.core.logger as logger_module
 from app.core.config import AppConfig
 from app.core.logger import InterceptHandler, redact_exception, setup_logger
+from tests.fakes.log_sink import restore_stderr_sink
 
 
 def test_intercept_handler_masks_bot_token_in_url() -> None:
@@ -63,8 +63,7 @@ def test_each_process_writes_its_own_log_file(
         setup_logger(config.model_copy(update={"log": log_config}), "api")
         logger.info("x")
     finally:
-        logger.remove()
-        logger.add(sys.stderr)
+        restore_stderr_sink()
         logging.getLogger().handlers = root_handlers
 
     assert [p.name for p in tmp_path.iterdir()] == ["remnashop-api.log"]
