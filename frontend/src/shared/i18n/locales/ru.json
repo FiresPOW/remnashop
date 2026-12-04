@@ -2827,10 +2827,12 @@
   },
   "buildInfo": {
     "title": "О сборке",
-    "version": "Текущая версия",
     "branch": "Ветка",
     "commit": "Коммит",
     "commitDate": "Дата коммита",
+    "shop": "Remnashop",
+    "cabinet": "Cabinet",
+    "cabinetVersionUnknown": "Версия неизвестна",
     "newCommits_one": "{{count}} новый коммит",
     "newCommits_few": "{{count}} новых коммита",
     "newCommits_many": "{{count}} новых коммитов",
