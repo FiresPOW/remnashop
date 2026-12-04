@@ -1,6 +1,6 @@
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable
 from decimal import Decimal
-from typing import Any, Final, Optional, TypeAlias
+from typing import Any, Final, Optional, Protocol
 
 from aiogram.types import CallbackQuery, Message
 from aiogram_dialog import Data, DialogManager, ShowMode, StartMode
@@ -93,7 +93,20 @@ def checkout_error_key(error: AppError) -> str:
     return _ERROR_KEYS.get(error.code, "ntf-purchase.failed")
 
 
-Quoter: TypeAlias = Callable[[int, Currency], Awaitable[PriceQuote]]
+class Quoter(Protocol):
+    # without a method: the price before one is chosen, no method markup in it
+    def __call__(
+        self, days: int, currency: Currency, method: Optional[PaymentMethodDto] = None
+    ) -> Awaitable[PriceQuote]: ...
+
+
+def price_key(method: dict[str, Any]) -> str:
+    """A method row's key in the stored prices; a free order's row has none."""
+    return _stored_method_id(method) or ""
+
+
+def selected_price(data: dict[str, Any]) -> Decimal:
+    return Decimal(data["prices"][data["price_key"]])
 
 
 def price_in(duration: CatalogDurationDto, currency: Currency) -> Decimal:
@@ -127,7 +140,9 @@ def checkout_quoter(
 ) -> Quoter:
     """What checkout would charge for the selected plan, discounts applied."""
 
-    async def quote(days: int, currency: Currency) -> PriceQuote:
+    async def quote(
+        days: int, currency: Currency, method: Optional[PaymentMethodDto] = None
+    ) -> PriceQuote:
         query = catalog_query(manager)
         return await quote_checkout(
             user,
@@ -140,6 +155,8 @@ def checkout_quoter(
                 change_subscription_id=selected_subscription_id(manager)
                 if manager.dialog_data.get("purchase_type") == PurchaseType.CHANGE.value
                 else None,
+                gateway_type=method.gateway_type if method else None,
+                payment_method=method.method if method else None,
             ),
         )
 
@@ -257,7 +274,7 @@ def checkout_data(manager: DialogManager) -> CreateCheckoutDto:
         customer_email=data.get(CUSTOMER_EMAIL_KEY),
         plan_code=data.get(PLAN_CODE_KEY),
         replaces_order_id=data.get(ORDER_ID_KEY),
-        expected_price=Decimal(data["prices"][data["currency"]]),
+        expected_price=selected_price(data),
         recurring_consent=bool(data.get(RECURRING_ACCEPTED_KEY)),
         recurring_terms_id=data.get(RECURRING_ACCEPTED_KEY),
         consent_event_id=data.get(RECURRING_EVENT_KEY),
@@ -316,6 +333,7 @@ def _store_method(dialog_data: dict[str, Any], method: dict[str, Any]) -> None:
     dialog_data["payment_method"] = method.get("payment_method")
     dialog_data["method_name_key"] = method.get("name_key")
     dialog_data["currency"] = method["currency"]
+    dialog_data["price_key"] = price_key(method)
     dialog_data["requires_email"] = method.get("requires_email", False)
     dialog_data["recurring_available"] = method.get("recurring_available", False)
     dialog_data["recurring_required"] = method.get("recurring_required", False)
@@ -350,12 +368,12 @@ async def select_duration(
         free = anchor.final_price == 0
         if not free and not methods:
             return "ntf-purchase.no-methods"
+        # each method's own price: the payment method's markup differs between them
         quotes = (
-            {catalog.anchor_currency: anchor}
+            {"": anchor}
             if free
             else {
-                currency: await quote(days, currency)
-                for currency in dict.fromkeys(method.currency for method in methods)
+                _method_id(method): await quote(days, method.currency, method) for method in methods
             }
         )
     except AppError:
@@ -366,7 +384,7 @@ async def select_duration(
             for m in methods
             if not (
                 m.recurring_required
-                and quotes[m.currency].final_price > 0
+                and quotes[_method_id(m)].final_price > 0
                 and (plan.is_trial or days <= 0)
             )
         ]
@@ -382,8 +400,10 @@ async def select_duration(
     data["plan_icon_fallback"] = plan.icon_emoji_fallback
     # what checkout charges, and the price before discounts beside it: a plan
     # change's credit comes off first and isn't a discount
-    data["prices"] = {c.value: str(q.final_price) for c, q in quotes.items()}
-    data["base_prices"] = {c.value: str(q.base_price - q.change_credit) for c, q in quotes.items()}
+    data["prices"] = {key: str(q.final_price) for key, q in quotes.items()}
+    data["base_prices"] = {
+        key: str(q.method_base_price - q.method_change_credit) for key, q in quotes.items()
+    }
     # the same discount whatever the currency
     data["discount_percent"] = first.discount_percent
     data["discount_source"] = first.discount_source.value
@@ -625,7 +645,7 @@ async def on_confirm(
     if (
         data.get("recurring_required")
         and not data.get(RECURRING_ACCEPTED_KEY)
-        and Decimal(data["prices"][data["currency"]]) > 0
+        and selected_price(data) > 0
     ):
         await answer_notice(callback, runner.get("ntf-recurring.consent-required"))
         return

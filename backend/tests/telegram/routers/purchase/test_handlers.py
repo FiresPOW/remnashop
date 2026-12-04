@@ -104,7 +104,11 @@ def _manager(start_data: object = None, dialog_data: Optional[dict] = None) -> A
 def _quote(final: str = "199", base: str = "199", credit: str = "0") -> AsyncMock:
     return AsyncMock(
         return_value=MagicMock(
-            final_price=Decimal(final), base_price=Decimal(base), change_credit=Decimal(credit)
+            final_price=Decimal(final),
+            base_price=Decimal(base),
+            change_credit=Decimal(credit),
+            method_base_price=Decimal(base),
+            method_change_credit=Decimal(credit),
         )
     )
 
@@ -442,7 +446,8 @@ def _confirm_data(purchase_type: str) -> dict:
         "duration_days": 30,
         "currency": "RUB",
         "gateway_type": "YOOKASSA",
-        "prices": {"RUB": "199"},
+        "prices": {"YOOKASSA": "199"},
+        "price_key": "YOOKASSA",
     }
 
 
@@ -828,8 +833,8 @@ async def test_duration_stores_the_price_checkout_will_charge() -> None:
 
     await select_duration(manager, catalog_dto, 30, [_RUB_METHOD], _quote("159.2", "199"))
 
-    assert manager.dialog_data["prices"] == {"RUB": "159.2"}
-    assert manager.dialog_data["base_prices"] == {"RUB": "199"}
+    assert manager.dialog_data["prices"] == {"YOOKASSA": "159.2"}
+    assert manager.dialog_data["base_prices"] == {"YOOKASSA": "199"}
 
 
 async def test_a_change_credit_is_not_shown_as_a_discount() -> None:
@@ -839,7 +844,7 @@ async def test_a_change_credit_is_not_shown_as_a_discount() -> None:
 
     await select_duration(manager, catalog_dto, 30, [_RUB_METHOD], _quote("2000", "5000", "3000"))
 
-    assert manager.dialog_data["base_prices"] == {"RUB": "2000"}
+    assert manager.dialog_data["base_prices"] == {"YOOKASSA": "2000"}
 
 
 async def test_a_refused_quote_answers_an_alert() -> None:
@@ -904,7 +909,7 @@ async def test_the_chosen_yookassa_method_reaches_the_checkout() -> None:
     manager = _manager(dialog_data={"plan_id": 10})
     catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
     await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _ALL_METHOD], _quote())
-    manager.dialog_data.update(purchase_type="NEW", duration_days=30, prices={"RUB": "199"})
+    manager.dialog_data.update(purchase_type="NEW", duration_days=30)
     manager.dialog_data[PAYMENT_URL_KEY] = "https://pay/all"
 
     manager.item_id = "YOOKASSA.SBP"
@@ -918,3 +923,50 @@ async def test_the_chosen_yookassa_method_reaches_the_checkout() -> None:
     await on_method_selected(MagicMock(), MagicMock(), manager)
 
     assert checkout_data(manager).payment_method is None
+
+
+_CARD_METHOD = PaymentMethodDto(
+    gateway_type=PaymentGatewayType.YOOKASSA,
+    currency=Currency.RUB,
+    name="Card",
+    method=PaymentMethodKind.BANK_CARD,
+)
+
+
+async def test_method_buttons_carry_their_own_price() -> None:
+    manager = _manager(dialog_data={"plan_id": 10, "purchase_type": "NEW"})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+
+    async def quote(
+        days: int, currency: Currency, method: Optional[PaymentMethodDto] = None
+    ) -> MagicMock:
+        price = Decimal("205.97") if method is _CARD_METHOD else Decimal("199")
+        return MagicMock(
+            final_price=price,
+            change_credit=Decimal(0),
+            method_base_price=price,
+            method_change_credit=Decimal(0),
+        )
+
+    await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _CARD_METHOD], quote)
+
+    assert manager.dialog_data["prices"] == {
+        "YOOKASSA.SBP": "199",
+        "YOOKASSA.BANK_CARD": "205.97",
+    }
+    manager.item_id = "YOOKASSA.BANK_CARD"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+    assert checkout_data(manager).expected_price == Decimal("205.97")
+    manager.item_id = "YOOKASSA.SBP"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+    assert checkout_data(manager).expected_price == Decimal("199")
+
+
+async def test_free_order_has_no_method_price() -> None:
+    manager = _manager(dialog_data={"plan_id": 10, "purchase_type": "NEW"})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+
+    await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _CARD_METHOD], _quote("0"))
+
+    assert manager.dialog_data["prices"] == {"": "0"}
+    assert checkout_data(manager).expected_price == 0

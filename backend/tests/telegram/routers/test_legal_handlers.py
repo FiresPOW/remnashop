@@ -268,7 +268,8 @@ async def test_confirm_window_shows_terms_notice_only_with_documents(locale: Loc
     manager.dialog_data = {
         "plan_id": 10,
         "purchase_type": "NEW",
-        "prices": {"USD": "2.5"},
+        "prices": {"CRYPTOMUS": "2.5"},
+        "price_key": "CRYPTOMUS",
         "plan_name": "Plan",
         "duration_days": 30,
         "currency": "USD",
