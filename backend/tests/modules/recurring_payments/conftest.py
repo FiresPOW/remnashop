@@ -228,6 +228,7 @@ async def case(
         gateway_repository,
         uow,
         ShippedRecurringTermsTexts(),
+        pricing_repository,
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as http:
         poller = RecurringPoller(

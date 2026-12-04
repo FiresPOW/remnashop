@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from loguru import logger
 
+from app.core.constants import ZERO_AMOUNT
 from app.core.db.uow import UnitOfWork
 from app.core.enums import (
     Currency,
@@ -26,6 +27,7 @@ from app.modules.subscriptions import PlanSnapshot, SubscriptionDto, Subscriptio
 from app.modules.transactions import (
     CheckoutPricer,
     CreateTransactionDto,
+    PriceQuote,
     TransactionDto,
     TransactionRepository,
     YooKassaGateway,
@@ -96,13 +98,17 @@ class RecurringReservation:
                 plan, user = await self._pricer.load_purchasable_plan(
                     user.id, source.plan_snapshot.plan_id, None, subscription.id
                 )
+                agreed = await self._recurring.consent_terms(mandate.consent_id)
             user = await self._pricer.drop_dead_promocode_discounts(user)
+            # the payment method's markup as agreed, not as the shop has it now
+            agreed_markup = agreed.method_markup_percent if agreed else ZERO_AMOUNT
             # A one-shot discount is reserved by interactive checkouts, never by a timer.
             quote = await self._pricer.quote(
                 plan,
                 source.duration_days,
                 Currency.RUB,
                 user.model_copy(update={"purchase_discount": 0}),
+                method_markup_percent=agreed_markup,
             )
         except AppError:
             async with self._uow:
@@ -114,7 +120,8 @@ class RecurringReservation:
         async with self._uow:
             current = await self._recurring.get(subscription.id, for_update=True)
             terms = await self._reservation_terms(current, source, subscription.id)
-            if terms is None or current is None:
+            # consented again since the quote: the next tick prices it with the new terms
+            if terms is None or current is None or terms.method_markup_percent != agreed_markup:
                 return
             shop = await self._settings.get_shop_settings()
             customer_email = shop.payment_email or user.email or source.customer_email
@@ -126,13 +133,11 @@ class RecurringReservation:
             now = datetime_now()
             new_snapshot = PlanSnapshot.from_plan(
                 plan,
-                price_paid=quote.final_price,
+                price_paid=quote.plan_price,
                 currency=Currency.RUB,
                 duration_days=source.duration_days,
             )
-            if not await self._valid_renewal(
-                source, subscription, new_snapshot, quote.final_price, terms
-            ):
+            if not await self._valid_renewal(source, subscription, new_snapshot, quote, terms):
                 return
             if not await self._cycle_due(current, subscription.expire_at, terms, quote.final_price):
                 return
@@ -152,6 +157,7 @@ class RecurringReservation:
                     discount_source=quote.discount_source,
                     plan_discount_percent=quote.plan_discount_percent,
                     markup_percent=quote.markup_percent,
+                    method_markup_percent=quote.method_markup_percent,
                     final_price=quote.final_price,
                     anchor_base_price=quote.anchor_base_price,
                     anchor_final_price=quote.anchor_final_price,
@@ -221,7 +227,7 @@ class RecurringReservation:
         source: TransactionDto,
         subscription: SubscriptionDto,
         new_snapshot: PlanSnapshot,
-        price: Decimal,
+        quote: PriceQuote,
         terms: RecurringTerms,
     ) -> bool:
         now = datetime_now()
@@ -242,7 +248,13 @@ class RecurringReservation:
         ):
             await self._lifecycle.close_for_plan_change(subscription.id)
             return False
-        if price <= 0 or price > source.base_price:
+        # the plan's part is held to what was first paid for, the payment method's markup to
+        # the agreed limit
+        if (
+            quote.final_price <= 0
+            or quote.plan_price > source.base_price
+            or quote.final_price > terms.amount_limit
+        ):
             await self._lifecycle.pause(subscription.id, RecurringReason.PRICE_CHANGED)
             return False
         return True

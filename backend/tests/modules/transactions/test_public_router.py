@@ -525,7 +525,9 @@ async def test_checkout_records_the_exact_terms_the_customer_accepted(
     assert response.status_code == 201
     order = await session.get(Transaction, response.json()["order_id"])
     recorded = await session.get(RecurringConsent, order.recurring_consent_id)
-    assert recorded.terms == terms
+    # the payment method's markup is kept for the renewals, never shown to the customer
+    assert "method_markup_percent" not in terms
+    assert {k: v for k, v in recorded.terms.items() if k != "method_markup_percent"} == terms
     assert recorded.user_id == order.user_id
     assert recorded.accepted_at is not None and recorded.revoked_at is None
     assert recorded.ip_address == "127.0.0.1"
