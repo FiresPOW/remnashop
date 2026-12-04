@@ -145,7 +145,13 @@ export function BuildInfoBadge({ mobile = false }: { mobile?: boolean }) {
         onContextMenu={(event) => event.preventDefault()}
         className={mobile ? MOBILE_NAV_ROW_CLASSNAME : SIDEBAR_PILL_CLASSNAME}
       >
-        <Info className="size-4 shrink-0" />
+        <span className="relative flex shrink-0">
+          <Info className="size-4" />
+          {/* the cabinet's update: its version is only in the dialog */}
+          {cabinetVersionUpdate && (
+            <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" />
+          )}
+        </span>
         <span className={`${labelClass} font-mono`}>{currentVersion}</span>
         {update && (
           <span
