@@ -96,6 +96,8 @@ async def quote_checkout(
             plan_code=payload.plan_code,
             renew_subscription_id=payload.renew_subscription_id,
             change_subscription_id=payload.change_subscription_id,
+            gateway_type=payload.gateway_type,
+            payment_method=payload.payment_method,
         ),
     )
     return CheckoutQuoteResponse(

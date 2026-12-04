@@ -4540,6 +4540,8 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /** Duration Days */
             duration_days: number;
+            gateway_type?: components["schemas"]["PaymentGatewayType"] | null;
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Code */
             plan_code?: string | null;
             /** Plan Id */
@@ -5980,6 +5982,8 @@ export interface components {
             is_test: boolean;
             /** Markup Percent */
             markup_percent: number;
+            /** Method Markup Percent */
+            method_markup_percent: string;
             payment_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Discount Percent */
             plan_discount_percent: number;

@@ -4110,6 +4110,7 @@
       "changeCredit": "зачёт {{amount}}",
       "planDiscount": "Скидка {{percent}}% · план",
       "markup": "Наценка +{{percent}}%",
+      "methodMarkup": "Наценка способа оплаты +{{percent}}%",
       "customerEmail": "Почта для чека",
       "idempotencyKey": "Ключ идемпотентности",
       "createdAt": "Создана",

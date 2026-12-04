@@ -102,6 +102,7 @@ class TransactionDto(BaseDto, TimestampMixin):
     discount_source: DiscountSource = DiscountSource.NONE
     plan_discount_percent: int = 0
     markup_percent: int = 0
+    method_markup_percent: Decimal = ZERO_AMOUNT
     final_price: Decimal
     change_credit: Decimal = ZERO_AMOUNT
     anchor_base_price: Decimal
@@ -151,6 +152,7 @@ class CreateTransactionDto:
     discount_source: DiscountSource
     plan_discount_percent: int = 0
     markup_percent: int = 0
+    method_markup_percent: Decimal = ZERO_AMOUNT
     final_price: Decimal
     anchor_base_price: Decimal
     anchor_final_price: Decimal
@@ -219,6 +221,9 @@ class QuoteCheckoutDto:
     plan_id: int
     duration_days: int
     currency: Currency
+    # the payment method the price is for; none: the price before a method is chosen
+    gateway_type: Optional[PaymentGatewayType] = None
+    payment_method: Optional[PaymentMethodKind] = None
     plan_code: Optional[str] = None
     renew_subscription_id: Optional[int] = None
     # a CHANGE quote: the subscription being changed, for its credit

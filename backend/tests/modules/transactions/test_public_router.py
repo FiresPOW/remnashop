@@ -38,6 +38,7 @@ from app.modules.plans.dto import (
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.subscriptions.dto import CreateSubscriptionDto, PlanSnapshot
+from app.modules.transactions.api.schemas import CheckoutQuoteResponse
 from app.modules.transactions.gateways.base import PaymentHttpClient
 from app.modules.users.dto import CreateUserDto, UpdateUserDto
 from app.modules.users.repository import UserRepository
@@ -680,3 +681,7 @@ async def test_checkout_methods_split_yookassa_only_when_asked(
 
     items = [i for i in response.json()["items"] if i["gateway_type"] == "YOOKASSA"]
     assert [i["method"] for i in items] == methods
+
+
+def test_quote_response_hides_every_markup() -> None:
+    assert not [name for name in CheckoutQuoteResponse.model_fields if "markup" in name]

@@ -14863,6 +14863,26 @@
             "title": "Duration Days",
             "type": "integer"
           },
+          "gateway_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentGatewayType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_code": {
             "anyOf": [
               {
@@ -19558,6 +19578,10 @@
             "title": "Markup Percent",
             "type": "integer"
           },
+          "method_markup_percent": {
+            "title": "Method Markup Percent",
+            "type": "string"
+          },
           "payment_method": {
             "anyOf": [
               {
@@ -19654,6 +19678,7 @@
           "discount_source",
           "plan_discount_percent",
           "markup_percent",
+          "method_markup_percent",
           "final_price",
           "change_credit",
           "customer_email",

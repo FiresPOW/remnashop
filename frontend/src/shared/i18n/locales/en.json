@@ -4000,6 +4000,7 @@
       "changeCredit": "credit {{amount}}",
       "planDiscount": "{{percent}}% off · plan",
       "markup": "+{{percent}}% markup",
+      "methodMarkup": "+{{percent}}% payment method markup",
       "customerEmail": "Receipt email",
       "idempotencyKey": "Idempotency key",
       "createdAt": "Created at",

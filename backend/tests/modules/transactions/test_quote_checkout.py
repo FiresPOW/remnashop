@@ -12,6 +12,7 @@ from app.core.enums import (
     Currency,
     DiscountSource,
     PaymentGatewayType,
+    PaymentMethodKind,
     PlanAvailability,
     PlanType,
 )
@@ -82,6 +83,7 @@ def pricer(
         SubscriptionRepository(plan_repository.session),
         SettingsRepository(plan_repository.session),
         make_change_credit_calculator(plan_repository.session, remnawave_sdk),
+        GatewayRepository(plan_repository.session),
     )
 
 
@@ -411,3 +413,38 @@ async def test_quote_of_a_fixed_term_change_shows_the_credit_days(
 
     assert quote.change_credit_days in expected
     assert quote.final_price == Decimal("500.00")
+
+
+async def test_quote_with_method_includes_markup(
+    quote_use_case: QuoteCheckoutUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    async with uow:
+        await gateway_repository.set_markup(
+            PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("3.5")
+        )
+    data = QuoteCheckoutDto(plan_id=plan.id, duration_days=30, currency=Currency.RUB)
+
+    plain = await quote_use_case(actor, data)
+    card = await quote_use_case(
+        actor,
+        replace(
+            data,
+            gateway_type=PaymentGatewayType.YOOKASSA,
+            payment_method=PaymentMethodKind.BANK_CARD,
+        ),
+    )
+    sbp = await quote_use_case(
+        actor,
+        replace(
+            data, gateway_type=PaymentGatewayType.YOOKASSA, payment_method=PaymentMethodKind.SBP
+        ),
+    )
+
+    assert plain.method_markup_percent == 0
+    assert sbp.final_price == plain.final_price
+    assert card.final_price > plain.final_price
+    assert card.plan_price == plain.final_price
