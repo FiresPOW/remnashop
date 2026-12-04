@@ -3798,6 +3798,11 @@ export interface components {
             asks_email: boolean;
             currency: components["schemas"]["Currency"];
             gateway_type: components["schemas"]["PaymentGatewayType"];
+            /**
+             * Is Recommended
+             * @default false
+             */
+            is_recommended: boolean;
             method: components["schemas"]["PaymentMethodKind"] | null;
             /** Name */
             name: string;

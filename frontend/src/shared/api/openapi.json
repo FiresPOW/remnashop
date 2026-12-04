@@ -12258,6 +12258,11 @@
           "gateway_type": {
             "$ref": "#/components/schemas/PaymentGatewayType"
           },
+          "is_recommended": {
+            "default": false,
+            "title": "Is Recommended",
+            "type": "boolean"
+          },
           "method": {
             "anyOf": [
               {
@@ -12295,7 +12300,8 @@
           "requires_email",
           "asks_email",
           "recurring_available",
-          "recurring_required"
+          "recurring_required",
+          "is_recommended"
         ],
         "title": "PaymentMethodResponse",
         "type": "object"

@@ -379,3 +379,19 @@ async def test_confirm_shows_a_premium_emoji_in_the_method_name() -> None:
     )
 
     assert '<tg-emoji emoji-id="5425004029442798024">💳</tg-emoji>СБП' in data["window_text"]
+
+
+async def test_method_getter_passes_is_recommended() -> None:
+    # a method saved before the flag existed has no key at all
+    priced = {
+        **_PRICED,
+        "methods": [
+            {"gateway_type": "YOOKASSA", "currency": "RUB", "is_recommended": True},
+            {"gateway_type": "TELEGRAM_STARS", "currency": "XTR"},
+        ],
+    }
+    data = await method_getter.__dishka_orig_func__(
+        _manager(priced), list_active_plans=AsyncMock(return_value=_CATALOG), i18n=_i18n()
+    )
+
+    assert [m["is_recommended"] for m in data["methods"]] == [True, False]

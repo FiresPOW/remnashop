@@ -265,6 +265,7 @@ class PaymentMethodResponse(ResponseModel):
     asks_email: bool
     recurring_available: bool = False
     recurring_required: bool = False
+    is_recommended: bool = False
 
 
 class PaymentMethodListResponse(ResponseModel):
