@@ -287,6 +287,31 @@ async def test_quote_returns_the_price_breakdown(
     assert (await client.post(f"{API_V1}/checkout/quote", json=body)).status_code == 401
 
 
+async def test_quote_for_a_method_folds_its_markup_into_the_list_price(
+    client: httpx.AsyncClient,
+    plan: PlanDto,
+    auth_headers: dict[str, str],
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+) -> None:
+    async with uow:
+        await gateway_repository.set_markup(PaymentGatewayType.YOOKASSA, None, Decimal("10"))
+    body = {"plan_id": plan.id, "duration_days": 30, "currency": "RUB"}
+
+    plain = (await client.post(f"{API_V1}/checkout/quote", json=body, headers=auth_headers)).json()
+    marked = (
+        await client.post(
+            f"{API_V1}/checkout/quote",
+            json={**body, "gateway_type": "YOOKASSA"},
+            headers=auth_headers,
+        )
+    ).json()
+
+    assert Decimal(marked["final_price"]) > Decimal(plain["final_price"])
+    assert Decimal(marked["base_price"]) > Decimal(plain["base_price"])
+    assert marked["discount_percent"] == plain["discount_percent"] == 0
+
+
 async def _customer_headers(
     user_repository: UserRepository,
     session_repository: SessionRepository,

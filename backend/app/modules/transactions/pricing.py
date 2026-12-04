@@ -82,6 +82,7 @@ def quote_price(
     # the payment method's fee comes last: it's what the gateway takes, not part of the plan's price
     method_markup_percent = method_markup_percent if plan_price else ZERO_AMOUNT
     final_price = apply_markup(plan_price, rate, method_markup_percent)
+    method_base_price = apply_markup(base_price, rate, method_markup_percent)
 
     return PriceQuote(
         base_price=base_price,
@@ -96,6 +97,9 @@ def quote_price(
         change_credit=change_credit,
         markup_percent=user.markup_percent if base_price else 0,
         plan_price=plan_price,
-        method_base_price=apply_markup(base_price, rate, method_markup_percent),
+        method_base_price=method_base_price,
+        method_change_credit=method_base_price - apply_markup(payable, rate, method_markup_percent)
+        if method_markup_percent
+        else change_credit,
         method_markup_percent=method_markup_percent,
     )

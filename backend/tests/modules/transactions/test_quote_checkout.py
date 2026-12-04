@@ -448,3 +448,6 @@ async def test_quote_with_method_includes_markup(
     assert sbp.final_price == plain.final_price
     assert card.final_price > plain.final_price
     assert card.plan_price == plain.final_price
+    assert (
+        card.method_base_price - card.method_change_credit > plain.base_price - plain.change_credit
+    )

@@ -100,9 +100,10 @@ async def quote_checkout(
             payment_method=payload.payment_method,
         ),
     )
+    # the payment method's markup is inside the list price and credit, never a line of its own
     return CheckoutQuoteResponse(
-        base_price=quote.base_price,
-        change_credit=quote.change_credit,
+        base_price=quote.method_base_price,
+        change_credit=quote.method_change_credit,
         change_credit_days=quote.change_credit_days,
         plan_discount_percent=quote.plan_discount_percent,
         discount_percent=quote.discount_percent,

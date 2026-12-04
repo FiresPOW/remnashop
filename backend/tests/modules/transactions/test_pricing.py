@@ -534,3 +534,33 @@ def test_quote_price_without_method_markup_unchanged() -> None:
     assert quote.final_price == quote.plan_price == Decimal("200")
     assert quote.method_base_price == quote.base_price
     assert quote.method_markup_percent == 0
+
+
+def test_quote_price_method_markup_receipt_adds_up_with_a_credit() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("200")),
+        30,
+        Currency.USD,
+        _user(),
+        _rates(),
+        change_credit=Decimal("100"),
+        method_markup_percent=Decimal("3.5"),
+    )
+
+    # the customer's receipt carries the markup inside its list price and credit
+    assert quote.method_base_price == Decimal("207.00")
+    assert quote.final_price == Decimal("103.50")
+    assert quote.method_base_price - quote.method_change_credit == quote.final_price
+
+
+def test_quote_price_without_method_markup_keeps_the_credit() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("200")),
+        30,
+        Currency.USD,
+        _user(),
+        _rates(),
+        change_credit=Decimal("300"),
+    )
+
+    assert quote.method_change_credit == quote.change_credit == Decimal("300")
