@@ -1,5 +1,4 @@
 from dataclasses import dataclass, field
-from decimal import Decimal
 from typing import ClassVar, Literal, Optional
 
 from app.core.enums import PaymentGatewayType, PaymentMethodKind
@@ -15,4 +14,5 @@ class GatewayChangedEvent(ActorEvent):
     changed_fields: list[str] = field(default_factory=list)
     is_active: Optional[bool] = None
     method: Optional[PaymentMethodKind] = None
-    percent: Optional[Decimal] = None
+    # a string: the outbox payload is JSON
+    percent: Optional[str] = None

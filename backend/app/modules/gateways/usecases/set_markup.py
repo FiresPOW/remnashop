@@ -51,7 +51,7 @@ class SetMarkupUseCase(UseCase[SetMarkupDto, list[PaymentMethodMarkupDto]]):
                     action="markup",
                     gateway_type=data.gateway_type,
                     method=method,
-                    percent=percent,
+                    percent=str(percent),
                 )
             )
             markups = await self._gateway_repository.list_markups()

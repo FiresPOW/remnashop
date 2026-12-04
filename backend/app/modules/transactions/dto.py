@@ -131,6 +131,11 @@ class TransactionDto(BaseDto, TimestampMixin):
     fulfillment_approved: bool = False
     purchase_discount_returned: bool = False
 
+    @property
+    def plan_paid(self) -> Decimal:
+        # the plan's share of the total: a plan-change credit never hands back the method's fee
+        return self.plan_snapshot.price_paid if self.method_markup_percent else self.final_price
+
 
 @dataclass(frozen=True, kw_only=True)
 class TransactionWithUserDto:

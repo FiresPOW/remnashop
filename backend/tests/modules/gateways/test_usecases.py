@@ -435,7 +435,8 @@ async def test_set_markup_writes_and_publishes(
     assert isinstance(event, GatewayChangedEvent)
     assert event.action == "markup"
     assert event.method is PaymentMethodKind.BANK_CARD
-    assert event.percent == Decimal("3.5")
+    # a JSONB payload has no Decimal
+    assert event.percent == "3.5"
 
 
 async def test_set_markup_zero_deletes(
