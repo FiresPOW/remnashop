@@ -48,6 +48,10 @@ export function GatewaysSettingsList() {
                 gateway={gateway}
                 fields={entry?.fields ?? []}
                 webhookUrl={entry?.webhook_url ?? null}
+                recommendedElsewhere={
+                  state.data.gateways.find((other) => other.is_recommended && other.type !== gateway.type)?.type ?? null
+                }
+                onListChanged={(gateways) => setData({ ...state.data, gateways })}
                 onChanged={(updated) =>
                   setData({
                     ...state.data,

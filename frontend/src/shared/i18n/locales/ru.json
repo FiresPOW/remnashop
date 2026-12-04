@@ -1823,6 +1823,11 @@
       "testPaymentTelegram": "Тестовый платёж (Telegram)",
       "testPaymentCabinet": "Тестовый платёж (Веб-кабинет)",
       "testPaymentMethod": "Способ для теста",
+      "recommended": "Рекомендуемый способ",
+      "recommendedHint": "Кнопка выделяется в боте, в кабинете — пометка «Рекомендованный». Один на магазин.",
+      "recommendedMethod": "Какой способ рекомендовать",
+      "recommendedReplaces": "Сейчас рекомендован {{name}}. Он будет заменён.",
+      "recommendedMethodGone": "Этого способа больше нет в списке, поэтому ничего не выделяется.",
       "testPaymentCreating": "Создание…",
       "testPaymentPaid": "Тестовый платёж прошёл.",
       "testPaymentStatus": {

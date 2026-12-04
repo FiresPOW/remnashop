@@ -1739,6 +1739,11 @@
       "testPaymentTelegram": "Test payment (Telegram)",
       "testPaymentCabinet": "Test payment (Web cabinet)",
       "testPaymentMethod": "Method to test",
+      "recommended": "Recommended method",
+      "recommendedHint": "Highlighted in the bot and marked “Recommended” in the cabinet. One per shop.",
+      "recommendedMethod": "Method to recommend",
+      "recommendedReplaces": "{{name}} is recommended now. It will be replaced.",
+      "recommendedMethodGone": "This method is no longer offered, so nothing is highlighted.",
       "testPaymentCreating": "Creating…",
       "testPaymentPaid": "Test payment received.",
       "testPaymentStatus": {
