@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
@@ -162,3 +164,35 @@ async def test_clear_recommended_resets_all(gateway_repository: GatewayRepositor
     gateways = await gateway_repository.get_all()
     assert not any(g.is_recommended for g in gateways)
     assert all(g.recommended_method is None for g in gateways)
+
+
+async def test_markup_upsert_and_find(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_markup(
+        PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("3.5")
+    )
+    await gateway_repository.set_markup(
+        PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("4")
+    )
+
+    assert await gateway_repository.find_markup_percent(
+        PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD
+    ) == Decimal("4.00")
+    assert await gateway_repository.find_markup_percent(PaymentGatewayType.YOOKASSA, None) == 0
+
+
+async def test_markup_null_method_is_unique(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_markup(PaymentGatewayType.PLATEGA, None, Decimal("1"))
+    await gateway_repository.set_markup(PaymentGatewayType.PLATEGA, None, Decimal("2.25"))
+
+    markups = await gateway_repository.list_markups()
+
+    assert [(m.gateway_type, m.method, m.percent) for m in markups] == [
+        (PaymentGatewayType.PLATEGA, None, Decimal("2.25"))
+    ]
+
+
+async def test_markup_delete(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_markup(PaymentGatewayType.PLATEGA, None, Decimal("1"))
+    await gateway_repository.delete_markup(PaymentGatewayType.PLATEGA, None)
+
+    assert await gateway_repository.find_markup_percent(PaymentGatewayType.PLATEGA, None) == 0
