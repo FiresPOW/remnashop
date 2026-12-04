@@ -529,9 +529,11 @@ export function GatewaySettingsCard({
                 onChange={(on) =>
                   setRecommended({
                     on,
-                    method: recommendableMethods.includes(recommended.method)
-                      ? recommended.method
-                      : (recommendableMethods[0] ?? null),
+                    // switched on afresh: the shop's first row, not the full page
+                    method:
+                      gateway.is_recommended && recommendableMethods.includes(gateway.recommended_method)
+                        ? gateway.recommended_method
+                        : (recommendableMethods[0] ?? null),
                   })
                 }
                 disabled={!canRecommend}
