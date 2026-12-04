@@ -466,3 +466,71 @@ def test_change_credit_comes_off_the_marked_up_price() -> None:
 
     assert quote.base_price == Decimal("5500")
     assert quote.final_price == Decimal("2500")
+
+
+def test_quote_price_method_markup_after_discounts() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("200")),
+        30,
+        Currency.USD,
+        _user(personal_discount=10),
+        _rates(),
+        method_markup_percent=Decimal("3.5"),
+    )
+
+    assert quote.plan_price == Decimal("180.00")
+    assert quote.final_price == Decimal("186.30")
+    assert quote.method_base_price == Decimal("207.00")
+    assert quote.method_markup_percent == Decimal("3.5")
+    # the plan's price and its discounts stay as they were
+    assert quote.base_price == Decimal("200")
+    assert quote.anchor_final_price == Decimal("186.30")
+
+
+def test_quote_price_method_markup_rounds_to_the_currency() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("199")),
+        30,
+        Currency.USD,
+        _user(),
+        _rates(),
+        method_markup_percent=Decimal("3.5"),
+    )
+
+    assert quote.final_price == Decimal("205.97")
+
+
+def test_quote_price_method_markup_keeps_free() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("200")),
+        30,
+        Currency.USD,
+        _user(personal_discount=100),
+        _rates(),
+        method_markup_percent=Decimal("3.5"),
+    )
+
+    assert quote.final_price == 0
+    assert quote.method_markup_percent == 0
+
+
+def test_quote_price_method_markup_stars_integer() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("100"), overrides={Currency.XTR: Decimal("100")}),
+        30,
+        Currency.XTR,
+        _user(),
+        _rates(),
+        method_markup_percent=Decimal("3.5"),
+    )
+
+    assert quote.final_price == quote.final_price.to_integral_value()
+    assert quote.final_price > quote.plan_price
+
+
+def test_quote_price_without_method_markup_unchanged() -> None:
+    quote = quote_price(_plan(base_price=Decimal("200")), 30, Currency.USD, _user(), _rates())
+
+    assert quote.final_price == quote.plan_price == Decimal("200")
+    assert quote.method_base_price == quote.base_price
+    assert quote.method_markup_percent == 0

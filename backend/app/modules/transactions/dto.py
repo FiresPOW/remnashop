@@ -44,6 +44,12 @@ class PriceQuote:
     plan_discount_percent: int = 0
     # the customer's markup, already in base_price
     markup_percent: int = 0
+    # final_price before the payment method's markup: what the plan was paid, credited on a change
+    plan_price: Decimal
+    # base_price with the payment method's markup: the most an auto-renewal may charge
+    method_base_price: Decimal
+    # the payment method's, on top of plan_price; 0 for a free order
+    method_markup_percent: Decimal = ZERO_AMOUNT
     # what the unlimited subscription being changed was paid, off base_price
     change_credit: Decimal = ZERO_AMOUNT
     # days a change to a fixed-term plan adds for the unused part of the old one

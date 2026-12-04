@@ -61,6 +61,7 @@ def quote_price(
     rates: CurrencyRateTable,
     *,
     change_credit: Decimal = ZERO_AMOUNT,
+    method_markup_percent: Decimal = ZERO_AMOUNT,
 ) -> PriceQuote:
     rate = rates.for_currency(currency)
     base_price = apply_markup(
@@ -77,7 +78,10 @@ def quote_price(
         discount_percent, discount_source, discount_promocode_id = _effective_discount(user)
 
     # applied one after the other: -20% and -10% make -28%, never past 100%
-    final_price = apply_discounts(payable, rate, plan_discount_percent, discount_percent)
+    plan_price = apply_discounts(payable, rate, plan_discount_percent, discount_percent)
+    # the payment method's fee comes last: it's what the gateway takes, not part of the plan's price
+    method_markup_percent = method_markup_percent if plan_price else ZERO_AMOUNT
+    final_price = apply_markup(plan_price, rate, method_markup_percent)
 
     return PriceQuote(
         base_price=base_price,
@@ -91,4 +95,7 @@ def quote_price(
         plan_discount_percent=plan_discount_percent,
         change_credit=change_credit,
         markup_percent=user.markup_percent if base_price else 0,
+        plan_price=plan_price,
+        method_base_price=apply_markup(base_price, rate, method_markup_percent),
+        method_markup_percent=method_markup_percent,
     )
