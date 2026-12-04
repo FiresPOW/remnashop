@@ -48,13 +48,16 @@ export function GatewaysSettingsList() {
                 gateway={gateway}
                 fields={entry?.fields ?? []}
                 webhookUrl={entry?.webhook_url ?? null}
+                recommendedElsewhere={
+                  state.data.gateways.find((other) => other.is_recommended && other.type !== gateway.type)?.type ?? null
+                }
+                onListChanged={(gateways) => setData((prev) => ({ ...prev, gateways }))}
+                // from the latest list: one Save can replace the whole list first
                 onChanged={(updated) =>
-                  setData({
-                    ...state.data,
-                    gateways: state.data.gateways.map((existing) =>
-                      existing.type === updated.type ? updated : existing,
-                    ),
-                  })
+                  setData((prev) => ({
+                    ...prev,
+                    gateways: prev.gateways.map((existing) => (existing.type === updated.type ? updated : existing)),
+                  }))
                 }
               />
             );

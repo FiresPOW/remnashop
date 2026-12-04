@@ -72,6 +72,7 @@ class PaymentMethodDto:
     asks_email: bool = True
     recurring_available: bool = False
     recurring_required: bool = False
+    is_recommended: bool = False
 
 
 class TransactionDto(BaseDto, TimestampMixin):

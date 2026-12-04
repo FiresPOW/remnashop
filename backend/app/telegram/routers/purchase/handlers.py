@@ -404,6 +404,7 @@ async def select_duration(
                 "requires_email": m.requires_email,
                 "recurring_available": m.recurring_available,
                 "recurring_required": m.recurring_required,
+                "is_recommended": m.is_recommended,
             }
             for m in methods
         ]

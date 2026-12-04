@@ -306,6 +306,7 @@ async def method_getter(
         "methods": [
             {
                 "id": method.get("id", method["gateway_type"]),
+                "is_recommended": method.get("is_recommended", False),
                 "label": label_with_icon(
                     runner,
                     "btn-purchase.method",

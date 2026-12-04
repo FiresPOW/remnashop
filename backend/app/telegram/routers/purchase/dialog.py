@@ -111,7 +111,9 @@ method = Window(
             text=Format("{item[label]}"),
             id="method",
             on_click=on_method_selected,
-            style=LabelIcon("item", "label"),
+            # the shop's recommended method stands out
+            style=Style(style=ButtonStyle.PRIMARY, when=F["item"]["is_recommended"])
+            | LabelIcon("item", "label"),
         ),
         id="methods",
         item_id_getter=lambda item: item["id"],

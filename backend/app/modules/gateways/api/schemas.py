@@ -3,7 +3,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, Field
 
 from app.core.dto import ResponseModel
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 
 
 class GatewayResponse(ResponseModel):
@@ -16,6 +16,8 @@ class GatewayResponse(ResponseModel):
     splits_channels: bool
     telegram_enabled: bool
     cabinet_enabled: bool
+    is_recommended: bool
+    recommended_method: Optional[PaymentMethodKind]
 
 
 class UpdateGatewaySettingsRequest(BaseModel):
@@ -25,6 +27,12 @@ class UpdateGatewaySettingsRequest(BaseModel):
 class UpdateGatewayRequest(BaseModel):
     telegram_enabled: Optional[bool] = None
     cabinet_enabled: Optional[bool] = None
+
+
+class SetRecommendedGatewayRequest(BaseModel):
+    gateway_type: PaymentGatewayType
+    # YooKassa's row of that method; None: its full payment page or another gateway's one row
+    method: Optional[PaymentMethodKind] = None
 
 
 class ReorderGatewaysRequest(BaseModel):
