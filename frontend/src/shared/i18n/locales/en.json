@@ -1745,7 +1745,7 @@
       "markup": {
         "title": "Payment method markup",
         "label": "Markup",
-        "hint": "The method’s price goes up by the set percent. The customer sees only the total. Turn it on once the cabinet is updated.",
+        "hint": "Raises the price by the set percent when paying with this method. The customer sees only the total.",
         "allHint": "YooKassa’s page where the customer picks the method. Set it no lower than the methods’ markups, or a costly method is cheaper to pay through here.",
         "invalid": "From 0 to 500, at most two decimal places."
       },
