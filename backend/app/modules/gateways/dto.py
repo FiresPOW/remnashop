@@ -42,6 +42,12 @@ class ReorderGatewaysDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SetRecommendedGatewayDto:
+    type: PaymentGatewayType
+    method: Optional[PaymentMethodKind] = None
+
+
+@dataclass(frozen=True, kw_only=True)
 class SetGatewayActiveDto:
     type: PaymentGatewayType
     is_active: bool

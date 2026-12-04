@@ -15,20 +15,24 @@ from app.modules.gateways.api.schemas import (
     GatewayListResponse,
     GatewayResponse,
     ReorderGatewaysRequest,
+    SetRecommendedGatewayRequest,
     UpdateGatewayRequest,
     UpdateGatewaySettingsRequest,
 )
 from app.modules.gateways.dto import (
     ReorderGatewaysDto,
     SetGatewayActiveDto,
+    SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
 from app.modules.gateways.usecases import (
+    ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
+    SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
 )
@@ -157,5 +161,30 @@ async def reorder_gateways(
     actor: Actor = Depends(require_admin),
 ) -> GatewayListResponse:
     gateways = await use_case(actor, ReorderGatewaysDto(ordered_types=payload.types))
+    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
+    return GatewayListResponse(items=items, total=len(items))
+
+
+@router.put("/recommended", response_model=GatewayListResponse, responses=error_responses(400))
+@inject
+async def set_recommended_gateway(
+    payload: SetRecommendedGatewayRequest,
+    use_case: FromDishka[SetRecommendedGatewayUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayListResponse:
+    gateways = await use_case(
+        actor, SetRecommendedGatewayDto(type=payload.gateway_type, method=payload.method)
+    )
+    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
+    return GatewayListResponse(items=items, total=len(items))
+
+
+@router.delete("/recommended", response_model=GatewayListResponse)
+@inject
+async def clear_recommended_gateway(
+    use_case: FromDishka[ClearRecommendedGatewayUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayListResponse:
+    gateways = await use_case(actor)
     items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
     return GatewayListResponse(items=items, total=len(items))

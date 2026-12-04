@@ -7753,6 +7753,7 @@
           "GATEWAY_NOTICE_AFTER_CHARGE",
           "GATEWAY_FIELD_UNKNOWN",
           "GATEWAY_FIELD_INVALID_CHOICE",
+          "GATEWAY_RECOMMENDED_METHOD_INVALID",
           "GATEWAY_NOT_AVAILABLE",
           "GATEWAY_NOT_CONFIGURED",
           "GATEWAY_NOT_IMPLEMENTED",
@@ -8681,9 +8682,23 @@
             "title": "Is Configured",
             "type": "boolean"
           },
+          "is_recommended": {
+            "title": "Is Recommended",
+            "type": "boolean"
+          },
           "order_index": {
             "title": "Order Index",
             "type": "integer"
+          },
+          "recommended_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "splits_channels": {
             "title": "Splits Channels",
@@ -8713,7 +8728,9 @@
           "values",
           "splits_channels",
           "telegram_enabled",
-          "cabinet_enabled"
+          "cabinet_enabled",
+          "is_recommended",
+          "recommended_method"
         ],
         "title": "GatewayResponse",
         "type": "object"
@@ -12539,6 +12556,8 @@
           "GATEWAYS_ACTIVE_SET",
           "GATEWAYS_CHANNELS_UPDATE",
           "GATEWAYS_REORDER",
+          "GATEWAYS_RECOMMENDED_SET",
+          "GATEWAYS_RECOMMENDED_CLEAR",
           "GATEWAYS_TEST",
           "GATEWAYS_TEST_VIEW",
           "PLANS_VIEW",
@@ -17598,6 +17617,28 @@
           "durations"
         ],
         "title": "SetPlanDurationsRequest",
+        "type": "object"
+      },
+      "SetRecommendedGatewayRequest": {
+        "properties": {
+          "gateway_type": {
+            "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "gateway_type"
+        ],
+        "title": "SetRecommendedGatewayRequest",
         "type": "object"
       },
       "SetRecurringPaymentRequest": {

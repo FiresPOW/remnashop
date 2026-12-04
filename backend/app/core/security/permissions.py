@@ -130,6 +130,8 @@ class Permission(UpperStrEnum):
     GATEWAYS_ACTIVE_SET = auto()
     GATEWAYS_CHANNELS_UPDATE = auto()
     GATEWAYS_REORDER = auto()
+    GATEWAYS_RECOMMENDED_SET = auto()
+    GATEWAYS_RECOMMENDED_CLEAR = auto()
     GATEWAYS_TEST = auto()
     GATEWAYS_TEST_VIEW = auto()
     PLANS_VIEW = auto()
@@ -408,6 +410,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.GATEWAYS_ACTIVE_SET: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_CHANNELS_UPDATE: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_REORDER: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_RECOMMENDED_SET: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_RECOMMENDED_CLEAR: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.PLANS_VIEW: PermissionMeta(resource="plans", kind="read"),
