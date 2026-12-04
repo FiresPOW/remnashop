@@ -1,11 +1,11 @@
 import json
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db.models.payment_gateway import PaymentGateway
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.modules.gateways.dto import PaymentGatewayDto, default_telegram_enabled
 from app.modules.gateways.field_catalog import (
     gateway_flags,
@@ -35,6 +35,8 @@ class GatewayRepository:
             splits_channels=gateway_splits_channels(row.type, values),
             telegram_enabled=row.telegram_enabled,
             cabinet_enabled=row.cabinet_enabled,
+            is_recommended=row.is_recommended,
+            recommended_method=row.recommended_method,
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
@@ -135,6 +137,26 @@ class GatewayRepository:
             row.telegram_enabled = telegram_enabled
         if cabinet_enabled is not None:
             row.cabinet_enabled = cabinet_enabled
+
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_dto(row)
+
+    async def clear_recommended(self) -> None:
+        await self.session.execute(
+            update(PaymentGateway)
+            .where(PaymentGateway.is_recommended)
+            .values(is_recommended=False, recommended_method=None)
+        )
+
+    async def set_recommended(
+        self, gateway_type: PaymentGatewayType, method: Optional[PaymentMethodKind]
+    ) -> PaymentGatewayDto:
+        row = await self._get_row(gateway_type)
+        if row is None:
+            row = self._new_row(gateway_type)
+        row.is_recommended = True
+        row.recommended_method = method
 
         await self.session.flush()
         await self.session.refresh(row)

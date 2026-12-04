@@ -1,7 +1,9 @@
+import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.modules.gateways.repository import GatewayRepository
 
 
@@ -134,3 +136,29 @@ async def test_set_channels_changes_only_the_given_flags(
 
     assert gateway.telegram_enabled
     assert not gateway.cabinet_enabled
+
+
+async def test_set_recommended_creates_missing_row(gateway_repository: GatewayRepository) -> None:
+    gateway = await gateway_repository.set_recommended(PaymentGatewayType.PLATEGA, None)
+
+    assert gateway.is_recommended
+    assert gateway.recommended_method is None
+
+
+async def test_second_recommended_row_violates_index(
+    gateway_repository: GatewayRepository,
+) -> None:
+    await gateway_repository.set_recommended(PaymentGatewayType.PLATEGA, None)
+
+    with pytest.raises(IntegrityError):
+        await gateway_repository.set_recommended(PaymentGatewayType.CRYPTOMUS, None)
+
+
+async def test_clear_recommended_resets_all(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_recommended(PaymentGatewayType.YOOKASSA, PaymentMethodKind.SBP)
+
+    await gateway_repository.clear_recommended()
+
+    gateways = await gateway_repository.get_all()
+    assert not any(g.is_recommended for g in gateways)
+    assert all(g.recommended_method is None for g in gateways)

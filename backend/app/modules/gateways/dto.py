@@ -4,7 +4,7 @@ from typing import Optional
 from pydantic import Field
 
 from app.core.dto import BaseDto, TimestampMixin
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 
 
 def default_telegram_enabled(gateway_type: PaymentGatewayType) -> bool:
@@ -23,6 +23,8 @@ class PaymentGatewayDto(BaseDto, TimestampMixin):
     splits_channels: bool = False
     telegram_enabled: bool = False
     cabinet_enabled: bool = True
+    is_recommended: bool = False
+    recommended_method: Optional[PaymentMethodKind] = None
 
     def offered_in(self, *, in_telegram: bool) -> bool:
         return self.telegram_enabled if in_telegram else self.cabinet_enabled
