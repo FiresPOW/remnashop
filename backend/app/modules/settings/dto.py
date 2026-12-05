@@ -514,8 +514,6 @@ class ReviewAccessDto:
     login: Optional[str]
     password: Optional[str]
     expires_at: Optional[datetime]
-    # the access mode keeps every customer out, this account too
-    shop_restricted: bool
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -77,10 +77,9 @@ class IssueReviewAccessUseCase(UseCase[None, ReviewAccessDto]):
             settings = await self._settings_repository.set_review_access(
                 login, generate_password(_PASSWORD_LENGTH), datetime_now() + _ACCESS_TTL
             )
-            access = await self._settings_repository.get_access_settings()
             await self._session_revoker.revoke_all_by_user(account.id)
             await self._event_publisher.publish(
                 CabinetReviewAccessChangedEvent(actor=actor, action="issue")
             )
         logger.info(f"{actor.log} Issued site review access for {account.log}")
-        return review_access_view(settings, access, self._config, account_exists=True)
+        return review_access_view(settings, self._config, account_exists=True)

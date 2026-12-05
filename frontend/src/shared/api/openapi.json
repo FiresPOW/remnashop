@@ -17365,10 +17365,6 @@
             ],
             "title": "Password"
           },
-          "shop_restricted": {
-            "title": "Shop Restricted",
-            "type": "boolean"
-          },
           "url": {
             "anyOf": [
               {
@@ -17386,8 +17382,7 @@
           "url",
           "login",
           "password",
-          "expires_at",
-          "shop_restricted"
+          "expires_at"
         ],
         "title": "ReviewAccessResponse",
         "type": "object"

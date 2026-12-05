@@ -5319,8 +5319,6 @@ export interface components {
             login: string | null;
             /** Password */
             password: string | null;
-            /** Shop Restricted */
-            shop_restricted: boolean;
             /** Url */
             url: string | null;
         };

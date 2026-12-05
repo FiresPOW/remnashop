@@ -3,11 +3,14 @@ import pytest
 
 from app.core.config import AppConfig
 from app.core.constants import API_V1
+from app.core.enums import AccessMode
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PermissionDeniedError
 from app.modules.auth.repository import SessionRepository
 from app.modules.identity_links.dto import IdentityClaimDto, IdentityKind
 from app.modules.identity_links.linker import IdentityLinker
+from app.modules.settings.dto import UpdateAccessSettingsDto
+from app.modules.settings.repository import SettingsRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
 from tests.modules.identity_links.conftest import bearer
@@ -77,3 +80,27 @@ async def test_linker_refuses_the_review_account(
         )
 
     assert error.value.code is ErrorCode.REVIEW_ACCOUNT_RESTRICTED
+
+
+async def test_review_account_reaches_the_cabinet_while_the_service_is_closed(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    settings_repository: SettingsRepository,
+    config: AppConfig,
+) -> None:
+    await settings_repository.update_access_settings(
+        UpdateAccessSettingsDto(mode=AccessMode.RESTRICTED)
+    )
+    review = await user_repository.create(CreateUserDto(name="review", is_review_account=True))
+    customer = await user_repository.create(CreateUserDto(name="customer"))
+
+    as_review = await client.get(
+        f"{API_V1}/users/me", headers=await bearer(review.id, session_repository, config)
+    )
+    as_customer = await client.get(
+        f"{API_V1}/users/me", headers=await bearer(customer.id, session_repository, config)
+    )
+
+    assert as_review.status_code == 200
+    assert (as_customer.status_code, as_customer.json()["code"]) == (403, "ACCESS_RESTRICTED")

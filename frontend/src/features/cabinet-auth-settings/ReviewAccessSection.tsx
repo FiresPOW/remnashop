@@ -79,7 +79,6 @@ export function ReviewAccessSection() {
       {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
       {state.kind === "ready" && (
         <SectionFields>
-          {state.data.shop_restricted && <StatusPill tone="warning">{t("settings.reviewAccess.restricted")}</StatusPill>}
           {state.data.url ? (
             <Field label={t("settings.reviewAccess.link")} htmlFor={`${id}-url`}>
               <CopyInput id={`${id}-url`} value={state.data.url} disabled={!enabled} />

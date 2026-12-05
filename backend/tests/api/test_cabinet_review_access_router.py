@@ -11,14 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import AppConfig
 from app.core.constants import API_V1
 from app.core.db.uow import UnitOfWork
-from app.core.enums import AccessMode, Locale, Role, SessionAudience
+from app.core.enums import Locale, Role, SessionAudience
 from app.core.security import create_access_token, hash_refresh_token
 from app.core.security.permissions import Permission, expand_token_scopes
 from app.core.utils.time import datetime_now
 from app.modules.auth.dto import CreateSessionDto
 from app.modules.auth.repository import SessionRepository
-from app.modules.settings.dto import UpdateAccessSettingsDto
-from app.modules.settings.repository import SettingsRepository
 from app.modules.users.dto import CreateUserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.container import make_test_container
@@ -193,21 +191,6 @@ async def test_revoke_clears_credentials_and_sessions(
     body = (await client.get(_URL, headers=owner)).json()
     assert (body["enabled"], body["login"], body["password"]) == (False, None, None)
     assert (await client.get(f"{API_V1}/users/me", headers=cabinet)).status_code == 401
-
-
-async def test_shop_restricted_is_reported(
-    client: httpx.AsyncClient,
-    owner: dict[str, str],
-    settings_repository: SettingsRepository,
-    uow: UnitOfWork,
-) -> None:
-    assert (await client.get(_URL, headers=owner)).json()["shop_restricted"] is False
-    async with uow:
-        await settings_repository.update_access_settings(
-            UpdateAccessSettingsDto(mode=AccessMode.RESTRICTED)
-        )
-
-    assert (await client.get(_URL, headers=owner)).json()["shop_restricted"] is True
 
 
 async def test_review_access_needs_its_permission(

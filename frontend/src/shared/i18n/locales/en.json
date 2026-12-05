@@ -2034,7 +2034,6 @@
       "password": "Password",
       "expires": "Valid until {{date}}",
       "noCabinetUrl": "The cabinet address (CABINET_DOMAIN) isn’t set, so no link is available.",
-      "restricted": "The service is closed in the availability settings: review sign-in is unavailable.",
       "reissue": "Reissue",
       "issued": "Review access issued.",
       "revoked": "Review access disabled.",

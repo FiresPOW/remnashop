@@ -354,7 +354,6 @@ class ReviewAccessResponse(ResponseModel):
     login: Optional[str]
     password: Optional[str]
     expires_at: Optional[datetime]
-    shop_restricted: bool
 
 
 class CabinetAuthSettingsResponse(ResponseModel):

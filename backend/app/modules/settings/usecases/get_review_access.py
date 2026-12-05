@@ -27,6 +27,5 @@ class GetReviewAccessUseCase(UseCase[None, ReviewAccessDto]):
     async def _execute(self, actor: Actor, data: None) -> ReviewAccessDto:
         async with self._uow:
             settings = await self._settings_repository.get_cabinet_auth_settings()
-            access = await self._settings_repository.get_access_settings()
             account = await self._user_repository.find_review_account()
-        return review_access_view(settings, access, self._config, account is not None)
+        return review_access_view(settings, self._config, account is not None)

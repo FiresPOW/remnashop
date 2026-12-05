@@ -1,16 +1,14 @@
 from typing import Final
 
 from app.core.config import AppConfig
-from app.core.enums import AccessMode
 from app.core.utils.time import datetime_now
-from app.modules.settings.dto import AccessSettingsDto, CabinetAuthSettingsDto, ReviewAccessDto
+from app.modules.settings.dto import CabinetAuthSettingsDto, ReviewAccessDto
 
 _REVIEW_PATH: Final[str] = "/login/review"
 
 
 def review_access_view(
     settings: CabinetAuthSettingsDto,
-    access: AccessSettingsDto,
     config: AppConfig,
     account_exists: bool,
 ) -> ReviewAccessDto:
@@ -24,5 +22,4 @@ def review_access_view(
             settings.review_password.get_secret_value() if settings.review_password else None
         ),
         expires_at=settings.review_expires_at,
-        shop_restricted=access.mode is AccessMode.RESTRICTED,
     )

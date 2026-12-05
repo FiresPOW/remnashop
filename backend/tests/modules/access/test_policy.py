@@ -14,3 +14,9 @@ def test_restricted_mode_blocks_customers_only() -> None:
 def test_other_modes_never_restrict() -> None:
     for mode in (AccessMode.PUBLIC, AccessMode.INVITED):
         assert is_restricted_for(UserDto(name="c"), AccessSettingsDto(mode=mode)) is False
+
+
+def test_restricted_mode_lets_the_site_review_account_in() -> None:
+    settings = AccessSettingsDto(mode=AccessMode.RESTRICTED)
+
+    assert is_restricted_for(UserDto(name="r", is_review_account=True), settings) is False
