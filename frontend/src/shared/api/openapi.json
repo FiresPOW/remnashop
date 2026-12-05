@@ -1885,6 +1885,10 @@
               }
             ]
           },
+          "has_referrer": {
+            "title": "Has Referrer",
+            "type": "boolean"
+          },
           "invitee_reward_amount": {
             "title": "Invitee Reward Amount",
             "type": "integer"
@@ -1898,6 +1902,7 @@
           }
         },
         "required": [
+          "has_referrer",
           "current_referrer",
           "invitee_reward_type",
           "invitee_reward_amount",

@@ -40,9 +40,7 @@ class AttachReferralOnRegistrationUseCase(UseCase[AttachReferralOnRegistrationDt
             logger.info(f"{user.log} Referral code '{data.referral_code}' not usable, skipping")
             return
         async with self._uow:
-            if await closes_cycle(
-                self._referral_repository, referrer.id, user.id, settings.max_level
-            ):
+            if await closes_cycle(self._referral_repository, referrer.id, user.id):
                 logger.info(f"{user.log} Referral code '{data.referral_code}' would close a cycle")
                 return
             level = await edge_level(self._referral_repository, referrer.id, settings.max_level)

@@ -228,6 +228,8 @@ class InvitedUserLinkDto:
 
 @dataclass(frozen=True, kw_only=True)
 class AttachInvitedUserPreviewDto:
+    # set even when the referrer is staff hidden from the actor, who still has to reassign
+    has_referrer: bool
     current_referrer: Optional[UserDto]
     # what reward_invitee would credit; 0 while the program or the reward is off
     invitee_reward_type: ReferralRewardType

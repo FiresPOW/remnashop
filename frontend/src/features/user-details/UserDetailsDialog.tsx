@@ -141,7 +141,10 @@ function UserDetailsDialogBody({
   const canGrant =
     !isDeleted && accountPermissions.includes("SUBSCRIPTIONS_GRANT") && accountPermissions.includes("PLANS_VIEW");
   const [isGranting, setIsGranting] = useState(false);
-  const canAttachInvited = !isDeleted && accountPermissions.includes("REFERRALS_INVITED_ATTACH");
+  const canAttachInvited =
+    !isDeleted &&
+    accountPermissions.includes("REFERRALS_INVITED_ATTACH") &&
+    accountPermissions.includes("REFERRALS_INVITED_ATTACH_PREVIEW");
   const [isAttachingInvited, setIsAttachingInvited] = useState(false);
   // remounts the invited tab once someone is attached
   const [invitedVersion, setInvitedVersion] = useState(0);

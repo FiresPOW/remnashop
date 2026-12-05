@@ -72,6 +72,8 @@ function AttachStep({
   );
   const data = preview.kind === "ready" && typeof preview.data !== "string" ? preview.data : null;
   const current = data?.current_referrer ?? null;
+  // a staff referrer may be hidden from this admin: the link is still there to reassign
+  const hasReferrer = data?.has_referrer ?? false;
 
   const handleAttach = async () => {
     setIsSubmitting(true);
@@ -109,15 +111,17 @@ function AttachStep({
         {preview.kind === "loading" && <Spinner size="card" />}
         {preview.kind === "error" && <ErrorState text={t("common.errors.generic")} />}
         {preview.kind === "ready" && typeof preview.data === "string" && <ErrorState text={preview.data} />}
-        {current && (
+        {hasReferrer && (
           <p className="flex items-start gap-2 rounded-xl bg-warning/10 px-3 py-2.5 text-warning">
             <TriangleAlert className="mt-0.5 size-3.5 shrink-0" />
-            {t("referrals.attach.currentReferrer", { name: userLabel(current, current.id, t), id: current.id })}
+            {current
+              ? t("referrals.attach.currentReferrer", { name: userLabel(current, current.id, t), id: current.id })
+              : t("referrals.attach.hiddenReferrer")}
           </p>
         )}
-        {data && (current || data.invitee_reward_amount > 0 || data.past_paid_orders > 0) && (
+        {data && (hasReferrer || data.invitee_reward_amount > 0 || data.past_paid_orders > 0) && (
           <DialogCard variant="form">
-            {current && (
+            {hasReferrer && (
               <ToggleRow
                 label={t("referrals.attach.reassign")}
                 hint={t("referrals.attach.reassignHint")}
@@ -154,7 +158,7 @@ function AttachStep({
         </Button>
         <Button
           variant="glassAccent"
-          disabled={!data || (current !== null && !reassign) || isSubmitting}
+          disabled={!data || (hasReferrer && !reassign) || isSubmitting}
           onClick={() => void handleAttach()}
         >
           {t("referrals.attach.confirm")}

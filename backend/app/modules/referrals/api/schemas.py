@@ -203,6 +203,7 @@ class AttachInvitedUserRequest(BaseModel):
 
 
 class AttachInvitedUserPreviewResponse(ResponseModel):
+    has_referrer: bool
     current_referrer: Optional[ReferralUserResponse]
     invitee_reward_type: ReferralRewardType
     invitee_reward_amount: int

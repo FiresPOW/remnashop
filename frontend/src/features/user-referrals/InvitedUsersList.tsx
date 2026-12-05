@@ -74,7 +74,8 @@ export function InvitedUsersPage({
   const canOpenUsers = useCanOpenUsers();
   const filters = useMemo(() => ({ level, search: search || undefined, pageSize: PAGE_SIZE }), [level, search]);
   const permissions = usePermissions();
-  const canDetach = permissions.includes("REFERRALS_INVITED_DETACH");
+  const canDetach =
+    permissions.includes("REFERRALS_INVITED_DETACH") && permissions.includes("REFERRALS_INVITED_DETACH_PREVIEW");
   const [detaching, setDetaching] = useState<{ id: number; name: string } | null>(null);
   const { state, isLoadingMore, hasMore, loadMore, reload } = usePaginatedList(
     (current: typeof filters, page, signal) => listInvitedUsers(userId, { ...current, page }, signal),

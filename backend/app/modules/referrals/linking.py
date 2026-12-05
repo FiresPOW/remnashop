@@ -15,24 +15,22 @@ from app.modules.referrals.dto import (
 )
 from app.modules.referrals.events import InviteeRewardIssuedEvent
 from app.modules.referrals.repository import ReferralRepository
-from app.modules.transactions import TransactionDto
+from app.modules.transactions import TransactionDto, TransactionRepository
 from app.modules.users import UserDto, UserRepository, assert_manageable, get_visible_target
 
 
-async def closes_cycle(
-    repository: ReferralRepository, referrer_id: int, user_id: int, max_level: int
-) -> bool:
-    # walking up from the referrer: meeting the user means a cycle, and the
-    # pair would earn off each other forever; a longer chain can't reward across it
-    current_id = referrer_id
-    for _ in range(max_level):
+async def closes_cycle(repository: ReferralRepository, referrer_id: int, user_id: int) -> bool:
+    # walking up from the referrer to the chain's root: meeting the user means a
+    # cycle; the whole way, since an attached user may bring a downline of any depth
+    current_id: Optional[int] = referrer_id
+    seen: set[int] = set()
+    while current_id is not None and current_id not in seen:
         if current_id == user_id:
             return True
+        seen.add(current_id)
         edge = await repository.find_by_referred_id(current_id)
-        if edge is None or edge.referrer_id is None:
-            return False
-        current_id = edge.referrer_id
-    return current_id == user_id
+        current_id = edge.referrer_id if edge is not None else None
+    return False
 
 
 async def edge_level(repository: ReferralRepository, referrer_id: int, max_level: int) -> int:
@@ -67,7 +65,7 @@ async def current_link_for_attach(
     user: UserDto,
 ) -> Optional[ReferralDto]:
     """Refusals no admin choice overrides; returns the user's current link."""
-    if await closes_cycle(repository, referrer.id, user.id, settings.max_level):
+    if await closes_cycle(repository, referrer.id, user.id):
         raise ValidationError(
             f"User '{user.id}' can't be invited by '{referrer.id}': a cycle",
             code=ErrorCode.REFERRAL_CYCLE,
@@ -116,9 +114,10 @@ def past_reward_payments(
     decides each one as it would have at payment time, under today's settings."""
     payments = []
     for order in orders:
+        # a migrated order may be issued without a subscription id of its own
         subscription_id = order.fulfilled_subscription_id or order.target_subscription_id
-        # a free order earns nothing; one never fulfilled has no subscription to point at
-        if order.final_price <= 0 or subscription_id is None:
+        # a free order earns nothing; an unissued one is rewarded once it's issued
+        if order.final_price <= 0 or order.fulfilled_at is None or subscription_id is None:
             continue
         payments.append(
             AssignReferralRewardsDto(
@@ -129,3 +128,19 @@ def past_reward_payments(
             )
         )
     return payments
+
+
+async def unrewarded_past_payments(
+    referral_repository: ReferralRepository,
+    transaction_repository: TransactionRepository,
+    user_id: int,
+) -> list[AssignReferralRewardsDto]:
+    """Past payments nobody up the old chain was rewarded for, reversed rewards
+    included: a payment pays out once, whoever invited the user at the time."""
+    payments = past_reward_payments(
+        user_id, await transaction_repository.list_paid_by_user(user_id)
+    )
+    rewarded = await referral_repository.rewarded_payment_keys(
+        [payment.payment_key for payment in payments]
+    )
+    return [payment for payment in payments if payment.payment_key not in rewarded]

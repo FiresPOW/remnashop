@@ -137,13 +137,6 @@ class ReferralRepository:
             ) from error
         return self._to_dto(row)
 
-    async def move_referral(self, referral_id: int, *, referrer_id: int, level: int) -> None:
-        await self.session.execute(
-            update(Referral)
-            .where(Referral.id == referral_id)
-            .values(referrer_id=referrer_id, level=level)
-        )
-
     async def relevel_downline(self, user_id: int, *, base_level: int, max_level: int) -> None:
         # the user's own level is base_level (0 for a chain's root); below it
         # every edge sits one level deeper, capped at max_level
@@ -499,6 +492,16 @@ class ReferralRepository:
             .order_by(ReferralReward.id)
         )
         return [self._to_reward_dto(row) for row in rows]
+
+    async def rewarded_payment_keys(self, payment_keys: list[str]) -> set[str]:
+        if not payment_keys:
+            return set()
+        rows = await self.session.scalars(
+            select(ReferralReward.payment_key)
+            .where(ReferralReward.payment_key.in_(payment_keys))
+            .distinct()
+        )
+        return set(rows)
 
     async def has_reward_for(self, payment_key: str, referrer_id: int) -> bool:
         # reversed ones too: a reward taken back isn't paid out again

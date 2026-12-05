@@ -6,7 +6,7 @@ from app.modules.referrals.dto import AttachInvitedUserPreviewDto, InvitedUserLi
 from app.modules.referrals.linking import (
     current_link_for_attach,
     link_parties,
-    past_reward_payments,
+    unrewarded_past_payments,
 )
 from app.modules.referrals.repository import ReferralRepository
 from app.modules.transactions import TransactionRepository
@@ -37,15 +37,23 @@ class PreviewAttachInvitedUserUseCase(UseCase[InvitedUserLinkDto, AttachInvitedU
             edge = await current_link_for_attach(
                 self._referral_repository, settings, referrer, user
             )
+            has_referrer = edge is not None and edge.referrer_id is not None
             current_referrer = (
                 await self._user_repository.find_by_id(edge.referrer_id)
                 if edge is not None and edge.referrer_id is not None
                 else None
             )
-            orders = await self._transaction_repository.list_paid_by_user(user.id)
+            payments = (
+                await unrewarded_past_payments(
+                    self._referral_repository, self._transaction_repository, user.id
+                )
+                if settings.enabled
+                else []
+            )
         return AttachInvitedUserPreviewDto(
+            has_referrer=has_referrer,
             current_referrer=visible_user(actor, current_referrer),
             invitee_reward_type=settings.invitee_reward_type,
             invitee_reward_amount=settings.invitee_reward_amount if settings.enabled else 0,
-            past_paid_orders=len(past_reward_payments(user.id, orders)) if settings.enabled else 0,
+            past_paid_orders=len(payments),
         )

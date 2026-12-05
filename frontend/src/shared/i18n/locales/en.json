@@ -3469,6 +3469,7 @@
       "title": "Attach invited user",
       "change": "Change",
       "currentReferrer": "Already invited by {{name}} #{{id}}.",
+      "hiddenReferrer": "Already invited by another user.",
       "reassign": "Reassign to this user",
       "reassignHint": "The previous referrer stops earning from this user’s payments. Rewards already credited stay.",
       "rewardInvitee": "Give the invitee their reward",

@@ -16,8 +16,8 @@ from app.modules.referrals.linking import (
     current_link_for_attach,
     edge_level,
     link_parties,
-    past_reward_payments,
     reward_invitee,
+    unrewarded_past_payments,
 )
 from app.modules.referrals.repository import ReferralRepository
 from app.modules.transactions import TransactionRepository
@@ -62,20 +62,19 @@ class AttachInvitedUserUseCase(UseCase[AttachInvitedUserDto, None]):
                     code=ErrorCode.REFERRER_ALREADY_SET,
                 )
             level = await edge_level(self._referral_repository, referrer.id, settings.max_level)
-            if edge is None:
-                await self._referral_repository.create_referral(
-                    referrer_id=referrer.id, referred_id=user.id, level=level
-                )
-            else:
-                await self._referral_repository.move_referral(
-                    edge.id, referrer_id=referrer.id, level=level
-                )
+            # a new link, not the old one moved: rewards stay with the edge that
+            # earned them, so the new referrer's totals and reversals skip them
+            if edge is not None:
+                await self._referral_repository.delete_referral(edge.id)
+            await self._referral_repository.create_referral(
+                referrer_id=referrer.id, referred_id=user.id, level=level
+            )
             await self._referral_repository.relevel_downline(
                 user.id, base_level=level, max_level=settings.max_level
             )
             payments = (
-                past_reward_payments(
-                    user.id, await self._transaction_repository.list_paid_by_user(user.id)
+                await unrewarded_past_payments(
+                    self._referral_repository, self._transaction_repository, user.id
                 )
                 if data.reward_past_payments and settings.enabled
                 else []

@@ -207,6 +207,7 @@ async def test_attach_preview_names_the_current_referrer(
         uow,
     )(owner, InvitedUserLinkDto(referrer_id=second, referred_id=invitee))
 
+    assert preview.has_referrer
     assert preview.current_referrer is not None and preview.current_referrer.id == first
     assert preview.invitee_reward_amount == 0  # program off
 
@@ -352,16 +353,19 @@ async def test_attach_queues_rewards_for_past_paid_orders_only_on_request(
             plan_snapshot=make_plan_snapshot(plan_id=1),
         )
     )
-    for key, price, status in (
-        ("past-paid", Decimal("500"), TransactionStatus.PAID),
-        ("past-free", Decimal("0"), TransactionStatus.PAID),
-        ("past-refunded", Decimal("500"), TransactionStatus.REFUNDED),
+    for key, price, status, issued in (
+        ("past-paid", Decimal("500"), TransactionStatus.PAID, True),
+        ("past-unissued", Decimal("500"), TransactionStatus.PAID, False),
+        ("past-free", Decimal("0"), TransactionStatus.PAID, True),
+        ("past-refunded", Decimal("500"), TransactionStatus.REFUNDED, True),
     ):
         async with uow:
             order = await transaction_repository.create(
                 _renewal_order(invitee, key, price, subscription.id)
             )
         await transaction_repository.mark_status(order.id, status)
+        if issued:
+            await transaction_repository.mark_fulfilled(order.id, subscription.id)
 
     await attach(owner, _attach_dto(referrer, other))
     assert dispatch.calls == []
@@ -394,3 +398,114 @@ def _renewal_order(
         idempotency_key=key,
         expires_at=datetime_now() + timedelta(minutes=30),
     )
+
+
+async def test_attach_refuses_a_cycle_deeper_than_the_reward_levels(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    attach: AttachInvitedUserUseCase,
+    owner: UserDto,
+) -> None:
+    await referral_repository.update_settings(UpdateReferralSettingsDto(max_level=2))
+    a, b, c, d = [await _user(user_repository, 7081 + i) for i in range(4)]
+    await referral_repository.create_referral(referrer_id=a, referred_id=b, level=1)
+    await referral_repository.create_referral(referrer_id=b, referred_id=c, level=2)
+    await referral_repository.create_referral(referrer_id=c, referred_id=d, level=2)
+
+    with pytest.raises(ValidationError) as error:
+        await attach(owner, _attach_dto(d, a))
+    assert error.value.code is ErrorCode.REFERRAL_CYCLE
+
+
+async def test_reassign_leaves_the_old_referrers_rewards_out_of_the_new_link(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    attach: AttachInvitedUserUseCase,
+    detach: DetachInvitedUserUseCase,
+    owner: UserDto,
+) -> None:
+    first = await _user(user_repository, 7091)
+    second = await _user(user_repository, 7092)
+    invitee = await _user(user_repository, 7093)
+    edge = await referral_repository.create_referral(
+        referrer_id=first, referred_id=invitee, level=1
+    )
+    await referral_repository.create_reward(
+        referral_id=edge.id,
+        referrer_id=first,
+        subscription_id=None,  # type: ignore[arg-type]
+        payment_key="pay-reassign",
+        type=ReferralRewardType.POINTS,
+        amount=Decimal(30),
+    )
+    await user_repository.credit_points(first, Decimal(30))
+
+    await attach(owner, _attach_dto(second, invitee, reassign=True))
+    preview = await PreviewDetachInvitedUserUseCase(referral_repository, user_repository, uow)(
+        owner, InvitedUserLinkDto(referrer_id=second, referred_id=invitee)
+    )
+    assert preview.points == Decimal(0)
+
+    await detach(
+        owner, DetachInvitedUserDto(referrer_id=second, referred_id=invitee, reverse_rewards=True)
+    )
+    assert (await user_repository.find_by_id(first)).points == Decimal(30)
+
+
+async def test_attach_skips_past_payments_another_referrer_was_rewarded_for(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    transaction_repository: TransactionRepository,
+    subscription_repository: SubscriptionRepository,
+    uow: UnitOfWork,
+    attach: AttachInvitedUserUseCase,
+    detach: DetachInvitedUserUseCase,
+    dispatch: _RecordingDispatch,
+    owner: UserDto,
+) -> None:
+    await referral_repository.update_settings(UpdateReferralSettingsDto(enabled=True))
+    first = await _user(user_repository, 7101)
+    second = await _user(user_repository, 7102)
+    invitee = await _user(user_repository, 7103)
+    subscription = await subscription_repository.create(
+        CreateSubscriptionDto(
+            user_id=invitee,
+            remnawave_user_id=7103,
+            status=SubscriptionStatus.ACTIVE,
+            traffic_limit=0,
+            device_limit=0,
+            expire_at=datetime_now(),
+            url="https://example.test/sub",
+            plan_snapshot=make_plan_snapshot(plan_id=1),
+        )
+    )
+    for key in ("paid-to-first", "paid-unrewarded"):
+        async with uow:
+            order = await transaction_repository.create(
+                _renewal_order(invitee, key, Decimal("500"), subscription.id)
+            )
+        await transaction_repository.mark_status(order.id, TransactionStatus.PAID)
+        await transaction_repository.mark_fulfilled(order.id, subscription.id)
+    edge = await referral_repository.create_referral(
+        referrer_id=first, referred_id=invitee, level=1
+    )
+    await referral_repository.create_reward(
+        referral_id=edge.id,
+        referrer_id=first,
+        subscription_id=subscription.id,
+        payment_key="paid-to-first",
+        type=ReferralRewardType.EXTRA_DAYS,
+        amount=Decimal(15),
+    )
+    await detach(
+        owner, DetachInvitedUserDto(referrer_id=first, referred_id=invitee, reverse_rewards=False)
+    )
+
+    preview = await PreviewAttachInvitedUserUseCase(
+        referral_repository, user_repository, transaction_repository, uow
+    )(owner, InvitedUserLinkDto(referrer_id=second, referred_id=invitee))
+    assert not preview.has_referrer and preview.past_paid_orders == 1
+
+    await attach(owner, _attach_dto(second, invitee, reward_past_payments=True))
+    assert [call["payment_key"] for call in dispatch.calls] == ["paid-unrewarded"]

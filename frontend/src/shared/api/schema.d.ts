@@ -596,6 +596,8 @@ export interface components {
         /** AttachInvitedUserPreviewResponse */
         AttachInvitedUserPreviewResponse: {
             current_referrer: components["schemas"]["ReferralUserResponse"] | null;
+            /** Has Referrer */
+            has_referrer: boolean;
             /** Invitee Reward Amount */
             invitee_reward_amount: number;
             invitee_reward_type: components["schemas"]["ReferralRewardType"];
