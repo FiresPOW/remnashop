@@ -7,6 +7,7 @@ from fluent_compiler.bundle import FluentBundle
 from loguru import logger
 
 from app.core.constants import (
+    BROADCAST_SECTION_CALLBACK_PREFIX,
     BUY_START_PAYLOAD,
     CUSTOMER_NOTIFICATION_CLOSE_CALLBACK,
     DEVICES_START_PAYLOAD,
@@ -46,7 +47,7 @@ _DATE_FORMAT: Final[str] = "%d.%m.%Y"
 _START_BUTTONS: Final[dict[BroadcastButtonKind, tuple[str, str]]] = {
     BroadcastButtonKind.MENU: ("bc:menu", "menu"),
     **{
-        kind: (f"bc:open:{payload}", payload)
+        kind: (f"{BROADCAST_SECTION_CALLBACK_PREFIX}{payload}", payload)
         for kind, payload in (
             (BroadcastButtonKind.BUY, BUY_START_PAYLOAD),
             (BroadcastButtonKind.SUBSCRIPTIONS, SUBSCRIPTIONS_START_PAYLOAD),

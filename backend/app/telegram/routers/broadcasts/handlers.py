@@ -12,14 +12,9 @@ from dishka import FromDishka
 from fluentogram import TranslatorHub, TranslatorRunner
 
 from app.core.constants import (
-    BUY_START_PAYLOAD,
-    DEVICES_START_PAYLOAD,
+    BOT_SECTION_START_PAYLOADS,
+    BROADCAST_SECTION_CALLBACK_PREFIX,
     INT32_MAX,
-    LEGAL_START_PAYLOAD,
-    PROMOCODE_INPUT_START_PAYLOAD,
-    REFERRALS_START_PAYLOAD,
-    RENEW_START_PAYLOAD,
-    SUBSCRIPTIONS_START_PAYLOAD,
 )
 from app.core.utils.telegram_text import plain_to_html, premium_emoji_glyphs
 from app.modules.broadcasts import GetBroadcastPromocodeUseCase
@@ -30,7 +25,6 @@ from app.telegram.broadcast_callbacks import (
     MENU_START_PAYLOAD,
     PROMO_PREFIX,
     RESUBSCRIBE_CALLBACK,
-    SECTION_PREFIX,
     START_PREFIX,
     UNSUBSCRIBE_CALLBACK,
 )
@@ -42,16 +36,7 @@ from app.telegram.routers.promocode.handlers import continue_with_code
 from app.telegram.states import MainMenu, Promocode
 
 _SECTION_CALLBACKS: Final[frozenset[str]] = frozenset(
-    f"{SECTION_PREFIX}{payload}"
-    for payload in (
-        BUY_START_PAYLOAD,
-        SUBSCRIPTIONS_START_PAYLOAD,
-        DEVICES_START_PAYLOAD,
-        RENEW_START_PAYLOAD,
-        REFERRALS_START_PAYLOAD,
-        PROMOCODE_INPUT_START_PAYLOAD,
-        LEGAL_START_PAYLOAD,
-    )
+    f"{BROADCAST_SECTION_CALLBACK_PREFIX}{payload}" for payload in BOT_SECTION_START_PAYLOADS
 )
 _START_PAYLOAD: Final[re.Pattern[str]] = re.compile(rf"{START_PREFIX}([0-9]+)")
 
@@ -237,5 +222,5 @@ async def on_broadcast_section(
         return
     await callback.answer()
     if callback.bot is not None:
-        payload = (callback.data or "").removeprefix(SECTION_PREFIX)
+        payload = (callback.data or "").removeprefix(BROADCAST_SECTION_CALLBACK_PREFIX)
         replay_later(dispatcher, callback.bot, start_command(callback, payload))

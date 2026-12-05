@@ -159,7 +159,7 @@ async def _open_renew(
 async def test_renew_opens_the_renewal_of_the_only_paid_subscription(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    owned = [MagicMock(id=4, is_trial=False), MagicMock(id=5, is_trial=True)]
+    owned = [MagicMock(id=4, is_trial=False, is_unlimited=False), MagicMock(id=5, is_trial=True)]
     manager, opened, bought = await _open_renew(monkeypatch, owned)
 
     purchase = manager.start.await_args_list[-1]
@@ -175,12 +175,25 @@ async def test_renew_opens_the_renewal_of_the_only_paid_subscription(
 async def test_renew_with_several_paid_subscriptions_opens_the_list(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    owned = [MagicMock(id=4, is_trial=False), MagicMock(id=5, is_trial=False)]
+    owned = [
+        MagicMock(id=4, is_trial=False, is_unlimited=False),
+        MagicMock(id=5, is_trial=False, is_unlimited=False),
+    ]
     manager, opened, bought = await _open_renew(monkeypatch, owned)
 
     opened.assert_awaited_once_with(manager, owned)
     manager.start.assert_not_awaited()
     bought.assert_not_awaited()
+
+
+async def test_renew_skips_an_unlimited_subscription(monkeypatch: pytest.MonkeyPatch) -> None:
+    owned = [
+        MagicMock(id=4, is_trial=False, is_unlimited=True),
+        MagicMock(id=5, is_trial=False, is_unlimited=False),
+    ]
+    manager, _, _ = await _open_renew(monkeypatch, owned)
+
+    assert manager.start.await_args_list[-1].kwargs["data"][SELECTED_SUBSCRIPTION_KEY] == 5
 
 
 async def test_renew_without_a_paid_subscription_opens_the_purchase(

@@ -135,7 +135,7 @@ class StartBroadcastUseCase(UseCase[int, None]):
                     if username is None:
                         logger.warning(
                             f"Broadcast '{broadcast_id}' channel post: bot username unknown, "
-                            "promocode and menu buttons omitted"
+                            "buttons that open the bot omitted"
                         )
                 message = renderer.render_channel(username)
                 result = await send_broadcast_message(

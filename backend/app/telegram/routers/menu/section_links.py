@@ -85,8 +85,8 @@ async def on_renew_link(
     i18n: FromDishka[TranslatorHub],
 ) -> None:
     owned = await list_own_subscriptions(user)
-    # a trial isn't renewed in the bot: a new purchase is
-    renewable = [s for s in owned if not s.is_trial]
+    # as the card's Renew button: a trial is bought anew, an unlimited one has nothing to renew
+    renewable = [s for s in owned if not s.is_trial and not s.is_unlimited]
     if len(renewable) == 1:
         await _open_over_menu(
             dialog_manager,

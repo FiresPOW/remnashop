@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Final
 from zoneinfo import ZoneInfo
 
+from app.core.constants import BOT_SECTION_START_PAYLOADS
 from app.core.enums import BroadcastCategory, BroadcastMediaType, BroadcastStatus, Locale
 from app.modules.broadcasts.dto import (
     BroadcastAudienceDto,
@@ -262,3 +263,7 @@ def test_section_buttons_open_the_section_link_in_a_chat_and_a_channel() -> None
     assert [row[0]["url"] for row in channel["inline_keyboard"]] == [
         f"https://t.me/shop_bot?start={p}" for p in payloads
     ]
+
+
+def test_section_buttons_cover_every_section_the_bot_answers() -> None:
+    assert set(_SECTION_PAYLOADS.values()) == BOT_SECTION_START_PAYLOADS
