@@ -5336,7 +5336,7 @@
         "kind": {
           "URL": "Link",
           "PROMOCODE": "Promocode",
-          "MENU": "Menu",
+          "MENU": "Main menu",
           "CLOSE": "Close",
           "SHARE_REFERRAL": "Share",
           "BUY": "Buy",
@@ -5350,17 +5350,11 @@
         "limit_one": "Up to {{count}} button",
         "limit_other": "Up to {{count}} buttons",
         "label": "Button text",
+        "section": "Bot section",
+        "sectionShort": "Section",
         "target": {
-          "MENU": "The bot’s main menu",
           "CLOSE": "Deletes the message",
-          "SHARE_REFERRAL": "The customer’s referral link",
-          "BUY": "Plan selection, or the subscriptions at the limit",
-          "SUBSCRIPTIONS": "The subscriptions, or the card when there’s one",
-          "DEVICES": "The devices, or the subscriptions where the menu has none",
-          "RENEW": "Renewal of the paid subscription, the list if there are several, a purchase if there’s none",
-          "REFERRALS": "The referral program, or the menu while it’s off",
-          "ENTER_PROMOCODE": "Promocode entry",
-          "LEGAL_DOCUMENTS": "The shop’s documents, or the menu if none are published"
+          "SHARE_REFERRAL": "The customer’s referral link"
         },
         "empty": "No buttons set"
       },
