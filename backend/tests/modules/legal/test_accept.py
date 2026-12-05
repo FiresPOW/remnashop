@@ -1,4 +1,4 @@
-from typing import AsyncIterator
+from typing import AsyncIterator, Final
 
 import pytest
 from redis.asyncio import Redis
@@ -9,7 +9,11 @@ from app.core.config import AppConfig
 from app.core.db.models.legal_document import LegalAcceptance
 from app.core.db.uow import UnitOfWork
 from app.core.enums import LegalAcceptanceTrigger, LegalDocumentKind, Locale, PurchaseChannel
-from app.modules.legal.dto import AcceptLegalDocumentsDto, CreateLegalRevisionDto
+from app.modules.legal.dto import (
+    AcceptLegalDocumentsDto,
+    CreateLegalRevisionDto,
+    GetPendingLegalDocumentsDto,
+)
 from app.modules.legal.recorder import LegalAcceptanceRecorder
 from app.modules.legal.repository import LegalRepository
 from app.modules.legal.usecases import (
@@ -23,6 +27,9 @@ from app.modules.users.repository import UserRepository
 pytestmark = pytest.mark.usefixtures("shown_documents")
 
 BOT = PurchaseChannel.BOT
+_BOT_EN: Final[GetPendingLegalDocumentsDto] = GetPendingLegalDocumentsDto(
+    channel=BOT, locale=Locale.EN
+)
 
 
 @pytest.fixture
@@ -90,15 +97,12 @@ async def test_accept_records_one_row_per_revision(
     session: AsyncSession,
     redis: Redis,
 ) -> None:
-    pending = await _get(legal_repository, translation_repository, uow, redis).execute(
-        customer, BOT, Locale.EN
-    )
+    pending = await _get(legal_repository, translation_repository, uow, redis)(customer, _BOT_EN)
     ids = [document.id for document in pending.documents]
 
-    result = await _accept(legal_repository, translation_repository, uow).execute(
-        AcceptLegalDocumentsDto(
-            user=customer, channel=BOT, locale=Locale.EN, revision_ids=ids, client_ip=None
-        )
+    result = await _accept(legal_repository, translation_repository, uow)(
+        customer,
+        AcceptLegalDocumentsDto(channel=BOT, locale=Locale.EN, revision_ids=ids, client_ip=None),
     )
 
     assert result.documents == []
@@ -116,16 +120,13 @@ async def test_accept_refuses_stale_revision(
     session: AsyncSession,
     redis: Redis,
 ) -> None:
-    pending = await _get(legal_repository, translation_repository, uow, redis).execute(
-        customer, BOT, Locale.EN
-    )
+    pending = await _get(legal_repository, translation_repository, uow, redis)(customer, _BOT_EN)
     shown = [document.id for document in pending.documents]
     fresh = await _revision(legal_repository, LegalDocumentKind.USER_AGREEMENT, "v2")
 
-    result = await _accept(legal_repository, translation_repository, uow).execute(
-        AcceptLegalDocumentsDto(
-            user=customer, channel=BOT, locale=Locale.EN, revision_ids=shown, client_ip=None
-        )
+    result = await _accept(legal_repository, translation_repository, uow)(
+        customer,
+        AcceptLegalDocumentsDto(channel=BOT, locale=Locale.EN, revision_ids=shown, client_ip=None),
     )
 
     assert await _rows(session) == []
@@ -139,10 +140,9 @@ async def test_accept_with_nothing_pending_is_noop(
     uow: UnitOfWork,
     session: AsyncSession,
 ) -> None:
-    result = await _accept(legal_repository, translation_repository, uow).execute(
-        AcceptLegalDocumentsDto(
-            user=customer, channel=BOT, locale=Locale.EN, revision_ids=[], client_ip=None
-        )
+    result = await _accept(legal_repository, translation_repository, uow)(
+        customer,
+        AcceptLegalDocumentsDto(channel=BOT, locale=Locale.EN, revision_ids=[], client_ip=None),
     )
 
     assert result.documents == []
@@ -159,21 +159,21 @@ async def test_nothing_pending_is_cached(
     redis: Redis,
 ) -> None:
     get = _get(legal_repository, translation_repository, uow, redis)
-    pending = await get.execute(customer, BOT, Locale.EN)
-    await _accept(legal_repository, translation_repository, uow).execute(
+    pending = await get(customer, _BOT_EN)
+    await _accept(legal_repository, translation_repository, uow)(
+        customer,
         AcceptLegalDocumentsDto(
-            user=customer,
             channel=BOT,
             locale=Locale.EN,
             revision_ids=[d.id for d in pending.documents],
             client_ip=None,
-        )
+        ),
     )
-    assert (await get.execute(customer, BOT, Locale.EN)).documents == []
+    assert (await get(customer, _BOT_EN)).documents == []
 
     await session.execute(delete(LegalAcceptance))
 
-    assert (await get.execute(customer, BOT, Locale.EN)).documents == []
+    assert (await get(customer, _BOT_EN)).documents == []
 
 
 async def test_new_revision_invalidates_the_cache(
@@ -186,19 +186,19 @@ async def test_new_revision_invalidates_the_cache(
     redis: Redis,
 ) -> None:
     get = _get(legal_repository, translation_repository, uow, redis)
-    pending = await get.execute(customer, BOT, Locale.EN)
-    await _accept(legal_repository, translation_repository, uow).execute(
+    pending = await get(customer, _BOT_EN)
+    await _accept(legal_repository, translation_repository, uow)(
+        customer,
         AcceptLegalDocumentsDto(
-            user=customer,
             channel=BOT,
             locale=Locale.EN,
             revision_ids=[d.id for d in pending.documents],
             client_ip=None,
-        )
+        ),
     )
-    assert (await get.execute(customer, BOT, Locale.EN)).documents == []
+    assert (await get(customer, _BOT_EN)).documents == []
     await session.execute(delete(LegalAcceptance))
 
     await _revision(legal_repository, LegalDocumentKind.USER_AGREEMENT, "v2")
 
-    assert len((await get.execute(customer, BOT, Locale.EN)).documents) == 2
+    assert len((await get(customer, _BOT_EN)).documents) == 2

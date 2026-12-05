@@ -351,7 +351,7 @@ async def _press_accept(
     callback.message = message
     callback.answer = AsyncMock()
     dialog_manager = MagicMock(start=AsyncMock())
-    accept = MagicMock(execute=AsyncMock(return_value=pending_after))
+    accept = AsyncMock(return_value=pending_after)
     await on_legal_accept(
         callback,
         LegalAcceptCallback(ids="1,2"),
@@ -364,9 +364,10 @@ async def _press_accept(
         AsyncMock(),
         dispatcher or MagicMock(feed_update=AsyncMock()),
     )
-    (call,) = accept.execute.await_args_list
-    assert call.args[0].revision_ids == [1, 2]
-    assert call.args[0].channel == PurchaseChannel.BOT
+    (call,) = accept.await_args_list
+    assert call.args[0] is _GATE_USER
+    assert call.args[1].revision_ids == [1, 2]
+    assert call.args[1].channel == PurchaseChannel.BOT
     return message, dialog_manager.start, callback.answer
 
 

@@ -57,8 +57,6 @@ Plain DI-injected classes with an `execute()` method, no `UseCase` base, no acto
 - `modules/emoji_packs/`: public emoji thumbnails/animations (`/emoji-packs/*`), fetched as plain `<img>` sources that can't carry a bearer token.
 - `modules/legal/` (`ListVisibleLegalDocumentsUseCase`), `modules/connect_guide/` (`GetPublicConnectGuideUseCase`), `modules/users/` (`UnsubscribeMarketingUseCase`, an HMAC-signed link): zero-session reads and writes.
 
-The same plain shape serves cabinet-session usecases that take the signed-in customer as `user: UserDto` (from `get_cabinet_user`) rather than an actor with permissions: `modules/identity_links/` (link/unlink identities, confirm a merge) and `legal`'s pending/accept documents.
-
 There is structurally no actor yet — that's what these usecases produce. Don't force them into `UseCase` with a placeholder actor.
 
 ```python

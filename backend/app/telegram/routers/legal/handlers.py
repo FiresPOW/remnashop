@@ -190,14 +190,14 @@ async def on_legal_accept(
     dispatcher: Dispatcher,
 ) -> None:
     revision_ids = [int(part) for part in callback_data.ids.split(",") if part.isdigit()]
-    pending = await accept_legal_documents.execute(
+    pending = await accept_legal_documents(
+        user,
         AcceptLegalDocumentsDto(
-            user=user,
             channel=PurchaseChannel.BOT,
             locale=user.language,
             revision_ids=revision_ids,
             client_ip=None,
-        )
+        ),
     )
     if pending.documents:
         runner = get_translator(i18n, user)
