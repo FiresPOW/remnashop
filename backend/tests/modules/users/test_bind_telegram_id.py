@@ -3,7 +3,12 @@ import pytest
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.core.exceptions import (
+    ConflictError,
+    NotFoundError,
+    PermissionDeniedError,
+    ValidationError,
+)
 from app.core.ports import EventPublisher
 from app.modules.blacklist import BlacklistRepository
 from app.modules.blacklist.dto import BlacklistKind
@@ -144,3 +149,14 @@ async def test_an_admin_cannot_bind_a_typed_telegram_id_to_themselves(
         )
 
     assert error.value.code is ErrorCode.STAFF_TELEGRAM_BIND_REFUSED
+
+
+async def test_bind_refuses_the_site_review_account(use_case, user_repository, owner) -> None:
+    review = await user_repository.create(CreateUserDto(name="review", is_review_account=True))
+
+    with pytest.raises(PermissionDeniedError) as error:
+        await use_case(
+            owner, BindTelegramDto(user_id=review.id, telegram_id=400, client_ip="127.0.0.1")
+        )
+
+    assert error.value.code is ErrorCode.REVIEW_ACCOUNT_RESTRICTED
