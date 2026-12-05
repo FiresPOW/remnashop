@@ -278,7 +278,7 @@ async def test_touch_icon_serves_the_app_icon_as_raster(
 ) -> None:
     icon = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"></svg>'
     upload = await client.put(
-        f"{API_V1}/settings/appearance/cabinet/app-icon",
+        f"{API_V1}/settings/appearance/cabinet/images/app_icon",
         files={"file": ("icon.svg", icon, "image/svg+xml")},
         headers=owner_headers,
     )
