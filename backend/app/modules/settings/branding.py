@@ -89,15 +89,15 @@ def link_preview_html(settings: AppearanceSettingsDto, cabinet_url: str) -> str:
     return "\n".join(tags)
 
 
-# messengers don't render SVG in a preview
-def link_preview_image(logo: AppearanceImageDto) -> Optional[AppearanceImageDto]:
-    if logo.content_type != _SVG_CONTENT_TYPE:
-        return logo
-    png = _svg_logo_png(logo.data)
+# link previews and the iOS home screen don't render SVG
+def raster_image(image: AppearanceImageDto) -> Optional[AppearanceImageDto]:
+    if image.content_type != _SVG_CONTENT_TYPE:
+        return image
+    png = _svg_png(image.data)
     return None if png is None else AppearanceImageDto(data=png, content_type="image/png")
 
 
-# one render per uploaded logo, not per crawler hit
+# one render per upload, not per request
 @lru_cache(maxsize=4)
-def _svg_logo_png(data: bytes) -> Optional[bytes]:
+def _svg_png(data: bytes) -> Optional[bytes]:
     return svg_to_png(data, _PREVIEW_IMAGE_SIDE)

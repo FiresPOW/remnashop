@@ -827,6 +827,7 @@
       "AccountsMergedEvent": "Accounts merged",
       "UserBlockChangedEvent": "User block changed",
       "UserPointsAdjustedEvent": "Points adjusted",
+      "InvitedUserLinkChangedEvent": "Invited user link changed",
       "UserBonusDaysAdjustedEvent": "Bonus days adjusted",
       "UserPersonalDiscountChangedEvent": "Personal discount changed",
       "UserMarkupChangedEvent": "Markup changed",
@@ -1053,6 +1054,10 @@
         "create": "Promocode created",
         "update": "Promocode changed",
         "delete": "Promocode deleted"
+      },
+      "InvitedUserLinkChangedEvent": {
+        "attach": "Invited user attached",
+        "detach": "Invited user detached"
       },
       "ReferralSettingsChangedEvent": {
         "update": "Referral settings changed",
@@ -2580,6 +2585,10 @@
     "REFERRALS_POINTS_MANAGE": "Adjust referral points",
     "REFERRALS_BONUS_DAYS_MANAGE": "Adjust bonus days",
     "REFERRALS_CODE_RESET": "Reset referral codes",
+    "REFERRALS_INVITED_ATTACH": "Attach invited users",
+    "REFERRALS_INVITED_ATTACH_PREVIEW": "Preview attaching an invited user",
+    "REFERRALS_INVITED_DETACH": "Detach invited users",
+    "REFERRALS_INVITED_DETACH_PREVIEW": "Preview detaching an invited user",
     "BACKUPS_VIEW": "View backups",
     "BACKUPS_SETTINGS_VIEW": "View backup settings",
     "BACKUPS_SETTINGS_MANAGE": "Edit backup settings",
@@ -3429,6 +3438,30 @@
     }
   },
   "referrals": {
+    "attach": {
+      "title": "Attach invited user",
+      "change": "Change",
+      "currentReferrer": "Already invited by {{name}} #{{id}}.",
+      "hiddenReferrer": "Already invited by another user.",
+      "reassign": "Reassign to this user",
+      "reassignHint": "The previous referrer stops earning from this user’s payments. Rewards already credited stay.",
+      "rewardInvitee": "Give the invitee their reward",
+      "rewardPast": "Reward past payments",
+      "rewardPastHint": "Paid orders: {{count}}. Rewards follow today’s program settings. Payments already rewarded to this or the previous referrer are skipped.",
+      "futureOnly": "Rewards accrue only for payments from now on.",
+      "confirm": "Attach",
+      "done": "Invited user attached.",
+      "error": "Failed to attach the invited user."
+    },
+    "detach": {
+      "title": "Detach invited user",
+      "text": "{{name}} #{{id}} will no longer count as invited by this user. Their own invitees stay with them.",
+      "reverse": "Take back credited rewards",
+      "reverseHint": "Credited for this invitee: {{rewards}}. If the balance holds less, it drops to zero.",
+      "confirm": "Detach",
+      "done": "Invited user detached.",
+      "error": "Failed to detach the invited user."
+    },
     "title": "Referrals",
     "settings": {
       "enabledLabel": "Invites and rewards",
@@ -4268,6 +4301,8 @@
         "added": "Added",
         "lastFetched": "Last request"
       },
+      "deleteTitle": "Delete the device?",
+      "deleteConfirm": "“{{name}}” is removed from the subscription and frees a slot in the device limit.",
       "deleted": "Device deleted.",
       "deleteAll": "Delete all devices",
       "deleteAllTitle": "Delete all devices?",
@@ -5049,6 +5084,8 @@
     "PUSH_NO_SUBSCRIPTIONS": "Turn on “Push notifications on this device” in your profile under “Notifications”.",
     "PUSH_SUBSCRIPTION_NOT_FOUND": "Device not found.",
     "RATE_LIMITED": "Too many requests — try again later.",
+    "REFERRAL_CYCLE": "The invitee is above this user in the referral chain.",
+    "REFERRAL_NOT_FOUND": "This user isn’t one of their invitees.",
     "REFERRAL_REWARD_ALREADY_GRANTED": "This reward was already granted.",
     "REFERRAL_REWARD_NEGATIVE": "A reward can’t be negative.",
     "REFERRAL_REWARD_PERCENT_TOO_HIGH": "A percent reward can’t exceed 100.",
