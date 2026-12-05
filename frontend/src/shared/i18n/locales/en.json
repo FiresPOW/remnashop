@@ -1074,7 +1074,7 @@
       },
       "CabinetReviewAccessChangedEvent": {
         "issue": "Site review access issued",
-        "revoke": "Site review access turned off"
+        "revoke": "Site review access disabled"
       },
       "AppearanceSettingsChangedEvent": {
         "update": "Appearance changed",
@@ -2028,21 +2028,21 @@
     },
     "reviewAccess": {
       "title": "Site review access",
-      "description": "A login and password for a payment provider’s or bank’s check of the site. The reviewer signs in as a regular customer: a payment made with it is real.",
+      "description": "An account for a payment provider’s or bank’s review of the site. Payments made from it are processed as usual",
       "link": "Sign-in page",
       "login": "Login",
       "password": "Password",
       "expires": "Valid until {{date}}",
-      "noCabinetUrl": "The cabinet address (CABINET_DOMAIN) isn’t set, so there is no link to give.",
-      "restricted": "The shop is closed by the access mode: the reviewer won’t get in.",
+      "noCabinetUrl": "The cabinet address (CABINET_DOMAIN) isn’t set, so no link is available.",
+      "restricted": "The service is closed in the availability settings: review sign-in is unavailable.",
       "reissue": "Reissue",
       "issued": "Review access issued.",
-      "revoked": "Review access turned off.",
-      "reissueTitle": "Reissue the access?",
-      "reissueMessage": "The current login and password stop working and the reviewer is signed out.",
-      "revokeTitle": "Turn off the access?",
-      "revokeMessage": "The login and password stop working and the reviewer is signed out.",
-      "revokeAction": "Turn off"
+      "revoked": "Review access disabled.",
+      "reissueTitle": "Reissue review access?",
+      "reissueMessage": "A new login and password will be generated. The current ones will stop working and the reviewer’s active sessions will be ended.",
+      "revokeTitle": "Disable review access?",
+      "revokeMessage": "The login and password will stop working and the reviewer’s active sessions will be ended.",
+      "revokeAction": "Disable"
     },
     "cabinetAuth": {
       "title": "Cabinet sign-in",
@@ -2466,7 +2466,7 @@
     "CABINET_AUTH_SETTINGS_MANAGE": "Edit cabinet sign-in methods",
     "CABINET_REVIEW_ACCESS_VIEW": "View site review access",
     "CABINET_REVIEW_ACCESS_ISSUE": "Issue site review access",
-    "CABINET_REVIEW_ACCESS_REVOKE": "Turn off site review access",
+    "CABINET_REVIEW_ACCESS_REVOKE": "Disable site review access",
     "CONNECT_GUIDE_VIEW": "View the connect guide",
     "CONNECT_GUIDE_MANAGE": "Edit the connect guide",
     "CONNECT_GUIDE_DETAIL_VIEW": "Open a connect guide",
