@@ -7,6 +7,7 @@ class MainMenu(StatesGroup):
 
 class Subscriptions(StatesGroup):
     LIST = State()
+    CONNECT = State()
     CARD = State()
     DEVICES = State()
     DEVICE = State()

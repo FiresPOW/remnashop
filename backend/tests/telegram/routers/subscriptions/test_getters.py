@@ -89,6 +89,18 @@ async def test_condition_data_without_a_selection_uses_the_first_subscription() 
     assert data["connect_url"] == "https://a"
 
 
+async def test_condition_data_without_a_selection_links_the_first_working_subscription() -> None:
+    limited = _subscription(1, "https://a")
+    limited.status = SubscriptionStatus.LIMITED
+    active = [limited, _subscription(2, "https://b"), _subscription(3, "")]
+    trial = AsyncMock(return_value=MagicMock(is_trial_available=False, plan=None))
+
+    data = await build_condition_data(_user(), active, trial, MagicMock(), cabinet_url="")
+
+    assert data["connect_url"] == "https://b"
+    assert data["connectable_count"] == 1
+
+
 async def test_condition_data_for_a_gone_selection_has_no_subscription() -> None:
     # falling back to another subscription would put its connect link on this card
     active = [_subscription(1, "https://a")]

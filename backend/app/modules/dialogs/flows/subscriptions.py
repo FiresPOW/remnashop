@@ -60,6 +60,26 @@ def register_subscriptions_metadata() -> None:
 
     catalog.register_window(
         catalog.CatalogWindow(
+            key="subscriptions.connect",
+            flow=DialogFlow.SUBSCRIPTION,
+            text_keys=("msg-subscriptions-connect",),
+            banner_name=DEFAULT_BANNER_NAME,
+            buttons=(
+                catalog.CatalogButton(
+                    key="back",
+                    required=True,
+                    text_key="btn-back.general",
+                    row=0,
+                    column=0,
+                    link_type=ButtonLinkType.NAVIGATE,
+                    target_window_key="menu.main",
+                ),
+            ),
+        )
+    )
+
+    catalog.register_window(
+        catalog.CatalogWindow(
             key="subscriptions.card",
             flow=DialogFlow.SUBSCRIPTION,
             text_keys=("msg-subscription-card",),

@@ -104,6 +104,8 @@ msg-menu-devices-confirm-reissue = Reissue the connection link? The old link wil
 btn-menu =
     .connect = Connect
     .connect-icon = 🚀
+    .connect-choice = Connect
+    .connect-choice-icon = 🚀
     .connect-not-available = { $subscription_problem ->
         [LIMITED] TRAFFIC LIMIT REACHED
         [EXPIRED] SUBSCRIPTION EXPIRED
@@ -174,6 +176,12 @@ msg-subscriptions-list =
 
     <blockquote>
     Pick a subscription to connect, renew it or change its plan.
+    </blockquote>
+msg-subscriptions-connect =
+    <b>🚀 Connect</b>
+
+    <blockquote>
+    Pick the subscription to connect.
     </blockquote>
 msg-subscription-card =
     { $is_trial ->

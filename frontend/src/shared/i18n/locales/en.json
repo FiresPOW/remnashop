@@ -3353,6 +3353,7 @@
         },
         "subscriptions": {
           "list": "Subscriptions",
+          "connect": "Pick a subscription to connect",
           "card": "Subscription"
         },
         "referrals": {
