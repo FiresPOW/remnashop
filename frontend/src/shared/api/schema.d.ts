@@ -3123,6 +3123,8 @@ export interface components {
         };
         /** LoyaltySettingsRequest */
         LoyaltySettingsRequest: {
+            /** Counted Since */
+            counted_since?: string | null;
             /** Enabled */
             enabled: boolean;
             /** Tiers */
@@ -3132,6 +3134,8 @@ export interface components {
         };
         /** LoyaltySettingsResponse */
         LoyaltySettingsResponse: {
+            /** Counted Since */
+            counted_since: string | null;
             /** Currency */
             currency: string | null;
             /** Enabled */

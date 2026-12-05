@@ -1,4 +1,4 @@
-import { BadgePercent, CalendarDays, Plus, Power, Trash2 } from "lucide-react";
+import { BadgePercent, CalendarClock, CalendarDays, Plus, Power, Trash2 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,10 +12,12 @@ import { usePermissions } from "@entities/user/use-current-user";
 import { LoyaltyGuideDialog } from "@pages/settings/LoyaltyGuideDialog";
 import { getErrorMessage } from "@shared/api/http";
 import { currencySymbol } from "@shared/lib/format";
+import { parseIsoDate, toIsoDate } from "@shared/lib/iso-date";
 import { blockNonIntegerKeys } from "@shared/lib/number-input";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { Button } from "@shared/ui/Button";
+import { DatePickerField } from "@shared/ui/DatePickerField";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { EYEBROW_CLASS } from "@shared/ui/classes";
 import { ErrorState } from "@shared/ui/glass/EmptyState";
@@ -41,6 +43,11 @@ const SCALE_TICKS = [0, 25, 50, 75, 100];
 const TIER_ROW_CLASS = "grid grid-cols-[2rem_minmax(8rem,12rem)_minmax(0,1fr)_6rem_2rem] items-center gap-3";
 // the first level added by hand to an emptied list
 const FIRST_TIER = { threshold: "10", percent: "3" };
+
+// the API holds a moment; the field, a day in the browser's zone
+function toDay(moment: string | null): string {
+  return moment ? toIsoDate(new Date(moment)) : "";
+}
 
 interface TierDraft {
   threshold: string;
@@ -71,6 +78,8 @@ export function LoyaltySettingsPage() {
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [windowMonths, setWindowMonths] = useState(0);
+  // "" = no start day (counted_since: null)
+  const [countedSince, setCountedSince] = useState("");
   const [tiers, setTiers] = useState<TierDraft[]>([]);
   const [currency, setCurrency] = useState<string | null>(null);
   const [saved, setSaved] = useState<LoyaltySettings | null>(null);
@@ -87,6 +96,7 @@ export function LoyaltySettingsPage() {
     setSaved(settings);
     setEnabled(settings.enabled);
     setWindowMonths(settings.window_months ?? 0);
+    setCountedSince(toDay(settings.counted_since));
     setTiers(settings.tiers.map((tier) => ({ threshold: tier.threshold, percent: String(tier.percent) })));
     setCurrency(settings.currency);
   };
@@ -111,6 +121,7 @@ export function LoyaltySettingsPage() {
     saved !== null &&
     (enabled !== saved.enabled ||
       windowMonths !== (saved.window_months ?? 0) ||
+      countedSince !== toDay(saved.counted_since) ||
       tiers.length !== saved.tiers.length ||
       tiers.some(
         (tier, index) =>
@@ -152,6 +163,7 @@ export function LoyaltySettingsPage() {
         await saveLoyaltySettings({
           enabled,
           window_months: windowMonths === 0 ? null : windowMonths,
+          counted_since: parseIsoDate(countedSince)?.toISOString() ?? null,
           tiers: tiers.map((tier) => ({ threshold: tier.threshold, percent: Number(tier.percent) })),
         }),
       );
@@ -220,6 +232,16 @@ export function LoyaltySettingsPage() {
             <Switch checked={enabled} onChange={setEnabled} disabled={isLocked} />
           </Row>
           <div className={`transition-opacity ${enabled ? "" : "opacity-45"}`}>
+            <Row icon={CalendarClock} label={t("loyalty.settings.sinceLabel")}>
+              <div className={`w-52 ${areSettingsLocked ? "pointer-events-none" : ""}`}>
+                <DatePickerField
+                  value={countedSince}
+                  onChange={setCountedSince}
+                  placeholder={t("loyalty.settings.sincePlaceholder")}
+                  variant="well"
+                />
+              </div>
+            </Row>
             <Row icon={CalendarDays} label={t("loyalty.settings.windowLabel")}>
               <PillTabs
                 items={windowOptions.map((option) => ({ key: String(option.value), label: option.label }))}

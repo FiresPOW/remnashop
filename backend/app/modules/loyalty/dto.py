@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -15,6 +16,7 @@ class LoyaltyTierDto:
 class LoyaltySettingsDto:
     enabled: bool = False
     window_months: Optional[int] = None
+    counted_since: Optional[datetime] = None
     tiers: list[LoyaltyTierDto] = field(default_factory=list)
     # not stored here: pricing's anchor, what thresholds are counted in
     anchor_currency: Optional[Currency] = None
@@ -25,6 +27,7 @@ class UpdateLoyaltySettingsDto:
     # full replace: None in window_months means all time
     enabled: bool
     window_months: Optional[int]
+    counted_since: Optional[datetime]
     tiers: list[LoyaltyTierDto]
 
 

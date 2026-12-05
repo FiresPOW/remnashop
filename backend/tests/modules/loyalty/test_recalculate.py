@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -5,6 +7,7 @@ from app.core.db.models.transaction import Transaction
 from app.core.db.models.user import User
 from app.core.db.uow import UnitOfWork
 from app.core.enums import TransactionStatus
+from app.core.utils.time import datetime_now
 from app.modules.loyalty.dto import RecalculateLoyaltyDto
 from app.modules.loyalty.repository import LoyaltyRepository
 from app.modules.loyalty.usecases import RecalculateLoyaltyDiscountsUseCase
@@ -15,7 +18,10 @@ from tests.modules.loyalty.factories import make_user, paid_order, save_settings
 
 def _use_case(session: AsyncSession, uow: UnitOfWork) -> RecalculateLoyaltyDiscountsUseCase:
     return RecalculateLoyaltyDiscountsUseCase(
-        LoyaltyRepository(session), TransactionRepository(session), UserRepository(session), uow
+        LoyaltyRepository(session),
+        TransactionRepository(session),
+        UserRepository(session),
+        uow,
     )
 
 
@@ -50,6 +56,21 @@ async def test_recalculate_drops_payments_outside_the_window(
     await _use_case(session, uow).system(RecalculateLoyaltyDto(user_ids=[buyer]))
 
     assert await _discount(user_repository, buyer) == 0
+
+
+async def test_recalculate_drops_payments_before_counted_since(
+    session: AsyncSession, uow: UnitOfWork, user_repository: UserRepository
+) -> None:
+    await save_settings(
+        session, window_months=None, counted_since=datetime_now() - timedelta(days=10)
+    )
+    buyer = await make_user(user_repository, 980_007)
+    await paid_order(session, buyer, "600", days_ago=40)
+    await paid_order(session, buyer, "150", days_ago=2)
+
+    await _use_case(session, uow).system(RecalculateLoyaltyDto(user_ids=[buyer]))
+
+    assert await _discount(user_repository, buyer) == 3
 
 
 async def test_recalculate_ignores_refunded_orders(

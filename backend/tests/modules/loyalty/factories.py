@@ -32,7 +32,7 @@ TIERS: Final[list[LoyaltyTierDto]] = [
 
 
 async def save_settings(session: AsyncSession, **overrides: Any) -> None:
-    data = UpdateLoyaltySettingsDto(enabled=True, window_months=12, tiers=TIERS)
+    data = UpdateLoyaltySettingsDto(enabled=True, window_months=12, counted_since=None, tiers=TIERS)
     await LoyaltyRepository(session).save_settings(replace(data, **overrides))
 
 

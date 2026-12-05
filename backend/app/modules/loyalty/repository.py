@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.constants import ONE_CENT
 from app.core.db.models.loyalty_settings import LoyaltySettings
 from app.core.db.singleton import SINGLETON_ID, get_or_create_singleton
+from app.core.utils.time import datetime_now
 from app.modules.loyalty.dto import LoyaltySettingsDto, LoyaltyTierDto, UpdateLoyaltySettingsDto
 from app.modules.plans import ScaledAmountDto
 
@@ -26,10 +27,12 @@ class LoyaltyRepository:
 
     def _to_dto(self, row: Optional[LoyaltySettings]) -> LoyaltySettingsDto:
         if row is None:
-            return LoyaltySettingsDto(tiers=list(DEFAULT_TIERS))
+            # never saved: a program switched on from here counts from today
+            return LoyaltySettingsDto(tiers=list(DEFAULT_TIERS), counted_since=datetime_now())
         return LoyaltySettingsDto(
             enabled=row.enabled,
             window_months=row.window_months,
+            counted_since=row.counted_since,
             tiers=[
                 LoyaltyTierDto(threshold=Decimal(tier["threshold"]), percent=int(tier["percent"]))
                 for tier in row.tiers
@@ -43,6 +46,7 @@ class LoyaltyRepository:
         row = await get_or_create_singleton(self.session, LoyaltySettings, SINGLETON_ID, tiers=[])
         row.enabled = data.enabled
         row.window_months = data.window_months
+        row.counted_since = data.counted_since
         row.tiers = [
             {"threshold": str(tier.threshold.quantize(ONE_CENT)), "percent": tier.percent}
             for tier in data.tiers

@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import { GuideDialog, GuideHeading } from "@shared/ui/glass/GuideDialog";
 
-const SECTIONS = ["tiers", "window", "combine", "recalculation", "exclude"] as const;
+const SECTIONS = ["tiers", "since", "window", "combine", "recalculation", "exclude"] as const;
 
 export function LoyaltyGuideDialog() {
   const { t } = useTranslation();

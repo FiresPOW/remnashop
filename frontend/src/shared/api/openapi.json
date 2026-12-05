@@ -10168,6 +10168,18 @@
       },
       "LoyaltySettingsRequest": {
         "properties": {
+          "counted_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted Since"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -10204,6 +10216,18 @@
       },
       "LoyaltySettingsResponse": {
         "properties": {
+          "counted_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted Since"
+          },
           "currency": {
             "anyOf": [
               {
@@ -10241,6 +10265,7 @@
         "required": [
           "enabled",
           "window_months",
+          "counted_since",
           "tiers",
           "currency"
         ],
