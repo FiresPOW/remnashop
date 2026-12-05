@@ -108,6 +108,23 @@ async def test_session_does_not_outlive_the_access(
     assert session.expires_at <= expires_at + timedelta(seconds=1)
 
 
+async def test_last_second_sign_in_still_gets_a_live_session(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    settings_repository: SettingsRepository,
+    session_repository: SessionRepository,
+    uow: UnitOfWork,
+) -> None:
+    user = await _review_access(
+        user_repository, settings_repository, uow, datetime_now() + timedelta(milliseconds=900)
+    )
+
+    response = await _sign_in(client, _LOGIN, _PASSWORD)
+
+    assert response.status_code == 200
+    assert len(await session_repository.list_active_by_user(user.id)) == 1
+
+
 async def test_blocked_review_account_is_refused(
     client: httpx.AsyncClient,
     user_repository: UserRepository,

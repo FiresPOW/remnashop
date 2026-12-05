@@ -1,4 +1,5 @@
 import hmac
+import math
 from typing import Optional
 
 from app.core.constants import TTL_30D
@@ -60,7 +61,7 @@ class ReviewSignInUseCase:
                 "Invalid login or password", code=ErrorCode.INVALID_CREDENTIALS
             )
         # the session ends with the access, not a month after it
-        ttl = min(TTL_30D, int((settings.review_expires_at - now).total_seconds()))
+        ttl = min(TTL_30D, math.ceil((settings.review_expires_at - now).total_seconds()))
         return await self._sign_in.issue_for(
             account,
             client_ip,
