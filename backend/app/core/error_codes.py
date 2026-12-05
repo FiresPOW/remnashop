@@ -200,6 +200,7 @@ class ErrorCode(UpperStrEnum):
     LOYALTY_TIERS_INVALID = auto()
     LOYALTY_TIERS_REQUIRED = auto()
     MARKUP_PERCENT_INVALID = auto()
+    MARKUP_METHOD_DUPLICATE = auto()
     MERGE_ACCOUNT_BLOCKED = auto()
     MERGE_ACCOUNT_PRIVILEGED = auto()
     MERGE_BOTH_PRIVILEGED = auto()

@@ -494,3 +494,23 @@ async def test_set_markups_ignores_method_for_other_gateway(
     )
 
     assert [(m.gateway_type, m.method) for m in markups] == [(PaymentGatewayType.PLATEGA, None)]
+
+
+@pytest.mark.parametrize(
+    ("gateway_type", "methods"),
+    [
+        (PaymentGatewayType.YOOKASSA, (PaymentMethodKind.SBP, PaymentMethodKind.SBP)),
+        # both are the gateway as a whole outside YooKassa
+        (PaymentGatewayType.PLATEGA, (None, PaymentMethodKind.SBP)),
+    ],
+)
+async def test_set_markups_rejects_two_markups_for_one_method(
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    gateway_type: PaymentGatewayType,
+    methods: tuple[Optional[PaymentMethodKind], Optional[PaymentMethodKind]],
+) -> None:
+    use_case = _set_markups(gateway_repository, uow, RecordingEventPublisher())
+    with pytest.raises(ValidationError) as error:
+        await use_case(OWNER, _markups(gateway_type, (methods[0], "1"), (methods[1], "2")))
+    assert error.value.code is ErrorCode.MARKUP_METHOD_DUPLICATE
