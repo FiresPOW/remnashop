@@ -148,6 +148,7 @@ class TransactionRepository:
             discount_percent=row.discount_percent,
             plan_discount_percent=row.plan_discount_percent,
             markup_percent=row.markup_percent,
+            method_markup_percent=row.method_markup_percent,
             change_credit=row.change_credit,
             discount_source=row.discount_source,
             final_price=row.final_price,
@@ -197,6 +198,7 @@ class TransactionRepository:
             discount_percent=data.discount_percent,
             plan_discount_percent=data.plan_discount_percent,
             markup_percent=data.markup_percent,
+            method_markup_percent=data.method_markup_percent,
             change_credit=data.change_credit,
             discount_source=data.discount_source,
             final_price=data.final_price,
@@ -486,6 +488,14 @@ class TransactionRepository:
             .where(Transaction.id == order_id, Transaction.payment_method.is_(None))
             .values(payment_method=method)
         )
+
+    async def list_paid_by_user(self, user_id: int) -> list[TransactionDto]:
+        rows = await self.session.scalars(
+            select(Transaction)
+            .where(Transaction.user_id == user_id, Transaction.status == TransactionStatus.PAID)
+            .order_by(Transaction.paid_at, Transaction.id)
+        )
+        return [self._to_dto(row) for row in rows]
 
     async def lock_status_by_idempotency_key(self, key: str) -> Optional[TransactionStatus]:
         # serializes with a refund's status write, so a reward can't land after it

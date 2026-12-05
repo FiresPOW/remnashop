@@ -22,7 +22,7 @@ from app.modules.settings.api.schemas import (
 from app.modules.settings.branding import (
     appearance_manifest,
     link_preview_html,
-    link_preview_image,
+    raster_image,
 )
 from app.modules.settings.dto import AppearanceImageKind, AppearanceTarget
 from app.modules.settings.usecases import (
@@ -74,7 +74,7 @@ async def get_cabinet_preview_image(
     use_case: FromDishka[GetPublicAppearanceImageUseCase],
 ) -> Response:
     logo = await use_case.execute(AppearanceTarget.CABINET, AppearanceImageKind.LOGO)
-    image = await asyncio.to_thread(link_preview_image, logo)
+    image = await asyncio.to_thread(raster_image, logo)
     if image is None:
         raise NotFoundError("Logo has no preview", code=ErrorCode.APPEARANCE_IMAGE_NOT_SET)
     return Response(
@@ -119,6 +119,25 @@ async def get_appearance_app_icon(
 ) -> Response:
     image = await use_case.execute(target, AppearanceImageKind.APP_ICON)
     return Response(content=image.data, media_type=image.content_type, headers=_IMAGE_HEADERS)
+
+
+# Linked from the cabinet's index.html as apple-touch-icon: Safari's "Add to Home
+# Screen" ignores the manifest's icons. HEAD too, for link checkers and proxies.
+@router.head("/{target}/touch-icon", include_in_schema=False)
+@router.get("/{target}/touch-icon", response_class=Response, responses=error_responses(404))
+@inject
+async def get_appearance_touch_icon(
+    target: AppearanceTarget, use_case: FromDishka[GetPublicAppearanceImageUseCase]
+) -> Response:
+    icon = await use_case.execute(target, AppearanceImageKind.APP_ICON)
+    image = await asyncio.to_thread(raster_image, icon)
+    if image is None:
+        raise NotFoundError("App icon has no raster form", code=ErrorCode.APPEARANCE_IMAGE_NOT_SET)
+    return Response(
+        content=image.data,
+        media_type=image.content_type,
+        headers={**_IMAGE_HEADERS, "Cache-Control": "no-cache"},
+    )
 
 
 # Linked from index.html: Safari takes the tab icon from the page as loaded and

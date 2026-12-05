@@ -4,14 +4,19 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
+  clearRecommendedGateway,
   createTestPayment,
   getTestPaymentStatus,
   setGatewayActive,
+  setGatewayMarkup,
+  setRecommendedGateway,
   updateGatewayChannels,
   updateGatewaySettings,
   type Gateway,
   type GatewayChannels,
   type GatewayFieldSpec,
+  type GatewayMarkup,
+  type PaymentGatewayType,
   type PaymentMethodKind,
   type TestPaymentChannel,
   type TestPaymentStatus,
@@ -37,6 +42,7 @@ import { ChannelTiles } from "./ChannelTiles";
 import { GATEWAY_DOCS_URLS } from "./docs-links";
 import { GATEWAY_LOGOS, METHOD_LOGOS } from "./logos";
 import { inputModeFor, sanitizeFieldValue } from "./field-input";
+import { MarkupFields, parseMarkup, type MarkupKey } from "./MarkupFields";
 import { OrderedChoicesField } from "./OrderedChoicesField";
 import { PaygateGuideDialog } from "./PaygateGuideDialog";
 
@@ -64,14 +70,30 @@ interface GatewaySettingsCardProps {
   gateway: Gateway;
   fields: GatewayFieldSpec[];
   webhookUrl: string | null;
+  // the gateway holding the shop's one recommended method, if another one
+  recommendedElsewhere: PaymentGatewayType | null;
   onChanged: (gateway: Gateway) => void;
+  // recommending one gateway takes the mark off another
+  onListChanged: (gateways: Gateway[]) => void;
+  // the shop's payment method markups; null: not the admin's to see
+  markups: GatewayMarkup[] | null;
+  onMarkupsChanged: (markups: GatewayMarkup[]) => void;
+}
+
+interface RecommendedDraft {
+  on: boolean;
+  method: PaymentMethodKind | null;
 }
 
 export function GatewaySettingsCard({
   gateway,
   fields,
   webhookUrl,
+  recommendedElsewhere,
   onChanged,
+  onListChanged,
+  markups,
+  onMarkupsChanged,
 }: GatewaySettingsCardProps) {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
@@ -81,6 +103,11 @@ export function GatewaySettingsCard({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isToggling, setIsToggling] = useState(false);
   const [channelsDraft, setChannelsDraft] = useState<GatewayChannels>({});
+  // null: as saved
+  const [recommendedDraft, setRecommendedDraft] = useState<RecommendedDraft | null>(null);
+  const [markupDraft, setMarkupDraft] = useState<Partial<Record<MarkupKey, string>>>({});
+  // null: as saved, on while the gateway has any markup
+  const [markupOnDraft, setMarkupOnDraft] = useState<boolean | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
@@ -141,8 +168,45 @@ export function GatewaySettingsCard({
   );
   const settingsDirty = Object.keys(changedValues).length > 0;
   const channelsDirty = Object.keys(channelsDraft).length > 0;
-  const dirty = settingsDirty || channelsDirty;
+  const recommended: RecommendedDraft = recommendedDraft ?? {
+    on: gateway.is_recommended,
+    method: gateway.recommended_method,
+  };
+  const recommendedDirty = recommendedDraft !== null;
+  const savedMarkup = (key: MarkupKey) =>
+    markups?.find((markup) => markup.gateway_type === gateway.type && (markup.method ?? "ALL") === key)?.percent;
+  const markupValue = (key: MarkupKey) => {
+    const saved = savedMarkup(key);
+    return markupDraft[key] ?? (saved === undefined ? "" : String(Number(saved)));
+  };
+  // YooKassa's rows as the form has them now; any other gateway is one row
+  const markupRowsShown = current("payment_methods")
+    .split(",")
+    .filter((value): value is MarkupKey => value === "ALL" || PAYMENT_METHOD_KINDS.includes(value as PaymentMethodKind));
+  const markupRows: MarkupKey[] =
+    gateway.type === "YOOKASSA" && markupRowsShown.length > 0 ? markupRowsShown : ["ALL"];
+  // a row taken off the list since it was typed into is not saved
+  const markupEntries = (Object.entries(markupDraft) as [MarkupKey, string][]).filter(([key]) =>
+    markupRows.includes(key),
+  );
+  const gatewayMarkups = markups?.filter((markup) => markup.gateway_type === gateway.type) ?? [];
+  const markupSavedOn = gatewayMarkups.length > 0;
+  const markupOn = markupOnDraft ?? markupSavedOn;
+  // switched off: every saved row of the gateway is taken off, shown or not
+  const changedMarkups: [MarkupKey, string][] = markupOn
+    ? markupEntries.filter(([key, value]) => {
+        const percent = parseMarkup(value);
+        return percent !== null && percent !== Number(savedMarkup(key) ?? 0);
+      })
+    : gatewayMarkups.map((markup) => [markup.method ?? "ALL", "0"]);
+  const markupInvalid = markupOn && markupEntries.some(([, value]) => parseMarkup(value) === null);
+  const dirty =
+    (settingsDirty || channelsDirty || recommendedDirty || changedMarkups.length > 0) && !markupInvalid;
   const permissions = usePermissions();
+  const canSetMarkups =
+    permissions.includes("GATEWAYS_MARKUPS_SET") && permissions.includes("GATEWAYS_MARKUPS_CLEAR");
+  const canRecommend =
+    permissions.includes("GATEWAYS_RECOMMENDED_SET") && permissions.includes("GATEWAYS_RECOMMENDED_CLEAR");
   const canUpdate = permissions.includes("GATEWAYS_UPDATE");
   const canSetChannels = permissions.includes("GATEWAYS_CHANNELS_UPDATE");
   const canTest = gateway.is_configured && permissions.includes("GATEWAYS_TEST");
@@ -168,6 +232,26 @@ export function GatewaySettingsCard({
       if (channelsDirty) {
         onChanged(await updateGatewayChannels(gateway.type, channelsDraft));
         setChannelsDraft({});
+      }
+      if (recommendedDirty) {
+        onListChanged(
+          await (recommended.on
+            ? setRecommendedGateway(gateway.type, recommended.method)
+            : clearRecommendedGateway()),
+        );
+        setRecommendedDraft(null);
+      }
+      if (changedMarkups.length > 0) {
+        // one request per row: each saved row leaves the draft at once, so a failure keeps only the rest
+        for (const [key, value] of changedMarkups) {
+          onMarkupsChanged(await setGatewayMarkup(gateway.type, key === "ALL" ? null : key, parseMarkup(value) ?? 0));
+          setMarkupDraft((prev) => {
+            const { [key]: _, ...rest } = prev;
+            return rest;
+          });
+        }
+        setMarkupDraft({});
+        setMarkupOnDraft(null);
       }
       if (settingsDirty) {
         onChanged(await updateGatewaySettings(gateway.type, changedValues));
@@ -255,6 +339,17 @@ export function GatewaySettingsCard({
   const testMethods = (gateway.values.payment_methods ?? "")
     .split(",")
     .filter((value): value is PaymentMethodKind => PAYMENT_METHOD_KINDS.includes(value as PaymentMethodKind));
+  // YooKassa's saved rows, the full page as null; any other gateway is one row
+  const recommendableMethods: (PaymentMethodKind | null)[] = (gateway.values.payment_methods ?? "")
+    .split(",")
+    .filter((value) => value === "ALL" || PAYMENT_METHOD_KINDS.includes(value as PaymentMethodKind))
+    .map((value) => (value === "ALL" ? null : (value as PaymentMethodKind)));
+  const setRecommended = (next: RecommendedDraft) =>
+    setRecommendedDraft(
+      next.on === gateway.is_recommended && (!next.on || next.method === gateway.recommended_method) ? null : next,
+    );
+  const recommendedMethodGone =
+    recommended.on && recommendableMethods.length > 0 && !recommendableMethods.includes(recommended.method);
   // a method taken off the list since it was picked: back to the full page
   const testMethodShown = testMethod !== null && testMethods.includes(testMethod) ? testMethod : "";
   const testButton = canTest && (
@@ -468,6 +563,58 @@ export function GatewaySettingsCard({
             sharedShop={sharedShop}
           />
           {flagFields.map((field) => renderFlag(field))}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3 pr-0.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-foreground">{t("settings.gateways.recommended")}</p>
+                <p className="text-xs text-muted-foreground">
+                  {recommended.on && !gateway.is_recommended && recommendedElsewhere !== null
+                    ? t("settings.gateways.recommendedReplaces", {
+                        name: t(`settings.gateways.types.${recommendedElsewhere}` as ParseKeys),
+                      })
+                    : recommendedMethodGone
+                      ? t("settings.gateways.recommendedMethodGone")
+                      : t("settings.gateways.recommendedHint")}
+                </p>
+              </div>
+              <Switch
+                checked={recommended.on}
+                onChange={(on) =>
+                  setRecommended({
+                    on,
+                    // switched on afresh: the shop's first row, not the full page
+                    method:
+                      gateway.is_recommended && recommendableMethods.includes(gateway.recommended_method)
+                        ? gateway.recommended_method
+                        : (recommendableMethods[0] ?? null),
+                  })
+                }
+                disabled={!canRecommend}
+              />
+            </div>
+            {recommended.on && recommendableMethods.length > 1 && (
+              <Field label={t("settings.gateways.recommendedMethod")} htmlFor={`gateway-${gateway.type}-recommended`}>
+                <SelectDropdown
+                  id={`gateway-${gateway.type}-recommended`}
+                  value={recommended.method ?? "ALL"}
+                  options={recommendableMethods.map((method) => ({
+                    value: method ?? "ALL",
+                    label: t(`settings.gateways.choices.payment_methods.${method ?? "ALL"}` as ParseKeys),
+                  }))}
+                  placeholder={t("settings.gateways.recommendedMethod")}
+                  icon={SlidersHorizontal}
+                  variant="well"
+                  onChange={(value) =>
+                    setRecommended({
+                      on: true,
+                      method: recommendableMethods.find((method) => (method ?? "ALL") === value) ?? null,
+                    })
+                  }
+                  disabled={!canRecommend}
+                />
+              </Field>
+            )}
+          </div>
           {addressFields.map(renderValueField)}
           {webhookUrl !== null && (
             <Field label={t("settings.gateways.webhookLabel")} htmlFor={`gateway-${gateway.type}-webhook`}>
@@ -493,7 +640,18 @@ export function GatewaySettingsCard({
               </Collapse>
             </div>
           ))}
-          {(fields.length > 0 && canUpdate) || canSetChannels ? (
+          {markups !== null && (
+            <MarkupFields
+              gatewayType={gateway.type}
+              rows={markupRows}
+              value={markupValue}
+              onChange={(key, value) => setMarkupDraft((prev) => ({ ...prev, [key]: value }))}
+              on={markupOn}
+              onToggle={(on) => setMarkupOnDraft(on === markupSavedOn ? null : on)}
+              disabled={!canSetMarkups}
+            />
+          )}
+          {(fields.length > 0 && canUpdate) || canSetChannels || canRecommend || canSetMarkups ? (
             // 4px on the fold-out's 12px gap: 16px above Save, as in a Section's footer
             <div className="mt-1">
               <SaveFooter flush dirty={dirty} saving={isSubmitting} beside={testButton} />

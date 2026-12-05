@@ -225,6 +225,16 @@ class AssignReferralRewardsUseCase(UseCase[AssignReferralRewardsDto, None]):
                         f"{status.value if status else 'gone'} now"
                     )
                     return
+                # a referrer detached and attached again holds a new link: the
+                # ledger's unique key wouldn't stop a second payout for one payment
+                if await self._referral_repository.has_reward_for(
+                    data.payment_key, hop.referrer_id
+                ):
+                    logger.info(
+                        f"Referral reward for payment '{data.payment_key}' already paid to "
+                        f"referrer '{hop.referrer_id}', skipping"
+                    )
+                    return
                 await self._referral_repository.create_reward(
                     referral_id=hop.referral_id,
                     referrer_id=hop.referrer_id,

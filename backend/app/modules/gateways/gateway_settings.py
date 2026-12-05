@@ -104,6 +104,13 @@ def yookassa_payment_methods(values: Mapping[str, Any]) -> list[Optional[Payment
     return methods
 
 
+def markup_method(
+    gateway_type: PaymentGatewayType, method: Optional[PaymentMethodKind]
+) -> Optional[PaymentMethodKind]:
+    """The markup row an order uses: YooKassa's method, or the gateway as a whole."""
+    return method if gateway_type is PaymentGatewayType.YOOKASSA else None
+
+
 def yookassa_recurring_enabled(values: dict[str, Any]) -> bool:
     return yookassa_payment_mode(values) != "single"
 

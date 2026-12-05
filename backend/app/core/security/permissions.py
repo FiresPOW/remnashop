@@ -132,6 +132,11 @@ class Permission(UpperStrEnum):
     GATEWAYS_ACTIVE_SET = auto()
     GATEWAYS_CHANNELS_UPDATE = auto()
     GATEWAYS_REORDER = auto()
+    GATEWAYS_RECOMMENDED_SET = auto()
+    GATEWAYS_RECOMMENDED_CLEAR = auto()
+    GATEWAYS_MARKUPS_VIEW = auto()
+    GATEWAYS_MARKUPS_SET = auto()
+    GATEWAYS_MARKUPS_CLEAR = auto()
     GATEWAYS_TEST = auto()
     GATEWAYS_TEST_VIEW = auto()
     PLANS_VIEW = auto()
@@ -240,6 +245,10 @@ class Permission(UpperStrEnum):
     REFERRALS_POINTS_MANAGE = auto()
     REFERRALS_BONUS_DAYS_MANAGE = auto()
     REFERRALS_CODE_RESET = auto()
+    REFERRALS_INVITED_ATTACH = auto()
+    REFERRALS_INVITED_ATTACH_PREVIEW = auto()
+    REFERRALS_INVITED_DETACH = auto()
+    REFERRALS_INVITED_DETACH_PREVIEW = auto()
     LOYALTY_SETTINGS_VIEW = auto()
     LOYALTY_SETTINGS_MANAGE = auto()
     LOYALTY_SETTINGS_RESET = auto()
@@ -410,6 +419,11 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.GATEWAYS_ACTIVE_SET: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_CHANNELS_UPDATE: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_REORDER: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_RECOMMENDED_SET: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_RECOMMENDED_CLEAR: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_MARKUPS_VIEW: PermissionMeta(resource="gateways", kind="read"),
+    Permission.GATEWAYS_MARKUPS_SET: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_MARKUPS_CLEAR: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.PLANS_VIEW: PermissionMeta(resource="plans", kind="read"),
@@ -531,6 +545,10 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.REFERRALS_POINTS_MANAGE: PermissionMeta(resource="referrals", kind="write"),
     Permission.REFERRALS_BONUS_DAYS_MANAGE: PermissionMeta(resource="referrals", kind="write"),
     Permission.REFERRALS_CODE_RESET: PermissionMeta(resource="referrals", kind="write"),
+    Permission.REFERRALS_INVITED_ATTACH: PermissionMeta(resource="referrals", kind="write"),
+    Permission.REFERRALS_INVITED_ATTACH_PREVIEW: PermissionMeta(resource="referrals", kind="read"),
+    Permission.REFERRALS_INVITED_DETACH: PermissionMeta(resource="referrals", kind="write"),
+    Permission.REFERRALS_INVITED_DETACH_PREVIEW: PermissionMeta(resource="referrals", kind="read"),
     Permission.LOYALTY_SETTINGS_VIEW: PermissionMeta(resource="loyalty", kind="read"),
     Permission.LOYALTY_SETTINGS_MANAGE: PermissionMeta(resource="loyalty", kind="write"),
     Permission.LOYALTY_SETTINGS_RESET: PermissionMeta(resource="loyalty", kind="write"),
@@ -613,6 +631,9 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.GATEWAYS_ACTIVE_SET,
         # a gateway other than Stars offered in Telegram can get the bot blocked
         Permission.GATEWAYS_CHANNELS_UPDATE,
+        # changes what every customer pays
+        Permission.GATEWAYS_MARKUPS_SET,
+        Permission.GATEWAYS_MARKUPS_CLEAR,
         # provisions an order nobody paid for
         Permission.TRANSACTIONS_FULFILL,
         # sends money back
@@ -639,6 +660,9 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         # blocks customers in bulk
         Permission.BLACKLIST_SOURCE_ADD,
         Permission.BLACKLIST_SYNC,
+        # credits or takes back referral rewards
+        Permission.REFERRALS_INVITED_ATTACH,
+        Permission.REFERRALS_INVITED_DETACH,
         # irreversible for the customer
         Permission.USERS_DELETE,
         Permission.USERS_MERGE,

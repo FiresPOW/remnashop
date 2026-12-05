@@ -2,9 +2,14 @@ from dishka import Provider, Scope, provide, provide_all
 
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.gateways.usecases import (
+    ClearMarkupUseCase,
+    ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
+    ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
+    SetMarkupUseCase,
+    SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
 )
@@ -20,6 +25,11 @@ class GatewaysProvider(Provider):
         SetGatewayActiveUseCase,
         UpdateGatewayChannelsUseCase,
         ReorderGatewaysUseCase,
+        SetRecommendedGatewayUseCase,
+        ClearRecommendedGatewayUseCase,
+        ClearMarkupUseCase,
+        ListMarkupsUseCase,
+        SetMarkupUseCase,
     )
 
 

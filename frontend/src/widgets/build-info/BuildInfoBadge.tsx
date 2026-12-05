@@ -1,7 +1,8 @@
+import type { TFunction } from "i18next";
 import { createPortal } from "react-dom";
-import { ArrowUpCircle, Clock, ExternalLink, GitBranch, GitCommit, Info, Star } from "lucide-react";
+import { ArrowUpCircle, Clock, ExternalLink, GitBranch, GitCommit, Globe, Info, Server, Star } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { formatDateTime } from "@shared/lib/relative-time";
@@ -12,10 +13,11 @@ import { isNewerVersion } from "@shared/lib/version-compare";
 import { GithubIcon, TelegramIcon } from "@shared/ui/BrandIcons";
 import { InfoRow } from "@shared/ui/InfoRow";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
+import { IconCircle } from "@shared/ui/glass/IconCircle";
 import { ModalCloseContext, useDialogFocus } from "@shared/ui/modal-hooks";
 import { Tag } from "@shared/ui/Tag";
 import { LABEL_CLASSNAME, MOBILE_NAV_ROW_CLASSNAME, SIDEBAR_PILL_CLASSNAME } from "@widgets/sidebar/nav-pill";
-import { GLASS_DIALOG_CARD_CLASS, GLASS_DIALOG_CLASS, GLASS_DIALOG_FOOTER_CLASS, GLASS_DIALOG_PAD_CLASS, GLASS_LINK_BUTTON_CLASS, GLASS_PLATE_CLASS } from "@shared/ui/classes";
+import { GLASS_DIALOG_CLASS, GLASS_DIALOG_FOOTER_CLASS, GLASS_DIALOG_PAD_CLASS, GLASS_LINK_BUTTON_CLASS, GLASS_PLATE_CLASS } from "@shared/ui/classes";
 import { Pressable } from "@shared/ui/Pressable";
 
 interface GithubRelease {
@@ -26,6 +28,19 @@ interface GithubRelease {
 interface GithubCompare {
   ahead_by: number;
   html_url: string;
+}
+
+type GitInfo = SystemMetadata["git"];
+
+interface UpdateCheck {
+  latest?: GithubRelease;
+  compare?: GithubCompare;
+}
+
+interface Update {
+  badge: string;
+  label: string;
+  url: string;
 }
 
 const DEV_BRANCH = "dev";
@@ -42,13 +57,11 @@ const FAKE_OFFICIAL_GIT = {
 export function BuildInfoBadge({ mobile = false }: { mobile?: boolean }) {
   const labelClass = mobile ? "truncate" : LABEL_CLASSNAME;
   const renderOverlay = (content: ReactNode) => mobile ? createPortal(content, document.body) : content;
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { fakeUpdate, fakeOfficialBuild } = useDebugState();
   const [metadata, setMetadata] = useState<SystemMetadata | null>(null);
   const [stars, setStars] = useState<number | null>(null);
   const [isOpen, setIsOpen] = useState(false);
-  const [latestRelease, setLatestRelease] = useState<GithubRelease | null>(null);
-  const [devCompare, setDevCompare] = useState<GithubCompare | null>(null);
   const longPressTimer = useRef<number | null>(null);
   const didLongPress = useRef(false);
 
@@ -66,32 +79,25 @@ export function BuildInfoBadge({ mobile = false }: { mobile?: boolean }) {
             if (!controller.signal.aborted && repo) setStars(repo.stargazers_count);
           })
           .catch(() => {});
-
-        // only a CI build can be compared against releases
-        if (!data.git.is_official_build) return;
-
-        // a dev build has no release to compare with, so count the commits it misses instead
-        if (data.git.branch === DEV_BRANCH && data.git.commit_sha) {
-          fetch(githubApiUrl(data.repository_url, `/compare/${data.git.commit_sha}...${DEV_BRANCH}`), { signal: controller.signal })
-            .then((response) => (response.ok ? (response.json() as Promise<GithubCompare>) : null))
-            .then((compare) => {
-              if (!controller.signal.aborted) setDevCompare(compare);
-            })
-            .catch(() => {});
-          return;
-        }
-
-        fetch(githubApiUrl(data.repository_url, "/releases/latest"), { signal: controller.signal })
-          .then((response) => (response.ok ? (response.json() as Promise<GithubRelease>) : null))
-          .then((release) => {
-            if (!controller.signal.aborted) setLatestRelease(release);
-          })
-          .catch(() => {});
       })
       .catch(() => {});
 
     return () => controller.abort();
   }, []);
+
+  // only a CI build can be compared against releases
+  const shopUpdate = useAvailableUpdate(
+    metadata?.git.is_official_build ? metadata.repository_url : null,
+    metadata?.git.branch ?? null,
+    metadata?.git.commit_sha ?? null,
+  );
+  // the cabinet reports its build only from a CI image
+  const cabinet = metadata?.cabinet ?? null;
+  const cabinetUpdate = useAvailableUpdate(
+    cabinet?.version ? cabinet.repository_url : null,
+    cabinet?.git.branch ?? null,
+    cabinet?.git.commit_sha ?? null,
+  );
 
 
   const startLongPress = () => {
@@ -121,14 +127,12 @@ export function BuildInfoBadge({ mobile = false }: { mobile?: boolean }) {
 
   const git = fakeOfficialBuild ? FAKE_OFFICIAL_GIT : metadata.git;
   const currentVersion = metadata.version;
-  const release = fakeUpdate
-    ? { tag_name: "v999.0.0", html_url: `${metadata.repository_url}/releases` }
-    : latestRelease;
-  const update = devCompare && devCompare.ahead_by > 0
-    ? { badge: `+${devCompare.ahead_by}`, label: t("buildInfo.newCommits", { count: devCompare.ahead_by }), url: devCompare.html_url }
-    : release && isNewerVersion(release.tag_name, currentVersion)
-      ? { badge: release.tag_name, label: release.tag_name, url: release.html_url }
-      : null;
+  const update = toUpdate(
+    fakeUpdate ? { latest: { tag_name: "v999.0.0", html_url: `${metadata.repository_url}/releases` } } : shopUpdate,
+    currentVersion,
+    t,
+  );
+  const cabinetVersionUpdate = cabinet?.version ? toUpdate(cabinetUpdate, cabinet.version, t) : null;
 
   return (
     <>
@@ -141,7 +145,13 @@ export function BuildInfoBadge({ mobile = false }: { mobile?: boolean }) {
         onContextMenu={(event) => event.preventDefault()}
         className={mobile ? MOBILE_NAV_ROW_CLASSNAME : SIDEBAR_PILL_CLASSNAME}
       >
-        <Info className="size-4 shrink-0" />
+        <span className="relative flex shrink-0">
+          <Info className="size-4" />
+          {/* the cabinet's update: its version is only in the dialog */}
+          {cabinetVersionUpdate && (
+            <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-primary shadow-[0_0_6px_var(--color-primary)]" />
+          )}
+        </span>
         <span className={`${labelClass} font-mono`}>{currentVersion}</span>
         {update && (
           <span
@@ -172,70 +182,24 @@ export function BuildInfoBadge({ mobile = false }: { mobile?: boolean }) {
             <DialogHeader icon={Info} title={t("buildInfo.title")} />
 
             <div className={`flex flex-col gap-3 ${GLASS_DIALOG_PAD_CLASS}`}>
-              <div className={GLASS_DIALOG_CARD_CLASS}>
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs text-muted-foreground">{t("buildInfo.version")}</div>
-                    <div className="mt-0.5 font-mono text-base font-semibold text-foreground">v{currentVersion}</div>
-                  </div>
+              <ProductCard
+                icon={Server}
+                name={t("buildInfo.shop")}
+                version={`v${currentVersion}`}
+                update={update}
+                git={git}
+                repositoryUrl={metadata.repository_url}
+              />
 
-                  {update && isHttpsUrl(update.url) && (
-                    <Pressable
-                      as="a"
-                      href={update.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex h-8 items-center gap-1.5 rounded-full border border-primary/35 bg-primary/15 px-3 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/20"
-                    >
-                      <ArrowUpCircle className="size-3.5" />
-                      {update.label}
-                    </Pressable>
-                  )}
-                </div>
-              </div>
-
-              {git.is_official_build && (git.branch || git.commit_sha) && (
-                <div className={`${GLASS_PLATE_CLASS} flex flex-col px-1 py-1.5`}>
-                {git.branch && (
-                  <InfoRow icon={GitBranch} label={t("buildInfo.branch")} copyValue={git.branch} mono>
-                    {git.branch}
-                  </InfoRow>
-                )}
-
-                {git.commit_sha && (
-                  <InfoRow
-                    icon={GitCommit}
-                    label={t("buildInfo.commit")}
-                    copyValue={git.commit_sha}
-                    action={
-                      <Pressable
-                        as="a"
-                        href={`${metadata.repository_url}/commit/${git.commit_sha}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        // -m-1 p-1: a round 22px press area, the row's layout unchanged
-                        className="-m-1 rounded-full p-1 text-muted-foreground transition-colors hover:text-primary"
-                      >
-                        <ExternalLink className="size-3.5" />
-                      </Pressable>
-                    }
-                    mono
-                  >
-                    {git.commit_sha.slice(0, 7)}
-                  </InfoRow>
-                )}
-
-                {git.commit_sha && git.commit_date && (
-                  <InfoRow
-                    icon={Clock}
-                    label={t("buildInfo.commitDate")}
-                    copyValue={formatDateTime(git.commit_date, i18n.language)}
-                    mono
-                  >
-                    {formatDateTime(git.commit_date, i18n.language)}
-                  </InfoRow>
-                )}
-                </div>
+              {cabinet && (
+                <ProductCard
+                  icon={Globe}
+                  name={t("buildInfo.cabinet")}
+                  version={cabinet.version ? `v${cabinet.version}` : t("buildInfo.cabinetVersionUnknown")}
+                  update={cabinetVersionUpdate}
+                  git={cabinet.git}
+                  repositoryUrl={cabinet.repository_url}
+                />
               )}
             </div>
 
@@ -282,5 +246,131 @@ function BuildInfoPanel({ onEscape, children }: { onEscape: () => void; children
     >
       <ModalCloseContext.Provider value={onEscape}>{children}</ModalCloseContext.Provider>
     </motion.div>
+  );
+}
+
+interface ProductCardProps {
+  icon: ComponentType<{ className?: string }>;
+  name: string;
+  version: string;
+  update: Update | null;
+  git: GitInfo;
+  repositoryUrl: string;
+}
+
+function ProductCard({ icon, name, version, update, git, repositoryUrl }: ProductCardProps) {
+  return (
+    <div className={`${GLASS_PLATE_CLASS} flex flex-col`}>
+      <div className="flex items-center justify-between gap-3 p-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <IconCircle icon={icon} />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold text-foreground">{name}</div>
+            <div className="font-mono text-xs text-muted-foreground">{version}</div>
+          </div>
+        </div>
+
+        {update && isHttpsUrl(update.url) && (
+          <Pressable
+            as="a"
+            href={update.url}
+            target="_blank"
+            rel="noreferrer"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-primary/35 bg-primary/15 px-3 font-mono text-xs font-medium text-primary transition-colors hover:bg-primary/20"
+          >
+            <ArrowUpCircle className="size-3.5" />
+            {update.label}
+          </Pressable>
+        )}
+      </div>
+
+      <GitInfoRows git={git} repositoryUrl={repositoryUrl} />
+    </div>
+  );
+}
+
+function useAvailableUpdate(repositoryUrl: string | null, branch: string | null, commitSha: string | null): UpdateCheck | null {
+  const [check, setCheck] = useState<UpdateCheck | null>(null);
+
+  useEffect(() => {
+    if (!repositoryUrl) return;
+    const controller = new AbortController();
+    // a dev build has no release to compare with, so count the commits it misses instead
+    const compareSha = branch === DEV_BRANCH ? commitSha : null;
+    const url = compareSha
+      ? githubApiUrl(repositoryUrl, `/compare/${compareSha}...${DEV_BRANCH}`)
+      : githubApiUrl(repositoryUrl, "/releases/latest");
+
+    fetch(url, { signal: controller.signal })
+      .then((response) => (response.ok ? (response.json() as Promise<GithubCompare & GithubRelease>) : null))
+      .then((body) => {
+        if (controller.signal.aborted || !body) return;
+        setCheck(compareSha ? { compare: body } : { latest: body });
+      })
+      .catch(() => {});
+
+    return () => controller.abort();
+  }, [repositoryUrl, branch, commitSha]);
+
+  return check;
+}
+
+function toUpdate(check: UpdateCheck | null, currentVersion: string, t: TFunction): Update | null {
+  if (check?.compare && check.compare.ahead_by > 0) {
+    const count = check.compare.ahead_by;
+    return { badge: `+${count}`, label: t("buildInfo.newCommits", { count }), url: check.compare.html_url };
+  }
+  if (check?.latest && isNewerVersion(check.latest.tag_name, currentVersion)) {
+    return { badge: check.latest.tag_name, label: check.latest.tag_name, url: check.latest.html_url };
+  }
+  return null;
+}
+
+function GitInfoRows({ git, repositoryUrl }: { git: GitInfo; repositoryUrl: string }) {
+  const { t, i18n } = useTranslation();
+  if (!git.is_official_build || !(git.branch || git.commit_sha)) return null;
+
+  return (
+    <div className="flex flex-col border-t border-white/[0.08] px-1 py-1.5">
+      {git.branch && (
+        <InfoRow icon={GitBranch} label={t("buildInfo.branch")} copyValue={git.branch} mono>
+          {git.branch}
+        </InfoRow>
+      )}
+
+      {git.commit_sha && (
+        <InfoRow
+          icon={GitCommit}
+          label={t("buildInfo.commit")}
+          copyValue={git.commit_sha}
+          action={
+            <Pressable
+              as="a"
+              href={`${repositoryUrl}/commit/${git.commit_sha}`}
+              target="_blank"
+              rel="noreferrer"
+              // -m-1 p-1: a round 22px press area, the row's layout unchanged
+              className="-m-1 rounded-full p-1 text-muted-foreground transition-colors hover:text-primary"
+            >
+              <ExternalLink className="size-3.5" />
+            </Pressable>
+          }
+          mono
+        >
+          {git.commit_sha.slice(0, 7)}
+        </InfoRow>
+      )}
+
+      {git.commit_sha && git.commit_date && (
+        <InfoRow
+          icon={Clock}
+          label={t("buildInfo.commitDate")}
+          copyValue={formatDateTime(git.commit_date, i18n.language)}
+          mono
+        >
+          {formatDateTime(git.commit_date, i18n.language)}
+        </InfoRow>
+      )}
+    </div>
   );
 }

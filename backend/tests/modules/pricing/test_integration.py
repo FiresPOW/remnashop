@@ -171,6 +171,7 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
             SubscriptionRepository(plan_repository.session),
             SettingsRepository(plan_repository.session),
             make_change_credit_calculator(plan_repository.session, remnawave_sdk),
+            gateway_repository,
         ),
         user_repository,
         gateway_repository,

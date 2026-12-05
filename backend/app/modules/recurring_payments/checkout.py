@@ -99,11 +99,12 @@ class RecurringCheckoutConsent:
             target_subscription_id=data.target_subscription_id,
             purchase_type=data.purchase_type,
             initial_amount=quote.final_price,
-            amount_limit=quote.base_price,
+            amount_limit=quote.method_base_price,
             currency=data.currency,
             duration_days=data.duration_days,
             locale=data.legal_locale or actor.language,
             channel=data.channel,
+            method_markup_percent=quote.method_markup_percent,
         )
         if not recurring_allowed or data.recurring_terms_id != terms.terms_id:
             raise ConflictError(

@@ -3,9 +3,11 @@ import { useTranslation } from "react-i18next";
 
 import {
   getGatewayCatalog,
+  listGatewayMarkups,
   listGateways,
   type Gateway,
   type GatewayCatalogEntry,
+  type GatewayMarkup,
 } from "@entities/gateways/api";
 import { usePermissions } from "@entities/user/use-current-user";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
@@ -19,17 +21,25 @@ import { PaymentEmailField } from "./PaymentEmailField";
 interface GatewaysData {
   gateways: Gateway[];
   catalog: GatewayCatalogEntry[];
+  // null: not the admin's to see
+  markups: GatewayMarkup[] | null;
 }
 
-async function loadGatewaysData(signal?: AbortSignal): Promise<GatewaysData> {
-  const [gateways, catalog] = await Promise.all([listGateways(signal), getGatewayCatalog(signal)]);
-  return { gateways, catalog };
+async function loadGatewaysData(canViewMarkups: boolean, signal?: AbortSignal): Promise<GatewaysData> {
+  const [gateways, catalog, markups] = await Promise.all([
+    listGateways(signal),
+    getGatewayCatalog(signal),
+    canViewMarkups ? listGatewayMarkups(signal) : null,
+  ]);
+  return { gateways, catalog, markups };
 }
 
 export function GatewaysSettingsList() {
   const { t } = useTranslation();
-  const [state, , setData] = useAsyncResource(loadGatewaysData);
-  const canViewShop = usePermissions().includes("SHOP_SETTINGS_VIEW");
+  const permissions = usePermissions();
+  const canViewMarkups = permissions.includes("GATEWAYS_MARKUPS_VIEW");
+  const [state, , setData] = useAsyncResource((signal) => loadGatewaysData(canViewMarkups, signal));
+  const canViewShop = permissions.includes("SHOP_SETTINGS_VIEW");
 
   return (
     <Section icon={CreditCard} title={t("settings.gateways.title")} description={t("settings.gateways.description")}>
@@ -48,13 +58,18 @@ export function GatewaysSettingsList() {
                 gateway={gateway}
                 fields={entry?.fields ?? []}
                 webhookUrl={entry?.webhook_url ?? null}
+                recommendedElsewhere={
+                  state.data.gateways.find((other) => other.is_recommended && other.type !== gateway.type)?.type ?? null
+                }
+                onListChanged={(gateways) => setData((prev) => ({ ...prev, gateways }))}
+                markups={state.data.markups}
+                onMarkupsChanged={(markups) => setData((prev) => ({ ...prev, markups }))}
+                // from the latest list: one Save can replace the whole list first
                 onChanged={(updated) =>
-                  setData({
-                    ...state.data,
-                    gateways: state.data.gateways.map((existing) =>
-                      existing.type === updated.type ? updated : existing,
-                    ),
-                  })
+                  setData((prev) => ({
+                    ...prev,
+                    gateways: prev.gateways.map((existing) => (existing.type === updated.type ? updated : existing)),
+                  }))
                 }
               />
             );

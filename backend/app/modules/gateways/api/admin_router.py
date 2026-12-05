@@ -6,35 +6,123 @@ from app.api.dependencies.admin import require_admin, require_admin_user
 from app.api.errors import error_responses
 from app.core.actor import Actor
 from app.core.config import AppConfig
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.modules.gateways.api.schemas import (
     GatewayCatalogEntryResponse,
     GatewayCatalogResponse,
     GatewayFieldConditionResponse,
     GatewayFieldSpecResponse,
     GatewayListResponse,
+    GatewayMarkupListResponse,
+    GatewayMarkupResponse,
     GatewayResponse,
     ReorderGatewaysRequest,
+    SetGatewayMarkupRequest,
+    SetRecommendedGatewayRequest,
     UpdateGatewayRequest,
     UpdateGatewaySettingsRequest,
 )
 from app.modules.gateways.dto import (
+    ClearMarkupDto,
+    PaymentMethodMarkupDto,
     ReorderGatewaysDto,
     SetGatewayActiveDto,
+    SetMarkupDto,
+    SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
 from app.modules.gateways.usecases import (
+    ClearMarkupUseCase,
+    ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
+    ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
+    SetMarkupUseCase,
+    SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
 )
 from app.modules.users import UserDto
 
 router = APIRouter(prefix="/gateways", tags=["gateways"])
+
+
+def _markup_list(markups: list[PaymentMethodMarkupDto]) -> GatewayMarkupListResponse:
+    items = [GatewayMarkupResponse.model_validate(m, from_attributes=True) for m in markups]
+    return GatewayMarkupListResponse(items=items, total=len(items))
+
+
+@router.get("/markups", response_model=GatewayMarkupListResponse)
+@inject
+async def list_gateway_markups(
+    use_case: FromDishka[ListMarkupsUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayMarkupListResponse:
+    return _markup_list(await use_case(actor))
+
+
+# the gateway as a whole: YooKassa's full payment page, any other gateway's only button
+@router.put(
+    "/markups/{gateway_type}",
+    response_model=GatewayMarkupListResponse,
+    responses=error_responses(400),
+)
+@inject
+async def set_gateway_markup(
+    gateway_type: PaymentGatewayType,
+    payload: SetGatewayMarkupRequest,
+    use_case: FromDishka[SetMarkupUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayMarkupListResponse:
+    markups = await use_case(
+        actor, SetMarkupDto(gateway_type=gateway_type, percent=payload.percent)
+    )
+    return _markup_list(markups)
+
+
+@router.delete("/markups/{gateway_type}", response_model=GatewayMarkupListResponse)
+@inject
+async def clear_gateway_markup(
+    gateway_type: PaymentGatewayType,
+    use_case: FromDishka[ClearMarkupUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayMarkupListResponse:
+    markups = await use_case(actor, ClearMarkupDto(gateway_type=gateway_type))
+    return _markup_list(markups)
+
+
+@router.put(
+    "/markups/{gateway_type}/{method}",
+    response_model=GatewayMarkupListResponse,
+    responses=error_responses(400),
+)
+@inject
+async def set_payment_method_markup(
+    gateway_type: PaymentGatewayType,
+    method: PaymentMethodKind,
+    payload: SetGatewayMarkupRequest,
+    use_case: FromDishka[SetMarkupUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayMarkupListResponse:
+    markups = await use_case(
+        actor, SetMarkupDto(gateway_type=gateway_type, method=method, percent=payload.percent)
+    )
+    return _markup_list(markups)
+
+
+@router.delete("/markups/{gateway_type}/{method}", response_model=GatewayMarkupListResponse)
+@inject
+async def clear_payment_method_markup(
+    gateway_type: PaymentGatewayType,
+    method: PaymentMethodKind,
+    use_case: FromDishka[ClearMarkupUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayMarkupListResponse:
+    markups = await use_case(actor, ClearMarkupDto(gateway_type=gateway_type, method=method))
+    return _markup_list(markups)
 
 
 @router.get("", response_model=GatewayListResponse)
@@ -157,5 +245,30 @@ async def reorder_gateways(
     actor: Actor = Depends(require_admin),
 ) -> GatewayListResponse:
     gateways = await use_case(actor, ReorderGatewaysDto(ordered_types=payload.types))
+    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
+    return GatewayListResponse(items=items, total=len(items))
+
+
+@router.put("/recommended", response_model=GatewayListResponse, responses=error_responses(400))
+@inject
+async def set_recommended_gateway(
+    payload: SetRecommendedGatewayRequest,
+    use_case: FromDishka[SetRecommendedGatewayUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayListResponse:
+    gateways = await use_case(
+        actor, SetRecommendedGatewayDto(type=payload.gateway_type, method=payload.method)
+    )
+    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
+    return GatewayListResponse(items=items, total=len(items))
+
+
+@router.delete("/recommended", response_model=GatewayListResponse)
+@inject
+async def clear_recommended_gateway(
+    use_case: FromDishka[ClearRecommendedGatewayUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayListResponse:
+    gateways = await use_case(actor)
     items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
     return GatewayListResponse(items=items, total=len(items))

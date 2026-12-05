@@ -1,12 +1,20 @@
 import json
+from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.constants import ZERO_AMOUNT
 from app.core.db.models.payment_gateway import PaymentGateway
-from app.core.enums import PaymentGatewayType
-from app.modules.gateways.dto import PaymentGatewayDto, default_telegram_enabled
+from app.core.db.models.payment_method_markup import PaymentMethodMarkup
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
+from app.modules.gateways.dto import (
+    PaymentGatewayDto,
+    PaymentMethodMarkupDto,
+    default_telegram_enabled,
+)
 from app.modules.gateways.field_catalog import (
     gateway_flags,
     gateway_splits_channels,
@@ -35,6 +43,8 @@ class GatewayRepository:
             splits_channels=gateway_splits_channels(row.type, values),
             telegram_enabled=row.telegram_enabled,
             cabinet_enabled=row.cabinet_enabled,
+            is_recommended=row.is_recommended,
+            recommended_method=row.recommended_method,
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
@@ -140,6 +150,26 @@ class GatewayRepository:
         await self.session.refresh(row)
         return self._to_dto(row)
 
+    async def clear_recommended(self) -> None:
+        await self.session.execute(
+            update(PaymentGateway)
+            .where(PaymentGateway.is_recommended)
+            .values(is_recommended=False, recommended_method=None)
+        )
+
+    async def set_recommended(
+        self, gateway_type: PaymentGatewayType, method: Optional[PaymentMethodKind]
+    ) -> PaymentGatewayDto:
+        row = await self._get_row(gateway_type)
+        if row is None:
+            row = self._new_row(gateway_type)
+        row.is_recommended = True
+        row.recommended_method = method
+
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_dto(row)
+
     async def reorder(self, ordered_types: list[PaymentGatewayType]) -> list[PaymentGatewayDto]:
         result = await self.session.execute(select(PaymentGateway))
         rows_by_type = {row.type: row for row in result.scalars()}
@@ -156,3 +186,49 @@ class GatewayRepository:
         )
         refreshed_by_type = {row.type: row for row in result.scalars()}
         return [self._to_dto(refreshed_by_type[gateway_type]) for gateway_type in ordered_types]
+
+    def _to_markup_dto(self, row: PaymentMethodMarkup) -> PaymentMethodMarkupDto:
+        return PaymentMethodMarkupDto.model_validate(row, from_attributes=True)
+
+    async def list_markups(self) -> list[PaymentMethodMarkupDto]:
+        result = await self.session.scalars(
+            select(PaymentMethodMarkup).order_by(PaymentMethodMarkup.id)
+        )
+        return [self._to_markup_dto(row) for row in result]
+
+    async def find_markup_percent(
+        self, gateway_type: PaymentGatewayType, method: Optional[PaymentMethodKind]
+    ) -> Decimal:
+        percent: Optional[Decimal] = await self.session.scalar(
+            select(PaymentMethodMarkup.percent).where(
+                PaymentMethodMarkup.gateway_type == gateway_type,
+                PaymentMethodMarkup.method.is_not_distinct_from(method),
+            )
+        )
+        return percent if percent is not None else ZERO_AMOUNT
+
+    async def set_markup(
+        self,
+        gateway_type: PaymentGatewayType,
+        method: Optional[PaymentMethodKind],
+        percent: Decimal,
+    ) -> None:
+        statement = insert(PaymentMethodMarkup).values(
+            gateway_type=gateway_type, method=method, percent=percent
+        )
+        await self.session.execute(
+            statement.on_conflict_do_update(
+                index_elements=[PaymentMethodMarkup.gateway_type, PaymentMethodMarkup.method],
+                set_={"percent": statement.excluded.percent},
+            )
+        )
+
+    async def delete_markup(
+        self, gateway_type: PaymentGatewayType, method: Optional[PaymentMethodKind]
+    ) -> None:
+        await self.session.execute(
+            delete(PaymentMethodMarkup).where(
+                PaymentMethodMarkup.gateway_type == gateway_type,
+                PaymentMethodMarkup.method.is_not_distinct_from(method),
+            )
+        )

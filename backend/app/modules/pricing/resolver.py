@@ -1,6 +1,6 @@
 from collections.abc import Iterable
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
-from typing import Final, Optional, Protocol
+from typing import Final, Optional, Protocol, Union
 
 from app.core.constants import ZERO_AMOUNT
 from app.core.enums import Currency, RoundingMode
@@ -65,8 +65,8 @@ def apply_discounts(price: Decimal, rate: CurrencyRateDto, *percents: int) -> De
     return round_amount(discounted / _HUNDRED ** len(percents), rate, charm=False)
 
 
-def apply_markup(price: Decimal, rate: CurrencyRateDto, percent: int) -> Decimal:
-    """The price raised by a customer's markup; free stays free."""
+def apply_markup(price: Decimal, rate: CurrencyRateDto, percent: Union[int, Decimal]) -> Decimal:
+    """The price raised by a markup (the customer's, the payment method's); free stays free."""
     if price == 0 or percent <= 0:
         return price
     # no charm ending: on a price already ending in it, the next one up can be +30% for a +5% markup

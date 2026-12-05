@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost, apiPut } from "@shared/api/http";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@shared/api/http";
 import type { ApiSchema } from "@shared/api/schemas";
 
 export type Gateway = ApiSchema<"GatewayResponse">;
@@ -35,6 +35,44 @@ export function updateGatewayChannels(type: PaymentGatewayType, channels: Gatewa
 export function setGatewayActive(type: PaymentGatewayType, active: boolean): Promise<Gateway> {
   const action = active ? "enable" : "disable";
   return apiPost<Gateway, Record<string, never>>(`/gateways/${type}/actions/${action}`, {});
+}
+
+export function setRecommendedGateway(
+  type: PaymentGatewayType,
+  method: PaymentMethodKind | null,
+): Promise<Gateway[]> {
+  return apiPut<ApiSchema<"GatewayListResponse">, ApiSchema<"SetRecommendedGatewayRequest">>(
+    "/gateways/recommended",
+    { gateway_type: type, method },
+  ).then((response) => response.items);
+}
+
+export function clearRecommendedGateway(): Promise<Gateway[]> {
+  return apiDelete<ApiSchema<"GatewayListResponse">>("/gateways/recommended").then((response) => response.items);
+}
+
+export type GatewayMarkup = ApiSchema<"GatewayMarkupResponse">;
+
+export function listGatewayMarkups(signal?: AbortSignal): Promise<GatewayMarkup[]> {
+  return apiGet<ApiSchema<"GatewayMarkupListResponse">>("/gateways/markups", signal).then(
+    (response) => response.items,
+  );
+}
+
+// method null: the gateway as a whole; percent 0 takes the markup off
+export function setGatewayMarkup(
+  type: PaymentGatewayType,
+  method: PaymentMethodKind | null,
+  percent: number,
+): Promise<GatewayMarkup[]> {
+  const path = method === null ? `/gateways/markups/${type}` : `/gateways/markups/${type}/${method}`;
+  const request =
+    percent === 0
+      ? apiDelete<ApiSchema<"GatewayMarkupListResponse">>(path)
+      : apiPut<ApiSchema<"GatewayMarkupListResponse">, ApiSchema<"SetGatewayMarkupRequest">>(path, {
+          percent: String(percent),
+        });
+  return request.then((response) => response.items);
 }
 
 export type TestPayment = ApiSchema<"TestPaymentResponse">;

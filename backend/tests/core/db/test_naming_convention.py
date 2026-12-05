@@ -17,6 +17,7 @@ _CHECK_NAMES: Final[frozenset[str]] = frozenset(
         "ck_currency_rates_charm_ending_range",
         "ck_currency_rates_min_amount_nonneg",
         "ck_currency_rates_rate_positive",
+        "ck_payment_method_markups_percent_range",
         "ck_plan_durations_base_price_non_negative",
         "ck_plans_discount_percent_range",
         "ck_referrals_level_range",

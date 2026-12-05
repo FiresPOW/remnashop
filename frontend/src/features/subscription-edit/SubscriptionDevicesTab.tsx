@@ -11,6 +11,7 @@ import { getErrorMessage } from "@shared/api/http";
 import { formatDate, formatDateTime, formatRelative } from "@shared/lib/relative-time";
 import { toast } from "@shared/lib/toast";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
+import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { DialogCard } from "@shared/ui/glass/DialogCard";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { Row } from "@shared/ui/glass/Row";
@@ -30,6 +31,7 @@ export function SubscriptionDevicesTab({ subscriptionId, userId }: { subscriptio
   const [state, reload, setData] = useAsyncResource((signal) => listSubscriptionDevices(subscriptionId, signal));
   const [isBusy, setIsBusy] = useState(false);
   const [openHwid, setOpenHwid] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ hwid: string; label: string } | null>(null);
 
   const run = async (action: () => Promise<void>, done: string) => {
     setIsBusy(true);
@@ -62,72 +64,88 @@ export function SubscriptionDevicesTab({ subscriptionId, userId }: { subscriptio
           <EmptyState icon={Smartphone} text={t("subscriptions.devices.empty")} />
         )}
         {state.kind === "ready" &&
-          state.data.items.map((device) => (
-            <Row
-              key={device.hwid}
-              size="sm"
-              icon={Smartphone}
-              label={
-                [device.name, device.device_model, [device.platform, device.os_version].filter(Boolean).join(" "), device.app]
-                  .filter(Boolean)
-                  .join(" · ") || t("common.none")
-              }
-              description={t("subscriptions.devices.added", { date: formatDate(device.created_at, i18n.language) })}
-              expanded={openHwid === device.hwid}
-              // a narrow dialog needs that width for the name
-              chevron={false}
-              onClick={() => setOpenHwid((open) => (open === device.hwid ? null : device.hwid))}
-              panel={
-                <div className="flex flex-col">
-                  <InfoRow icon={Fingerprint} label={t("subscriptions.devices.details.hwid")} copyValue={device.hwid} mono>
-                    <span className="truncate">{device.hwid}</span>
-                  </InfoRow>
-                  {device.app && (
-                    <InfoRow icon={AppWindow} label={t("subscriptions.devices.details.app")}>
-                      {device.app}
+          state.data.items.map((device) => {
+            const label =
+              [device.name, device.device_model, [device.platform, device.os_version].filter(Boolean).join(" "), device.app]
+                .filter(Boolean)
+                .join(" · ") || t("common.none");
+            return (
+              <Row
+                key={device.hwid}
+                size="sm"
+                icon={Smartphone}
+                label={label}
+                description={t("subscriptions.devices.added", { date: formatDate(device.created_at, i18n.language) })}
+                expanded={openHwid === device.hwid}
+                // a narrow dialog needs that width for the name
+                chevron={false}
+                onClick={() => setOpenHwid((open) => (open === device.hwid ? null : device.hwid))}
+                panel={
+                  <div className="flex flex-col">
+                    <InfoRow icon={Fingerprint} label={t("subscriptions.devices.details.hwid")} copyValue={device.hwid} mono>
+                      <span className="truncate">{device.hwid}</span>
                     </InfoRow>
-                  )}
-                  {device.platform && (
-                    <InfoRow icon={Monitor} label={t("subscriptions.devices.details.platform")}>
-                      {[device.platform, device.os_version].filter(Boolean).join(" ")}
+                    {device.app && (
+                      <InfoRow icon={AppWindow} label={t("subscriptions.devices.details.app")}>
+                        {device.app}
+                      </InfoRow>
+                    )}
+                    {device.platform && (
+                      <InfoRow icon={Monitor} label={t("subscriptions.devices.details.platform")}>
+                        {[device.platform, device.os_version].filter(Boolean).join(" ")}
+                      </InfoRow>
+                    )}
+                    {device.device_model && (
+                      <InfoRow icon={Smartphone} label={t("subscriptions.devices.details.model")}>
+                        {device.device_model}
+                      </InfoRow>
+                    )}
+                    {device.user_agent && (
+                      <InfoRow icon={Globe} label={t("subscriptions.devices.details.userAgent")} copyValue={device.user_agent} mono>
+                        <span className="truncate">{device.user_agent}</span>
+                      </InfoRow>
+                    )}
+                    <InfoRow icon={CalendarPlus} label={t("subscriptions.devices.details.added")} mono>
+                      <span className="whitespace-nowrap">{formatDateTime(device.created_at, i18n.language)}</span>
                     </InfoRow>
-                  )}
-                  {device.device_model && (
-                    <InfoRow icon={Smartphone} label={t("subscriptions.devices.details.model")}>
-                      {device.device_model}
+                    <InfoRow icon={RefreshCw} label={t("subscriptions.devices.details.lastFetched")} mono>
+                      <span className="whitespace-nowrap">{formatDateTime(device.last_fetched_at, i18n.language)}</span>
                     </InfoRow>
-                  )}
-                  {device.user_agent && (
-                    <InfoRow icon={Globe} label={t("subscriptions.devices.details.userAgent")} copyValue={device.user_agent} mono>
-                      <span className="truncate">{device.user_agent}</span>
-                    </InfoRow>
-                  )}
-                  <InfoRow icon={CalendarPlus} label={t("subscriptions.devices.details.added")} mono>
-                    <span className="whitespace-nowrap">{formatDateTime(device.created_at, i18n.language)}</span>
-                  </InfoRow>
-                  <InfoRow icon={RefreshCw} label={t("subscriptions.devices.details.lastFetched")} mono>
-                    <span className="whitespace-nowrap">{formatDateTime(device.last_fetched_at, i18n.language)}</span>
-                  </InfoRow>
-                </div>
-              }
-            >
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {formatRelative(pastOrNow(device.last_fetched_at), i18n.language)}
-              </span>
-              {canDelete && (
-                <IconButton
-                  size="8"
-                  tone="danger"
-                  data-row-button
-                  disabled={isBusy}
-                  onClick={() => void run(() => deleteDevice(device.hwid), t("subscriptions.devices.deleted"))}
-                >
-                  <Trash2 className="size-4" />
-                </IconButton>
-              )}
-            </Row>
-          ))}
+                  </div>
+                }
+              >
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {formatRelative(pastOrNow(device.last_fetched_at), i18n.language)}
+                </span>
+                {canDelete && (
+                  <IconButton
+                    size="8"
+                    tone="danger"
+                    data-row-button
+                    disabled={isBusy}
+                    onClick={() => setPendingDelete({ hwid: device.hwid, label })}
+                  >
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                )}
+              </Row>
+            );
+          })}
       </DialogCard>
+      {pendingDelete && (
+        <ConfirmDialog
+          title={t("subscriptions.devices.deleteTitle")}
+          message={t("subscriptions.devices.deleteConfirm", { name: pendingDelete.label })}
+          confirmLabel={t("common.delete")}
+          cancelLabel={t("common.cancel")}
+          danger
+          onConfirm={() => {
+            void run(() => deleteDevice(pendingDelete.hwid), t("subscriptions.devices.deleted"));
+            setPendingDelete(null);
+          }}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
     </div>
   );
 }

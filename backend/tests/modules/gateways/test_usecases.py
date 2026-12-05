@@ -1,25 +1,37 @@
+from decimal import Decimal
+
 import pytest
 
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, PaymentGatewayType, Role
+from app.core.enums import Locale, PaymentGatewayType, PaymentMethodKind, Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PermissionDeniedError, ValidationError
+from app.core.ports import EventPublisher
 from app.modules.gateways.dto import (
+    ClearMarkupDto,
     ReorderGatewaysDto,
     SetGatewayActiveDto,
+    SetMarkupDto,
+    SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.events import GatewayChangedEvent
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.gateways.usecases import (
+    ClearMarkupUseCase,
+    ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
+    ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
+    SetMarkupUseCase,
+    SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
 )
 from app.modules.users.dto import UserDto
+from tests.fakes.events import RecordingEventPublisher
 
 OWNER = UserDto(login="admin", name="admin", role=Role.OWNER, language=Locale.EN)
 REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
@@ -287,3 +299,190 @@ async def test_regular_user_cannot_change_channels(
             REGULAR_USER,
             UpdateGatewayChannelsDto(type=PaymentGatewayType.YOOKASSA, telegram_enabled=True),
         )
+
+
+def _recommend(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, publisher: EventPublisher
+) -> SetRecommendedGatewayUseCase:
+    return SetRecommendedGatewayUseCase(gateway_repository, publisher, uow)
+
+
+async def _offer_yookassa_methods(gateway_repository: GatewayRepository, methods: str) -> None:
+    await gateway_repository.update_settings(
+        PaymentGatewayType.YOOKASSA, {"payment_methods": methods}
+    )
+
+
+async def test_set_recommended_moves_the_flag(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher: EventPublisher
+) -> None:
+    use_case = _recommend(gateway_repository, uow, event_publisher)
+    await use_case(OWNER, SetRecommendedGatewayDto(type=PaymentGatewayType.PLATEGA))
+
+    gateways = await use_case(OWNER, SetRecommendedGatewayDto(type=PaymentGatewayType.CRYPTOMUS))
+
+    assert [g.type for g in gateways if g.is_recommended] == [PaymentGatewayType.CRYPTOMUS]
+
+
+async def test_set_recommended_twice_is_idempotent(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher: EventPublisher
+) -> None:
+    await _offer_yookassa_methods(gateway_repository, "SBP,BANK_CARD")
+    use_case = _recommend(gateway_repository, uow, event_publisher)
+    data = SetRecommendedGatewayDto(type=PaymentGatewayType.YOOKASSA, method=PaymentMethodKind.SBP)
+    await use_case(OWNER, data)
+
+    gateways = await use_case(OWNER, data)
+
+    assert [(g.type, g.recommended_method) for g in gateways if g.is_recommended] == [
+        (PaymentGatewayType.YOOKASSA, PaymentMethodKind.SBP)
+    ]
+
+
+async def test_set_recommended_refuses_method_outside_yookassa_list(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher: EventPublisher
+) -> None:
+    await _offer_yookassa_methods(gateway_repository, "SBP,BANK_CARD")
+    use_case = _recommend(gateway_repository, uow, event_publisher)
+
+    with pytest.raises(ValidationError) as refused:
+        await use_case(
+            OWNER,
+            SetRecommendedGatewayDto(
+                type=PaymentGatewayType.YOOKASSA, method=PaymentMethodKind.SBERPAY
+            ),
+        )
+    assert refused.value.code is ErrorCode.GATEWAY_RECOMMENDED_METHOD_INVALID
+
+
+async def test_set_recommended_refuses_full_page_missing_from_yookassa_list(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher: EventPublisher
+) -> None:
+    await _offer_yookassa_methods(gateway_repository, "SBP")
+    use_case = _recommend(gateway_repository, uow, event_publisher)
+
+    with pytest.raises(ValidationError) as refused:
+        await use_case(OWNER, SetRecommendedGatewayDto(type=PaymentGatewayType.YOOKASSA))
+    assert refused.value.code is ErrorCode.GATEWAY_RECOMMENDED_METHOD_INVALID
+
+
+async def test_set_recommended_refuses_method_for_other_gateway(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, event_publisher: EventPublisher
+) -> None:
+    use_case = _recommend(gateway_repository, uow, event_publisher)
+
+    with pytest.raises(ValidationError) as refused:
+        await use_case(
+            OWNER,
+            SetRecommendedGatewayDto(type=PaymentGatewayType.PLATEGA, method=PaymentMethodKind.SBP),
+        )
+    assert refused.value.code is ErrorCode.GATEWAY_RECOMMENDED_METHOD_INVALID
+
+
+@pytest.mark.parametrize("methods", ["SBP,ALL", ""])
+async def test_set_recommended_accepts_yookassa_full_page(
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
+    methods: str,
+) -> None:
+    await _offer_yookassa_methods(gateway_repository, methods)
+    use_case = _recommend(gateway_repository, uow, event_publisher)
+
+    gateways = await use_case(OWNER, SetRecommendedGatewayDto(type=PaymentGatewayType.YOOKASSA))
+
+    assert [g.type for g in gateways if g.is_recommended] == [PaymentGatewayType.YOOKASSA]
+
+
+async def test_recommend_and_clear_publish_events(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    publisher = RecordingEventPublisher()
+    await _recommend(gateway_repository, uow, publisher)(
+        OWNER, SetRecommendedGatewayDto(type=PaymentGatewayType.PLATEGA)
+    )
+    gateways = await ClearRecommendedGatewayUseCase(gateway_repository, publisher, uow)(OWNER)
+
+    assert not any(g.is_recommended for g in gateways)
+    assert [(e.action, e.gateway_type) for e in publisher.events] == [  # type: ignore[attr-defined]
+        ("recommend", PaymentGatewayType.PLATEGA),
+        ("recommend", None),
+    ]
+
+
+def _set_markup(
+    repository: GatewayRepository, uow: UnitOfWork, publisher: EventPublisher
+) -> SetMarkupUseCase:
+    return SetMarkupUseCase(repository, publisher, uow)
+
+
+async def test_set_markup_writes_and_publishes(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    publisher = RecordingEventPublisher()
+    markups = await _set_markup(gateway_repository, uow, publisher)(
+        OWNER,
+        SetMarkupDto(
+            gateway_type=PaymentGatewayType.YOOKASSA,
+            method=PaymentMethodKind.BANK_CARD,
+            percent=Decimal("3.5"),
+        ),
+    )
+
+    assert [(m.gateway_type, m.method, m.percent) for m in markups] == [
+        (PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("3.50"))
+    ]
+    assert markups == await ListMarkupsUseCase(gateway_repository, uow)(OWNER)
+    event = publisher.events[-1]
+    assert isinstance(event, GatewayChangedEvent)
+    assert event.action == "markup"
+    assert event.method is PaymentMethodKind.BANK_CARD
+    # a JSONB payload has no Decimal
+    assert event.percent == "3.5"
+
+
+async def test_clear_markup_deletes_and_publishes(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    await _set_markup(gateway_repository, uow, RecordingEventPublisher())(
+        OWNER, SetMarkupDto(gateway_type=PaymentGatewayType.PLATEGA, percent=Decimal("2"))
+    )
+    publisher = RecordingEventPublisher()
+
+    markups = await ClearMarkupUseCase(gateway_repository, publisher, uow)(
+        OWNER, ClearMarkupDto(gateway_type=PaymentGatewayType.PLATEGA)
+    )
+
+    assert markups == []
+    event = publisher.events[-1]
+    assert isinstance(event, GatewayChangedEvent)
+    assert (event.action, event.percent) == ("markup", None)
+
+
+@pytest.mark.parametrize(
+    "percent", [Decimal("0"), Decimal("500.01"), Decimal("-1"), Decimal("1.005")]
+)
+async def test_set_markup_rejects_out_of_range(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, percent: Decimal
+) -> None:
+    use_case = _set_markup(gateway_repository, uow, RecordingEventPublisher())
+    with pytest.raises(ValidationError) as error:
+        await use_case(
+            OWNER, SetMarkupDto(gateway_type=PaymentGatewayType.PLATEGA, percent=percent)
+        )
+    assert error.value.code is ErrorCode.MARKUP_PERCENT_INVALID
+
+
+async def test_set_markup_ignores_method_for_other_gateway(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    markups = await _set_markup(gateway_repository, uow, RecordingEventPublisher())(
+        OWNER,
+        SetMarkupDto(
+            gateway_type=PaymentGatewayType.PLATEGA,
+            method=PaymentMethodKind.SBP,
+            percent=Decimal("1"),
+        ),
+    )
+
+    assert [(m.gateway_type, m.method) for m in markups] == [(PaymentGatewayType.PLATEGA, None)]

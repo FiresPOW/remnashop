@@ -19,6 +19,7 @@ from app.core.enums import (
     TransactionStatus,
 )
 from app.core.utils.time import datetime_now
+from app.modules.gateways.repository import GatewayRepository
 from app.modules.legal.recorder import LegalAcceptanceRecorder
 from app.modules.legal.repository import LegalRepository
 from app.modules.plans.dto import (
@@ -227,6 +228,7 @@ async def case(
         gateway_repository,
         uow,
         ShippedRecurringTermsTexts(),
+        pricing_repository,
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(provider)) as http:
         poller = RecurringPoller(
@@ -262,6 +264,7 @@ async def case(
                 subscription_repository,
                 settings_repository,
                 make_change_credit_calculator(session, remnawave_sdk),
+                GatewayRepository(session),
             ),
             uow,
         )

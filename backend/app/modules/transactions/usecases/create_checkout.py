@@ -358,7 +358,14 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             else ZERO_AMOUNT
         )
         return await self._pricer.quote(
-            plan, data.duration_days, currency, user, change_credit=change_credit
+            plan,
+            data.duration_days,
+            currency,
+            user,
+            change_credit=change_credit,
+            method_markup_percent=await self._pricer.method_markup(
+                data.gateway_type, data.payment_method
+            ),
         )
 
     async def _order_terms(
@@ -478,7 +485,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 plan_id=data.plan_id,
                 plan_snapshot=PlanSnapshot.from_plan(
                     plan,
-                    price_paid=quote.final_price,
+                    price_paid=quote.plan_price,
                     currency=terms.currency,
                     duration_days=data.duration_days,
                 ),
@@ -495,6 +502,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 discount_source=quote.discount_source,
                 plan_discount_percent=quote.plan_discount_percent,
                 markup_percent=quote.markup_percent,
+                method_markup_percent=quote.method_markup_percent,
                 final_price=quote.final_price,
                 change_credit=quote.change_credit,
                 anchor_base_price=quote.anchor_base_price,
