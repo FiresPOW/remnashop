@@ -51,7 +51,8 @@ REFERRAL_START_PREFIX: Final[str] = "ref_"
 PLAN_START_PREFIX: Final[str] = "plan_"
 AD_LINK_START_PREFIX: Final[str] = "ad_"
 PROMOCODE_START_PREFIX: Final[str] = "promo_"
-# t.me/<bot>?start=<section>: what the menu's own buttons open
+# t.me/<bot>?start=<section>: what the menu's own buttons open, for posts, support replies
+# and broadcast buttons
 BUY_START_PAYLOAD: Final[str] = "buy"
 SUBSCRIPTIONS_START_PAYLOAD: Final[str] = "sub"
 DEVICES_START_PAYLOAD: Final[str] = "devices"

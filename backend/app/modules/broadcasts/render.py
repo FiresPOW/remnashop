@@ -41,8 +41,8 @@ from app.modules.translations import TranslationRepository
 UNSUBSCRIBE_KEY: Final[str] = "btn-broadcast.unsubscribe"
 FALLBACK_UNSUBSCRIBE: Final[str] = "Unsubscribe"
 _DATE_FORMAT: Final[str] = "%d.%m.%Y"
-# (callback in a chat, /start payload in a channel post); a section opens through its own
-# /start link, so a window the shop doesn't show falls back as it does there
+# callback data in a chat, /start payload in a channel post; a section goes through its own
+# /start link, so a window the shop doesn't show falls back as the link does
 _START_BUTTONS: Final[dict[BroadcastButtonKind, tuple[str, str]]] = {
     BroadcastButtonKind.MENU: ("bc:menu", "menu"),
     **{
