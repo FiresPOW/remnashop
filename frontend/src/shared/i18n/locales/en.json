@@ -3317,6 +3317,8 @@
       "adding": "Adding…",
       "imported": "Pack “{{title}}” added.",
       "empty": "No emoji packs",
+      "deleteTitle": "Remove pack?",
+      "deleteConfirm": "Remove “{{title}}”? Buttons already using its emoji will fall back to the plain glyph.",
       "deleteConfirmButton": "Remove"
     },
     "windowList": {

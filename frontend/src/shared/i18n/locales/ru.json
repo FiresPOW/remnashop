@@ -3413,6 +3413,8 @@
       "adding": "Добавление…",
       "imported": "Набор «{{title}}» добавлен.",
       "empty": "Нет наборов эмодзи",
+      "deleteTitle": "Удалить набор?",
+      "deleteConfirm": "Удалить «{{title}}»? На кнопках с его эмодзи останутся обычные глифы.",
       "deleteConfirmButton": "Удалить"
     },
     "windowList": {
