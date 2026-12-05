@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import tzinfo
+from datetime import datetime, tzinfo
 from enum import StrEnum, auto
 from typing import Optional
 from uuid import UUID
@@ -470,6 +470,17 @@ class CabinetAuthSettingsDto(BaseDto, TimestampMixin):
     captcha_provider: CaptchaProvider = CaptchaProvider.TURNSTILE
     captcha_site_key: Optional[str] = None
     captcha_secret_key: Optional[SecretStr] = None
+    review_login: Optional[str] = None
+    review_password: Optional[SecretStr] = None
+    review_expires_at: Optional[datetime] = None
+
+    def is_review_access_active(self, now: datetime) -> bool:
+        return (
+            self.review_login is not None
+            and self.review_password is not None
+            and self.review_expires_at is not None
+            and self.review_expires_at > now
+        )
 
     @property
     def is_captcha_configured(self) -> bool:

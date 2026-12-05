@@ -45,6 +45,13 @@ class User(BaseSql, TimestampMixin):
             )
             for column in ("name", "username", "email", "login")
         ),
+        # one live account for the shop's site review
+        Index(
+            "ux_users_review_account",
+            "is_review_account",
+            unique=True,
+            postgresql_where=text("is_review_account AND deleted_at IS NULL"),
+        ),
         # the overview's bounced-emails check
         Index(
             "ix_users_email_undeliverable_at",
@@ -85,6 +92,8 @@ class User(BaseSql, TimestampMixin):
     is_blocked: Mapped[bool]
     # set when someone else generated the password; cleared by the user's own change
     password_change_required: Mapped[bool] = mapped_column(default=False, server_default="false")
+    # the account handed to a payment provider's site review (cabinet_auth_settings.review_*)
+    is_review_account: Mapped[bool] = mapped_column(default=False, server_default="false")
 
     permission_grants: Mapped[Optional[list[str]]] = mapped_column(JSONB)
     permission_revokes: Mapped[Optional[list[str]]] = mapped_column(JSONB)

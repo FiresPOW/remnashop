@@ -139,6 +139,7 @@ class UserRepository:
             permission_grants=data.permission_grants,
             permission_revokes=data.permission_revokes,
             ip_allowlist=data.ip_allowlist,
+            is_review_account=data.is_review_account,
             referral_code=await self._generate_referral_code(),
             points=ZERO_AMOUNT,
             bonus_days=0,
@@ -169,6 +170,11 @@ class UserRepository:
                 raise
             message, code = violation
             raise ConflictError(message, code=code) from error
+
+    async def find_review_account(self) -> Optional[UserDto]:
+        stmt = select(User).where(User.is_review_account.is_(True), User.deleted_at.is_(None))
+        db_user = await self.session.scalar(stmt)
+        return self._to_dto(db_user) if db_user else None
 
     async def find_by_id(self, user_id: int) -> Optional[UserDto]:
         stmt = select(User).where(User.id == user_id)
