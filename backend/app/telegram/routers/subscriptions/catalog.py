@@ -5,6 +5,7 @@ from app.telegram.routers.subscriptions.handlers import (
     on_device_delete_confirm,
     on_device_name_clear,
     on_devices_back,
+    on_open_connect,
     on_open_devices,
     on_open_subscriptions,
     on_reissue_subscription_confirm,
@@ -19,6 +20,7 @@ def register_subscriptions_catalog() -> None:
         return
 
     catalog.bind_action_handler("open_subscriptions", on_open_subscriptions)
+    catalog.bind_action_handler("open_connect", on_open_connect)
     catalog.bind_action_handler("open_devices", on_open_devices)
     catalog.bind_action_handler("devices_back", on_devices_back)
     catalog.bind_action_handler("subscription_card_back", on_subscription_card_back)
@@ -28,6 +30,7 @@ def register_subscriptions_catalog() -> None:
     catalog.bind_action_handler("reissue_subscription", on_reissue_subscription_confirm)
 
     register_seed_state("subscriptions.list", Subscriptions.LIST)
+    register_seed_state("subscriptions.connect", Subscriptions.CONNECT)
     register_seed_state("subscriptions.card", Subscriptions.CARD)
     # window keys keep their menu.* names: they are stored rows admins may have edited
     register_seed_state("menu.devices", Subscriptions.DEVICES)

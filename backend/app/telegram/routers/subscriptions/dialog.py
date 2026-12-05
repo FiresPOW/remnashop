@@ -1,7 +1,7 @@
 from aiogram.enums import ParseMode
 from aiogram_dialog import Dialog, Window
 from aiogram_dialog.widgets.input import MessageInput
-from aiogram_dialog.widgets.kbd import Button, ListGroup
+from aiogram_dialog.widgets.kbd import Button, ListGroup, Url
 from aiogram_dialog.widgets.media import DynamicMedia
 from aiogram_dialog.widgets.text import Format
 from magic_filter import F
@@ -11,6 +11,7 @@ from app.telegram.dialogs.keyboard import ConfigKeyboard
 from app.telegram.dialogs.rendering import LabelIcon
 from app.telegram.routers.subscriptions.catalog import register_subscriptions_catalog
 from app.telegram.routers.subscriptions.getters import (
+    connect_getter,
     device_confirm_delete_all_getter,
     device_confirm_delete_getter,
     device_confirm_reissue_getter,
@@ -50,6 +51,26 @@ subscriptions_list = Window(
     parse_mode=ParseMode.HTML,
     state=Subscriptions.LIST,
     getter=subscriptions_list_getter,
+)
+
+connect = Window(
+    DynamicMedia("banner", when="banner"),
+    Format("{window_text}"),
+    ListGroup(
+        Url(
+            text=Format("{item[label]}"),
+            url=Format("{item[url]}"),
+            id="connect_url",
+            style=LabelIcon("item", "label"),
+        ),
+        id="connect",
+        item_id_getter=lambda item: item["id"],
+        items="subscriptions",
+    ),
+    ConfigKeyboard(window_key="subscriptions.connect"),
+    parse_mode=ParseMode.HTML,
+    state=Subscriptions.CONNECT,
+    getter=connect_getter,
 )
 
 subscription_card = Window(
@@ -171,6 +192,7 @@ device_confirm_reissue = Window(
 
 router = Dialog(
     subscriptions_list,
+    connect,
     subscription_card,
     devices,
     device,
