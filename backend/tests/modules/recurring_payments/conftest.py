@@ -24,10 +24,9 @@ from app.modules.legal.recorder import LegalAcceptanceRecorder
 from app.modules.legal.repository import LegalRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.recurring_payments.checks import RecurringDebitChecks
@@ -132,13 +131,10 @@ async def case(
             )
         )
         plan = await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=plan.id,
-                durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500"))],
-            )
+            plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500"))]
         )
         await plan_repository.update_squads(
-            UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+            plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
         )
         plan = await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
         snapshot = PlanSnapshot.from_plan(

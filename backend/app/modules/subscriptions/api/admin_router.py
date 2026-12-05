@@ -32,7 +32,6 @@ from app.modules.subscriptions.api.schemas import (
     SubscriptionPanelDiffResponse,
     SubscriptionResponse,
     UpdateSubscriptionRequest,
-    UpdateSubscriptionSquadsRequest,
 )
 from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
@@ -42,10 +41,10 @@ from app.modules.subscriptions.dto import (
     PushSubscriptionToPanelDto,
     SetSubscriptionEnabledDto,
     SubscriptionSort,
+    SubscriptionSquadsDto,
     SyncFromPanelOptionsDto,
     SyncToPanelOptionsDto,
     UpdateSubscriptionDto,
-    UpdateSubscriptionSquadsDto,
 )
 from app.modules.subscriptions.usecases import (
     AdminDeleteAllDevicesUseCase,
@@ -69,7 +68,6 @@ from app.modules.subscriptions.usecases import (
     SetSubscriptionEnabledUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
-    UpdateSubscriptionSquadsUseCase,
     UpdateSubscriptionUseCase,
 )
 
@@ -244,29 +242,14 @@ async def update_subscription(
                 for name in _CLEARABLE_FIELDS & payload.model_fields_set
                 if getattr(payload, name) is None
             ),
-        ),
-    )
-    return SubscriptionResponse.model_validate(subscription, from_attributes=True)
-
-
-@router.put(
-    "/{subscription_id:int}/squads",
-    response_model=SubscriptionResponse,
-    responses=error_responses(400, 404, 503),
-)
-@inject
-async def update_subscription_squads(
-    subscription_id: int,
-    payload: UpdateSubscriptionSquadsRequest,
-    use_case: FromDishka[UpdateSubscriptionSquadsUseCase],
-    actor: Actor = Depends(require_admin),
-) -> SubscriptionResponse:
-    subscription = await use_case(
-        actor,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=subscription_id,
-            internal_squads=payload.internal_squads,
-            external_squad=payload.external_squad,
+            squads=(
+                SubscriptionSquadsDto(
+                    internal_squads=payload.squads.internal_squads,
+                    external_squad=payload.squads.external_squad,
+                )
+                if payload.squads is not None
+                else None
+            ),
         ),
     )
     return SubscriptionResponse.model_validate(subscription, from_attributes=True)

@@ -49,24 +49,10 @@ export function reorderPlans(planIds: number[]): Promise<Plan[]> {
   );
 }
 
-export type SetPlanDurationsItem = ApiSchema<"PlanDurationRequest">;
-
-export function setPlanDurations(planId: number, durations: SetPlanDurationsItem[]): Promise<Plan> {
-  return apiPut<Plan, ApiSchema<"SetPlanDurationsRequest">>(`/plans/${planId}/durations`, { durations });
-}
-
 // the picker holds both, a request may leave either out
-export type PlanSquads = Required<ApiSchema<"UpdatePlanSquadsRequest">>;
+export type PlanSquads = Required<ApiSchema<"PlanSquadsRequest">>;
 
-export function updatePlanSquads(planId: number, squads: PlanSquads): Promise<Plan> {
-  return apiPut<Plan, PlanSquads>(`/plans/${planId}/squads`, squads);
-}
-
-export type UpdatePlanAccessRequest = ApiSchema<"UpdatePlanAccessRequest">;
-
-export function updatePlanAccess(planId: number, payload: UpdatePlanAccessRequest): Promise<Plan> {
-  return apiPut<Plan, UpdatePlanAccessRequest>(`/plans/${planId}/access`, payload);
-}
+export type PlanAccessRequest = ApiSchema<"PlanAccessRequest">;
 
 export type UpdatePlanDiscountRequest = ApiSchema<"UpdatePlanDiscountRequest">;
 

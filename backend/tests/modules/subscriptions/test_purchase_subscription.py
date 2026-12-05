@@ -49,10 +49,9 @@ from app.modules.plans.dto import (
     CreateAddOnDto,
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.dto import UpdateCurrencyRateDto
@@ -106,13 +105,10 @@ async def _create_plan(plan_repository: PlanRepository, public_code: str = "basi
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 
@@ -1477,13 +1473,10 @@ async def test_change_from_trial_gives_no_credit(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=trial_plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        trial_plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=trial_plan.id, internal_squads=[uuid4()], external_squad=None)
+        trial_plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     trial_plan = await plan_repository.update(UpdatePlanDto(plan_id=trial_plan.id, is_active=True))
     new_plan = await _create_plan(plan_repository, "change3new")
@@ -1622,15 +1615,10 @@ async def test_concurrent_new_purchases_never_exceed_the_cap(
                 )
             )
             await PlanRepository(setup).set_durations(
-                SetPlanDurationsDto(
-                    plan_id=plan.id,
-                    durations=[
-                        SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))
-                    ],
-                )
+                plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
             )
             await PlanRepository(setup).update_squads(
-                UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+                plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
             )
             await PlanRepository(setup).update(UpdatePlanDto(plan_id=plan.id, is_active=True))
             await setup.commit()

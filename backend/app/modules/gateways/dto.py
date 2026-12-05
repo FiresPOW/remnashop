@@ -39,16 +39,16 @@ class PaymentMethodMarkupDto(BaseDto):
 
 
 @dataclass(frozen=True, kw_only=True)
-class SetMarkupDto:
-    gateway_type: PaymentGatewayType
+class GatewayMarkupDto:
+    # None: the gateway as a whole, YooKassa's full payment page included
     method: Optional[PaymentMethodKind] = None
     percent: Decimal
 
 
 @dataclass(frozen=True, kw_only=True)
-class ClearMarkupDto:
+class SetGatewayMarkupsDto:
     gateway_type: PaymentGatewayType
-    method: Optional[PaymentMethodKind] = None
+    markups: list[GatewayMarkupDto]
 
 
 @dataclass(frozen=True, kw_only=True)

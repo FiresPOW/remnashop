@@ -1,5 +1,5 @@
 import type { AddOnType } from "@entities/addons/api";
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@shared/api/http";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@shared/api/http";
 import { DAY_MS } from "@shared/lib/period";
 import type { BadgeTone } from "@shared/ui/Badge";
 import type { ApiSchema } from "@shared/api/schemas";
@@ -89,15 +89,6 @@ export function updateSubscription(
   payload: UpdateSubscriptionRequest,
 ): Promise<SubscriptionListItem> {
   return apiPatch<SubscriptionListItem, UpdateSubscriptionRequest>(`/subscriptions/${subscriptionId}`, payload);
-}
-
-export type SubscriptionSquads = Required<ApiSchema<"UpdateSubscriptionSquadsRequest">>;
-
-export function updateSubscriptionSquads(
-  subscriptionId: number,
-  squads: SubscriptionSquads,
-): Promise<SubscriptionListItem> {
-  return apiPut<SubscriptionListItem, SubscriptionSquads>(`/subscriptions/${subscriptionId}/squads`, squads);
 }
 
 export function getSubscription(subscriptionId: number, signal?: AbortSignal): Promise<SubscriptionDetail> {

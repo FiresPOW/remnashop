@@ -25,12 +25,11 @@ from app.modules.legal import LegalAcceptanceRecorder
 from app.modules.legal.repository import LegalRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing import PricingRepository
@@ -157,13 +156,10 @@ async def plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -239,12 +235,10 @@ async def test_quote_refuses_a_hidden_plan_like_a_missing_one(
     plan_repository: PlanRepository,
 ) -> None:
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.LINK,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.LINK, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
 
     with pytest.raises(NotFoundError) as error:

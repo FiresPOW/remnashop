@@ -59,13 +59,12 @@ from app.modules.legal.dto import CreateLegalRevisionDto
 from app.modules.legal.repository import LegalRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDiscountDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing import PricingRepository
@@ -238,13 +237,10 @@ async def plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -569,15 +565,10 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
                 )
             )
             await plans.set_durations(
-                SetPlanDurationsDto(
-                    plan_id=plan.id,
-                    durations=[
-                        SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))
-                    ],
-                )
+                plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
             )
             await plans.update_squads(
-                UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+                plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
             )
             await plans.update_discount(
                 UpdatePlanDiscountDto(
@@ -681,12 +672,10 @@ async def test_an_open_order_counts_as_history_for_a_new_only_plan(
     plan_repository: PlanRepository,
 ) -> None:
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.NEW,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.NEW, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     checkout = CreateCheckoutDto(
         channel=PurchaseChannel.CABINET,
@@ -731,12 +720,10 @@ async def test_create_checkout_link_plan_requires_its_code(
     # LINK plans never show up in the catalog; the link's code is the access
     # control. Without it the plan answers exactly like a missing one.
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.LINK,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.LINK, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
 
     def checkout(code: Optional[str]) -> CreateCheckoutDto:
@@ -768,12 +755,10 @@ async def test_create_checkout_rejects_an_existing_availability_plan_for_a_fresh
     plan_repository: PlanRepository,
 ) -> None:
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.EXISTING,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.EXISTING, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
 
     with pytest.raises(NotFoundError):
@@ -806,12 +791,10 @@ async def test_create_checkout_invited_plan_requires_a_referrer(
     # transaction back, which would otherwise take this setup with it.
     async with uow:
         await plan_repository.update_access(
-            UpdatePlanAccessDto(
-                plan_id=plan.id,
-                availability=PlanAvailability.INVITED,
-                allowed_telegram_ids=[],
-                allowed_emails=[],
-            )
+            plan.id,
+            PlanAccessDto(
+                availability=PlanAvailability.INVITED, allowed_telegram_ids=[], allowed_emails=[]
+            ),
         )
 
     with pytest.raises(NotFoundError):
@@ -1655,13 +1638,11 @@ async def test_create_checkout_refuses_to_renew_a_free_duration(
     transaction_repository: TransactionRepository,
 ) -> None:
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0")),
-                SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("500.00")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0")),
+            SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("500.00")),
+        ],
     )
     subscription_id = await _seed_subscription(
         subscription_repository, user_id=actor.id, remnawave_user_id=820_103, plan_id=plan.id
@@ -1715,13 +1696,13 @@ async def test_create_checkout_renews_an_owned_plan_its_availability_no_longer_a
         subscription_repository, user_id=actor.id, remnawave_user_id=820_103, plan_id=plan.id
     )
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
+        plan.id,
+        PlanAccessDto(
             availability=availability,
             # someone else's: the buyer was taken off the list
             allowed_telegram_ids=[1] if availability is PlanAvailability.ALLOWED else [],
             allowed_emails=[],
-        )
+        ),
     )
 
     result = await create_checkout_use_case(actor, _renew_dto(plan, subscription_id))
@@ -2226,13 +2207,10 @@ async def _unlimited_plan(plan_repository: PlanRepository, code: str, price: str
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=0, order_index=0, base_price=Decimal(price))],
-        )
+        created.id, [SetPlanDurationDto(days=0, order_index=0, base_price=Decimal(price))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 

@@ -5752,6 +5752,16 @@
       },
       "CreatePlanRequest": {
         "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAccessRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allow_bonus_days": {
             "default": true,
             "title": "Allow Bonus Days",
@@ -5794,6 +5804,20 @@
             "title": "Device Limit",
             "type": "integer"
           },
+          "durations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlanDurationRequest"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          },
           "icon_emoji_fallback": {
             "anyOf": [
               {
@@ -5830,6 +5854,16 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tag": {
             "anyOf": [
@@ -8806,6 +8840,38 @@
           "total"
         ],
         "title": "GatewayMarkupListResponse",
+        "type": "object"
+      },
+      "GatewayMarkupRequest": {
+        "properties": {
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "required": [
+          "percent"
+        ],
+        "title": "GatewayMarkupRequest",
         "type": "object"
       },
       "GatewayMarkupResponse": {
@@ -12973,6 +13039,32 @@
         "title": "PinnedPriceAction",
         "type": "string"
       },
+      "PlanAccessRequest": {
+        "properties": {
+          "allowed_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Emails",
+            "type": "array"
+          },
+          "allowed_telegram_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Telegram Ids",
+            "type": "array"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/PlanAvailability"
+          }
+        },
+        "required": [
+          "availability"
+        ],
+        "title": "PlanAccessRequest",
+        "type": "object"
+      },
       "PlanActiveResponse": {
         "properties": {
           "active": {
@@ -13456,6 +13548,32 @@
           "tag"
         ],
         "title": "PlanSnapshotResponse",
+        "type": "object"
+      },
+      "PlanSquadsRequest": {
+        "properties": {
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
+          "internal_squads": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Internal Squads",
+            "type": "array"
+          }
+        },
+        "title": "PlanSquadsRequest",
         "type": "object"
       },
       "PlanTranslationRequest": {
@@ -17758,26 +17876,20 @@
         "title": "SetDiscountRequest",
         "type": "object"
       },
-      "SetGatewayMarkupRequest": {
+      "SetGatewayMarkupsRequest": {
         "properties": {
-          "percent": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "maximum": 500.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Percent"
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GatewayMarkupRequest"
+            },
+            "title": "Items",
+            "type": "array"
           }
         },
         "required": [
-          "percent"
+          "items"
         ],
-        "title": "SetGatewayMarkupRequest",
+        "title": "SetGatewayMarkupsRequest",
         "type": "object"
       },
       "SetMarkupRequest": {
@@ -17831,22 +17943,6 @@
           }
         },
         "title": "SetMatrixPricesRequest",
-        "type": "object"
-      },
-      "SetPlanDurationsRequest": {
-        "properties": {
-          "durations": {
-            "items": {
-              "$ref": "#/components/schemas/PlanDurationRequest"
-            },
-            "title": "Durations",
-            "type": "array"
-          }
-        },
-        "required": [
-          "durations"
-        ],
-        "title": "SetPlanDurationsRequest",
         "type": "object"
       },
       "SetRecommendedGatewayRequest": {
@@ -19291,6 +19387,32 @@
         ],
         "title": "SubscriptionSort",
         "type": "string"
+      },
+      "SubscriptionSquadsRequest": {
+        "properties": {
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
+          "internal_squads": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Internal Squads",
+            "type": "array"
+          }
+        },
+        "title": "SubscriptionSquadsRequest",
+        "type": "object"
       },
       "SubscriptionStatus": {
         "enum": [
@@ -21992,32 +22114,6 @@
         "title": "UpdateOwnProfileRequest",
         "type": "object"
       },
-      "UpdatePlanAccessRequest": {
-        "properties": {
-          "allowed_emails": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Allowed Emails",
-            "type": "array"
-          },
-          "allowed_telegram_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Allowed Telegram Ids",
-            "type": "array"
-          },
-          "availability": {
-            "$ref": "#/components/schemas/PlanAvailability"
-          }
-        },
-        "required": [
-          "availability"
-        ],
-        "title": "UpdatePlanAccessRequest",
-        "type": "object"
-      },
       "UpdatePlanDiscountRequest": {
         "properties": {
           "discount_ends_at": {
@@ -22059,6 +22155,16 @@
       },
       "UpdatePlanRequest": {
         "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAccessRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allow_bonus_days": {
             "anyOf": [
               {
@@ -22126,6 +22232,20 @@
             ],
             "title": "Device Limit"
           },
+          "durations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlanDurationRequest"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          },
           "icon_emoji_fallback": {
             "anyOf": [
               {
@@ -22186,6 +22306,16 @@
               }
             ],
             "title": "Name"
+          },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tag": {
             "anyOf": [
@@ -22248,32 +22378,6 @@
           }
         },
         "title": "UpdatePlanRequest",
-        "type": "object"
-      },
-      "UpdatePlanSquadsRequest": {
-        "properties": {
-          "external_squad": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Squad"
-          },
-          "internal_squads": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Internal Squads",
-            "type": "array"
-          }
-        },
-        "title": "UpdatePlanSquadsRequest",
         "type": "object"
       },
       "UpdatePromocodeRequest": {
@@ -22745,6 +22849,16 @@
             ],
             "title": "Expire At"
           },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tag": {
             "anyOf": [
               {
@@ -22782,32 +22896,6 @@
           }
         },
         "title": "UpdateSubscriptionRequest",
-        "type": "object"
-      },
-      "UpdateSubscriptionSquadsRequest": {
-        "properties": {
-          "external_squad": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Squad"
-          },
-          "internal_squads": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Internal Squads",
-            "type": "array"
-          }
-        },
-        "title": "UpdateSubscriptionSquadsRequest",
         "type": "object"
       },
       "UpdateTranslationRequest": {

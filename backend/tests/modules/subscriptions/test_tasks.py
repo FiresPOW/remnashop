@@ -26,10 +26,9 @@ from app.modules.plans.addon_repository import AddOnRepository
 from app.modules.plans.dto import (
     CreateAddOnDto,
     CreatePlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.settings.dto import UpdateShopSettingsDto
@@ -153,13 +152,10 @@ async def test_purchase_subscription_task_body_creates_a_subscription(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     subscription = await fulfill_purchase.system(
@@ -331,13 +327,10 @@ async def test_grant_addon_task_body_grants_an_entitlement(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     subscription = await fulfill_purchase.system(
@@ -549,13 +542,10 @@ async def test_a_delivered_purchase_uses_up_the_trial(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("1.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("1.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 

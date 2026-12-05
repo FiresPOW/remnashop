@@ -47,7 +47,6 @@ import {
   listSubscriptionDevices,
   EXPIRING_SOON_DAYS,
   updateSubscription,
-  updateSubscriptionSquads,
 } from "@entities/subscriptions/api";
 import { listPlans, NO_PLAN_ICON } from "@entities/plans/api";
 import { PlanIcon } from "@entities/plans/PlanIcon";
@@ -640,18 +639,16 @@ function SubscriptionParamsForm({
       ...(parsedDeviceLimit !== subscription.device_limit && { device_limit: parsedDeviceLimit }),
       ...(strategy !== subscription.traffic_limit_strategy && { traffic_limit_strategy: strategy }),
       ...(expireAtChanged && { expire_at: parsedExpireAt.toISOString() }),
+      ...(squadsChanged && { squads }),
     };
-    const fieldsChanged = Object.keys(payload).length > 0;
-    if (!fieldsChanged && !squadsChanged) {
+    if (Object.keys(payload).length === 0) {
       onSaved(subscription);
       return;
     }
 
     setIsSubmitting(true);
     try {
-      // two requests: a failed squads write leaves the fields saved, and a retry sends them again harmlessly
-      let updated = fieldsChanged ? await updateSubscription(subscription.id, payload) : subscription;
-      if (squadsChanged) updated = await updateSubscriptionSquads(subscription.id, squads);
+      const updated = await updateSubscription(subscription.id, payload);
       toast.success(t("subscriptions.edit.saved"));
       onSaved(updated);
     } catch (err) {

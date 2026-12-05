@@ -1831,6 +1831,7 @@ export interface components {
         };
         /** CreatePlanRequest */
         CreatePlanRequest: {
+            access?: components["schemas"]["PlanAccessRequest"] | null;
             /**
              * Allow Bonus Days
              * @default true
@@ -1851,6 +1852,8 @@ export interface components {
             description?: string | null;
             /** Device Limit */
             device_limit: number;
+            /** Durations */
+            durations?: components["schemas"]["PlanDurationRequest"][] | null;
             /** Icon Emoji Fallback */
             icon_emoji_fallback?: string | null;
             /** Icon Emoji Id */
@@ -1862,6 +1865,7 @@ export interface components {
             is_trial?: boolean;
             /** Name */
             name: string;
+            squads?: components["schemas"]["PlanSquadsRequest"] | null;
             /** Tag */
             tag?: string | null;
             /** Traffic Limit */
@@ -2698,6 +2702,12 @@ export interface components {
             items: components["schemas"]["GatewayMarkupResponse"][];
             /** Total */
             total: number;
+        };
+        /** GatewayMarkupRequest */
+        GatewayMarkupRequest: {
+            method?: components["schemas"]["PaymentMethodKind"] | null;
+            /** Percent */
+            percent: number | string;
         };
         /** GatewayMarkupResponse */
         GatewayMarkupResponse: {
@@ -3973,6 +3983,14 @@ export interface components {
          * @enum {string}
          */
         PinnedPriceAction: "KEEP" | "SCALE" | "RESET";
+        /** PlanAccessRequest */
+        PlanAccessRequest: {
+            /** Allowed Emails */
+            allowed_emails?: string[];
+            /** Allowed Telegram Ids */
+            allowed_telegram_ids?: number[];
+            availability: components["schemas"]["PlanAvailability"];
+        };
         /** PlanActiveResponse */
         PlanActiveResponse: {
             /** Active */
@@ -4116,6 +4134,13 @@ export interface components {
             /** Traffic Limit */
             traffic_limit: number;
             traffic_limit_strategy: components["schemas"]["TrafficLimitStrategy"];
+        };
+        /** PlanSquadsRequest */
+        PlanSquadsRequest: {
+            /** External Squad */
+            external_squad?: string | null;
+            /** Internal Squads */
+            internal_squads?: string[];
         };
         /** PlanTranslationRequest */
         PlanTranslationRequest: {
@@ -5451,10 +5476,10 @@ export interface components {
             /** Purchase Discount */
             purchase_discount?: number | null;
         };
-        /** SetGatewayMarkupRequest */
-        SetGatewayMarkupRequest: {
-            /** Percent */
-            percent: number | string;
+        /** SetGatewayMarkupsRequest */
+        SetGatewayMarkupsRequest: {
+            /** Items */
+            items: components["schemas"]["GatewayMarkupRequest"][];
         };
         /** SetMarkupRequest */
         SetMarkupRequest: {
@@ -5471,11 +5496,6 @@ export interface components {
             plan_base_prices?: components["schemas"]["MatrixPlanBasePriceRequest"][];
             /** Plan Overrides */
             plan_overrides?: components["schemas"]["MatrixPlanOverrideRequest"][];
-        };
-        /** SetPlanDurationsRequest */
-        SetPlanDurationsRequest: {
-            /** Durations */
-            durations: components["schemas"]["PlanDurationRequest"][];
         };
         /** SetRecommendedGatewayRequest */
         SetRecommendedGatewayRequest: {
@@ -5891,6 +5911,13 @@ export interface components {
          * @enum {string}
          */
         SubscriptionSort: "created_at" | "expire_at";
+        /** SubscriptionSquadsRequest */
+        SubscriptionSquadsRequest: {
+            /** External Squad */
+            external_squad?: string | null;
+            /** Internal Squads */
+            internal_squads?: string[];
+        };
         /**
          * SubscriptionStatus
          * @enum {string}
@@ -6556,14 +6583,6 @@ export interface components {
             /** New Password */
             new_password?: string | null;
         };
-        /** UpdatePlanAccessRequest */
-        UpdatePlanAccessRequest: {
-            /** Allowed Emails */
-            allowed_emails?: string[];
-            /** Allowed Telegram Ids */
-            allowed_telegram_ids?: number[];
-            availability: components["schemas"]["PlanAvailability"];
-        };
         /** UpdatePlanDiscountRequest */
         UpdatePlanDiscountRequest: {
             /** Discount Ends At */
@@ -6575,6 +6594,7 @@ export interface components {
         };
         /** UpdatePlanRequest */
         UpdatePlanRequest: {
+            access?: components["schemas"]["PlanAccessRequest"] | null;
             /** Allow Bonus Days */
             allow_bonus_days?: boolean | null;
             /** Allow Promocodes */
@@ -6586,6 +6606,8 @@ export interface components {
             description?: string | null;
             /** Device Limit */
             device_limit?: number | null;
+            /** Durations */
+            durations?: components["schemas"]["PlanDurationRequest"][] | null;
             /** Icon Emoji Fallback */
             icon_emoji_fallback?: string | null;
             /** Icon Emoji Id */
@@ -6596,6 +6618,7 @@ export interface components {
             is_trial?: boolean | null;
             /** Name */
             name?: string | null;
+            squads?: components["schemas"]["PlanSquadsRequest"] | null;
             /** Tag */
             tag?: string | null;
             /** Traffic Limit */
@@ -6604,13 +6627,6 @@ export interface components {
             /** Translations */
             translations?: components["schemas"]["PlanTranslationRequest"][] | null;
             type?: components["schemas"]["PlanType"] | null;
-        };
-        /** UpdatePlanSquadsRequest */
-        UpdatePlanSquadsRequest: {
-            /** External Squad */
-            external_squad?: string | null;
-            /** Internal Squads */
-            internal_squads?: string[];
         };
         /** UpdatePromocodeRequest */
         UpdatePromocodeRequest: {
@@ -6700,18 +6716,12 @@ export interface components {
             device_limit?: number | null;
             /** Expire At */
             expire_at?: string | null;
+            squads?: components["schemas"]["SubscriptionSquadsRequest"] | null;
             /** Tag */
             tag?: string | null;
             /** Traffic Limit */
             traffic_limit?: number | null;
             traffic_limit_strategy?: components["schemas"]["TrafficLimitStrategy"] | null;
-        };
-        /** UpdateSubscriptionSquadsRequest */
-        UpdateSubscriptionSquadsRequest: {
-            /** External Squad */
-            external_squad?: string | null;
-            /** Internal Squads */
-            internal_squads?: string[];
         };
         /** UpdateTranslationRequest */
         UpdateTranslationRequest: {

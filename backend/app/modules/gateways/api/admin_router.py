@@ -6,7 +6,7 @@ from app.api.dependencies.admin import require_admin, require_admin_user
 from app.api.errors import error_responses
 from app.core.actor import Actor
 from app.core.config import AppConfig
-from app.core.enums import PaymentGatewayType, PaymentMethodKind
+from app.core.enums import PaymentGatewayType
 from app.modules.gateways.api.schemas import (
     GatewayCatalogEntryResponse,
     GatewayCatalogResponse,
@@ -17,30 +17,29 @@ from app.modules.gateways.api.schemas import (
     GatewayMarkupResponse,
     GatewayResponse,
     ReorderGatewaysRequest,
-    SetGatewayMarkupRequest,
+    SetGatewayMarkupsRequest,
     SetRecommendedGatewayRequest,
     UpdateGatewayRequest,
     UpdateGatewaySettingsRequest,
 )
 from app.modules.gateways.dto import (
-    ClearMarkupDto,
+    GatewayMarkupDto,
     PaymentMethodMarkupDto,
     ReorderGatewaysDto,
     SetGatewayActiveDto,
-    SetMarkupDto,
+    SetGatewayMarkupsDto,
     SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
 from app.modules.gateways.usecases import (
-    ClearMarkupUseCase,
     ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
     ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
-    SetMarkupUseCase,
+    SetGatewayMarkupsUseCase,
     SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
@@ -64,64 +63,28 @@ async def list_gateway_markups(
     return _markup_list(await use_case(actor))
 
 
-# the gateway as a whole: YooKassa's full payment page, any other gateway's only button
+# every markup of the gateway at once; one left out is taken off
 @router.put(
     "/markups/{gateway_type}",
     response_model=GatewayMarkupListResponse,
     responses=error_responses(400),
 )
 @inject
-async def set_gateway_markup(
+async def set_gateway_markups(
     gateway_type: PaymentGatewayType,
-    payload: SetGatewayMarkupRequest,
-    use_case: FromDishka[SetMarkupUseCase],
+    payload: SetGatewayMarkupsRequest,
+    use_case: FromDishka[SetGatewayMarkupsUseCase],
     actor: Actor = Depends(require_admin),
 ) -> GatewayMarkupListResponse:
     markups = await use_case(
-        actor, SetMarkupDto(gateway_type=gateway_type, percent=payload.percent)
+        actor,
+        SetGatewayMarkupsDto(
+            gateway_type=gateway_type,
+            markups=[
+                GatewayMarkupDto(method=item.method, percent=item.percent) for item in payload.items
+            ],
+        ),
     )
-    return _markup_list(markups)
-
-
-@router.delete("/markups/{gateway_type}", response_model=GatewayMarkupListResponse)
-@inject
-async def clear_gateway_markup(
-    gateway_type: PaymentGatewayType,
-    use_case: FromDishka[ClearMarkupUseCase],
-    actor: Actor = Depends(require_admin),
-) -> GatewayMarkupListResponse:
-    markups = await use_case(actor, ClearMarkupDto(gateway_type=gateway_type))
-    return _markup_list(markups)
-
-
-@router.put(
-    "/markups/{gateway_type}/{method}",
-    response_model=GatewayMarkupListResponse,
-    responses=error_responses(400),
-)
-@inject
-async def set_payment_method_markup(
-    gateway_type: PaymentGatewayType,
-    method: PaymentMethodKind,
-    payload: SetGatewayMarkupRequest,
-    use_case: FromDishka[SetMarkupUseCase],
-    actor: Actor = Depends(require_admin),
-) -> GatewayMarkupListResponse:
-    markups = await use_case(
-        actor, SetMarkupDto(gateway_type=gateway_type, method=method, percent=payload.percent)
-    )
-    return _markup_list(markups)
-
-
-@router.delete("/markups/{gateway_type}/{method}", response_model=GatewayMarkupListResponse)
-@inject
-async def clear_payment_method_markup(
-    gateway_type: PaymentGatewayType,
-    method: PaymentMethodKind,
-    use_case: FromDishka[ClearMarkupUseCase],
-    actor: Actor = Depends(require_admin),
-) -> GatewayMarkupListResponse:
-    markups = await use_case(actor, ClearMarkupDto(gateway_type=gateway_type, method=method))
     return _markup_list(markups)
 
 

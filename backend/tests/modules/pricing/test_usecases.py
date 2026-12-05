@@ -35,15 +35,14 @@ from app.modules.plans.dto import (
     CreateAddOnDto,
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     PriceBookDto,
     PricingChangePreviewDto,
     SetAddOnPriceOverrideDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SetPlanPriceOverrideDto,
     SwitchAnchorCurrencyDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.usecases import (
@@ -79,13 +78,10 @@ async def _seed_catalog(
         )
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("2.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("2.00"))]
     )
     plan = await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -535,10 +531,7 @@ async def test_adjust_base_prices_selected_touches_only_the_listed_durations(
         )
     )
     other = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=other.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("5.00"))],
-        )
+        other.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("5.00"))]
     )
 
     book = await AdjustBasePricesUseCase(
@@ -569,13 +562,11 @@ async def _seed_ladder_plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     return await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
-                SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("1.00")),
-            ],
-        )
+        created.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
+            SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("1.00")),
+        ],
     )
 
 
@@ -616,13 +607,11 @@ async def test_adjust_ladder_skips_unlimited_duration(
     await pricing_repository.get_rate_table()
     plan = await _seed_ladder_plan(plan_repository)
     plan = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
-                SetPlanDurationDto(days=0, order_index=1, base_price=Decimal("50.00")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
+            SetPlanDurationDto(days=0, order_index=1, base_price=Decimal("50.00")),
+        ],
     )
     use_case = AdjustBasePricesUseCase(
         plan_repository, addon_repository, pricing_repository, uow, event_publisher
@@ -949,10 +938,7 @@ async def test_price_book_marks_a_free_trial_and_prices_it_at_zero(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))],
-        )
+        created.id, [SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))]
     )
     paid, _ = await _seed_catalog(plan_repository, addon_repository)
 
@@ -984,10 +970,7 @@ async def test_adjust_base_prices_leaves_a_free_trial_free(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=trial.id,
-            durations=[SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))],
-        )
+        trial.id, [SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))]
     )
     paid, _ = await _seed_catalog(plan_repository, addon_repository)
 

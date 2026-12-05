@@ -37,8 +37,14 @@ class SetRecommendedGatewayRequest(BaseModel):
     method: Optional[PaymentMethodKind] = None
 
 
-class SetGatewayMarkupRequest(BaseModel):
+class GatewayMarkupRequest(BaseModel):
+    # null: the gateway as a whole, YooKassa's full payment page included
+    method: Optional[PaymentMethodKind] = None
     percent: Decimal = Field(gt=0, le=MAX_MARKUP_PERCENT, decimal_places=2)
+
+
+class SetGatewayMarkupsRequest(BaseModel):
+    items: list[GatewayMarkupRequest]
 
 
 class GatewayMarkupResponse(ResponseModel):

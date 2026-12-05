@@ -41,7 +41,7 @@ from app.modules.notifications.dto import PushMessage
 from app.modules.notifications.render import NotificationRenderer
 from app.modules.notifications.repository import NotificationRepository
 from app.modules.plans import PlanRepository
-from app.modules.plans.dto import CreatePlanDto, SetPlanDurationDto, SetPlanDurationsDto
+from app.modules.plans.dto import CreatePlanDto, SetPlanDurationDto
 from app.modules.recurring_payments import RecurringDebitChecks
 from app.modules.recurring_payments.policy import recurring_policy
 from app.modules.recurring_payments.repository import RecurringPaymentRepository
@@ -1143,10 +1143,7 @@ async def _plan(fx: _Fixture, code: str, price: str, *, allow_renewal: bool = Tr
         )
     )
     await plans.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal(price))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal(price))]
     )
     return plan.id
 

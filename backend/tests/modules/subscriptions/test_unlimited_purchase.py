@@ -17,10 +17,9 @@ from app.core.utils.time import add_term, datetime_now
 from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing import PricingRepository
@@ -54,16 +53,14 @@ async def _plan(plan_repository: PlanRepository, code: str) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("5000")),
-                SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("500")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("5000")),
+            SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("500")),
+        ],
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 
