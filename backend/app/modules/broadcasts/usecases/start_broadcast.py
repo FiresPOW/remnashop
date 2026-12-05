@@ -33,6 +33,10 @@ _DEEP_LINK_BUTTONS: Final[frozenset[BroadcastButtonKind]] = frozenset(
         BroadcastButtonKind.BUY,
         BroadcastButtonKind.SUBSCRIPTIONS,
         BroadcastButtonKind.DEVICES,
+        BroadcastButtonKind.RENEW,
+        BroadcastButtonKind.REFERRALS,
+        BroadcastButtonKind.ENTER_PROMOCODE,
+        BroadcastButtonKind.LEGAL_DOCUMENTS,
     }
 )
 

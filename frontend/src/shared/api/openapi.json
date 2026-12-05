@@ -3434,7 +3434,11 @@
           "SHARE_REFERRAL",
           "BUY",
           "SUBSCRIPTIONS",
-          "DEVICES"
+          "DEVICES",
+          "RENEW",
+          "REFERRALS",
+          "ENTER_PROMOCODE",
+          "LEGAL_DOCUMENTS"
         ],
         "title": "BroadcastButtonKind",
         "type": "string"

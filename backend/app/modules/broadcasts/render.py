@@ -10,6 +10,10 @@ from app.core.constants import (
     BUY_START_PAYLOAD,
     CUSTOMER_NOTIFICATION_CLOSE_CALLBACK,
     DEVICES_START_PAYLOAD,
+    LEGAL_START_PAYLOAD,
+    PROMOCODE_INPUT_START_PAYLOAD,
+    REFERRALS_START_PAYLOAD,
+    RENEW_START_PAYLOAD,
     SUBSCRIPTIONS_START_PAYLOAD,
     T_ME,
     TIMEZONE,
@@ -41,12 +45,18 @@ _DATE_FORMAT: Final[str] = "%d.%m.%Y"
 # /start link, so a window the shop doesn't show falls back as it does there
 _START_BUTTONS: Final[dict[BroadcastButtonKind, tuple[str, str]]] = {
     BroadcastButtonKind.MENU: ("bc:menu", "menu"),
-    BroadcastButtonKind.BUY: (f"bc:open:{BUY_START_PAYLOAD}", BUY_START_PAYLOAD),
-    BroadcastButtonKind.SUBSCRIPTIONS: (
-        f"bc:open:{SUBSCRIPTIONS_START_PAYLOAD}",
-        SUBSCRIPTIONS_START_PAYLOAD,
-    ),
-    BroadcastButtonKind.DEVICES: (f"bc:open:{DEVICES_START_PAYLOAD}", DEVICES_START_PAYLOAD),
+    **{
+        kind: (f"bc:open:{payload}", payload)
+        for kind, payload in (
+            (BroadcastButtonKind.BUY, BUY_START_PAYLOAD),
+            (BroadcastButtonKind.SUBSCRIPTIONS, SUBSCRIPTIONS_START_PAYLOAD),
+            (BroadcastButtonKind.DEVICES, DEVICES_START_PAYLOAD),
+            (BroadcastButtonKind.RENEW, RENEW_START_PAYLOAD),
+            (BroadcastButtonKind.REFERRALS, REFERRALS_START_PAYLOAD),
+            (BroadcastButtonKind.ENTER_PROMOCODE, PROMOCODE_INPUT_START_PAYLOAD),
+            (BroadcastButtonKind.LEGAL_DOCUMENTS, LEGAL_START_PAYLOAD),
+        )
+    },
 }
 
 

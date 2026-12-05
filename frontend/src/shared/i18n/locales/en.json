@@ -5341,7 +5341,11 @@
           "SHARE_REFERRAL": "Share",
           "BUY": "Buy",
           "SUBSCRIPTIONS": "Subscriptions",
-          "DEVICES": "Devices"
+          "DEVICES": "Devices",
+          "RENEW": "Renew",
+          "REFERRALS": "Referrals",
+          "ENTER_PROMOCODE": "Enter promocode",
+          "LEGAL_DOCUMENTS": "Documents"
         },
         "limit_one": "Up to {{count}} button",
         "limit_other": "Up to {{count}} buttons",
@@ -5352,7 +5356,11 @@
           "SHARE_REFERRAL": "The customer’s referral link",
           "BUY": "Plan selection, or the subscriptions at the limit",
           "SUBSCRIPTIONS": "The subscriptions, or the card when there’s one",
-          "DEVICES": "The devices, or the subscriptions where the menu has none"
+          "DEVICES": "The devices, or the subscriptions where the menu has none",
+          "RENEW": "Renewal of the paid subscription, the list if there are several, a purchase if there’s none",
+          "REFERRALS": "The referral program, or the menu while it’s off",
+          "ENTER_PROMOCODE": "Promocode entry",
+          "LEGAL_DOCUMENTS": "The shop’s documents, or the menu if none are published"
         },
         "empty": "No buttons set"
       },

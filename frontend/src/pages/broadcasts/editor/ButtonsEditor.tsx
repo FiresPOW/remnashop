@@ -1,14 +1,18 @@
 import {
+  FileText,
   Layers,
   Link,
   Menu,
   MessageSquareX,
   MousePointerClick,
   Plus,
+  RefreshCw,
   Share2,
   ShoppingCart,
   Smartphone,
   Ticket,
+  TicketPercent,
+  Users,
   X,
 } from "lucide-react";
 import type { ComponentType } from "react";
@@ -48,6 +52,10 @@ const KIND_ICON: Record<BroadcastButtonKind, ComponentType<{ className?: string 
   BUY: ShoppingCart,
   SUBSCRIPTIONS: Layers,
   DEVICES: Smartphone,
+  RENEW: RefreshCw,
+  REFERRALS: Users,
+  ENTER_PROMOCODE: TicketPercent,
+  LEGAL_DOCUMENTS: FileText,
 };
 
 const KINDS = allValues<BroadcastButtonKind>()([
@@ -55,8 +63,12 @@ const KINDS = allValues<BroadcastButtonKind>()([
   "PROMOCODE",
   "MENU",
   "BUY",
+  "RENEW",
   "SUBSCRIPTIONS",
   "DEVICES",
+  "REFERRALS",
+  "ENTER_PROMOCODE",
+  "LEGAL_DOCUMENTS",
   "CLOSE",
   "SHARE_REFERRAL",
 ]);

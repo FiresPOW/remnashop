@@ -5,8 +5,9 @@ import pytest
 from aiogram_dialog import ShowMode, StartMode
 
 from app.core.enums import PurchaseType
+from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY
 from app.telegram.routers.menu import section_links
-from app.telegram.states import MainMenu, Purchase
+from app.telegram.states import MainMenu, Purchase, Referrals
 
 _USER = MagicMock(id=9)
 
@@ -115,7 +116,15 @@ async def test_devices_open_only_where_the_menu_shows_them(
 
 @pytest.mark.parametrize(
     ("payload", "handler"),
-    [("buy", "on_buy_link"), ("sub", "on_subscription_link"), ("devices", "on_devices_link")],
+    [
+        ("buy", "on_buy_link"),
+        ("sub", "on_subscription_link"),
+        ("devices", "on_devices_link"),
+        ("renew", "on_renew_link"),
+        ("referrals", "on_referrals_link"),
+        ("promocode", "on_promocode_input_link"),
+        ("terms", "on_legal_link"),
+    ],
 )
 def test_each_section_answers_its_own_payload_only(payload: str, handler: str) -> None:
     observer = section_links.router.message
@@ -125,3 +134,96 @@ def test_each_section_answers_its_own_payload_only(payload: str, handler: str) -
     magic = filters[handler][0].callback.magic
     assert magic.resolve(MagicMock(args=payload))
     assert not magic.resolve(MagicMock(args=payload + "x"))
+
+
+async def _open_renew(
+    monkeypatch: pytest.MonkeyPatch, owned: list[MagicMock]
+) -> tuple[AsyncMock, AsyncMock, AsyncMock]:
+    opened, bought = AsyncMock(), AsyncMock()
+    monkeypatch.setattr(section_links, "open_subscriptions", opened)
+    monkeypatch.setattr(section_links, "on_buy_link", bought)
+    shop, referral = _settings(3)
+    manager = AsyncMock()
+    await section_links.on_renew_link(
+        MagicMock(),
+        _USER,
+        manager,
+        list_own_subscriptions=AsyncMock(return_value=owned),
+        get_shop_settings=shop,
+        get_referral_settings=referral,
+        i18n=MagicMock(),
+    )
+    return manager, opened, bought
+
+
+async def test_renew_opens_the_renewal_of_the_only_paid_subscription(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owned = [MagicMock(id=4, is_trial=False), MagicMock(id=5, is_trial=True)]
+    manager, opened, bought = await _open_renew(monkeypatch, owned)
+
+    purchase = manager.start.await_args_list[-1]
+    assert purchase.args == (Purchase.PLAN,)
+    assert purchase.kwargs["data"] == {
+        "purchase_type": PurchaseType.RENEW.value,
+        SELECTED_SUBSCRIPTION_KEY: 4,
+    }
+    opened.assert_not_awaited()
+    bought.assert_not_awaited()
+
+
+async def test_renew_with_several_paid_subscriptions_opens_the_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    owned = [MagicMock(id=4, is_trial=False), MagicMock(id=5, is_trial=False)]
+    manager, opened, bought = await _open_renew(monkeypatch, owned)
+
+    opened.assert_awaited_once_with(manager, owned)
+    manager.start.assert_not_awaited()
+    bought.assert_not_awaited()
+
+
+async def test_renew_without_a_paid_subscription_opens_the_purchase(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, opened, bought = await _open_renew(monkeypatch, [MagicMock(is_trial=True)])
+
+    bought.assert_awaited_once()
+    opened.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("enabled", "state"), [(True, Referrals.MAIN), (False, MainMenu.MAIN)])
+async def test_referrals_open_only_while_the_program_is_on(enabled: bool, state: object) -> None:
+    shop, referral = _settings(3)
+    referral.system = AsyncMock(return_value=MagicMock(enabled=enabled))
+    manager = AsyncMock()
+
+    await section_links.on_referrals_link(
+        MagicMock(),
+        _USER,
+        manager,
+        list_own_subscriptions=AsyncMock(return_value=[]),
+        get_shop_settings=shop,
+        get_referral_settings=referral,
+    )
+
+    assert manager.start.await_args_list[-1].args == (state,)
+
+
+@pytest.mark.parametrize(("sent", "opens_menu"), [(True, False), (False, True)])
+async def test_terms_fall_back_to_the_menu_without_documents(
+    sent: bool, opens_menu: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(section_links, "send_legal_list", AsyncMock(return_value=sent))
+    manager = AsyncMock()
+
+    await section_links.on_legal_link(
+        MagicMock(),
+        _USER,
+        manager,
+        list_visible_legal_documents=MagicMock(),
+        i18n=MagicMock(),
+        redis=MagicMock(),
+    )
+
+    assert manager.start.await_count == int(opens_menu)

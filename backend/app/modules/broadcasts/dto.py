@@ -30,6 +30,10 @@ class BroadcastButtonKind(UpperStrEnum):
     BUY = auto()
     SUBSCRIPTIONS = auto()
     DEVICES = auto()
+    RENEW = auto()
+    REFERRALS = auto()
+    ENTER_PROMOCODE = auto()
+    LEGAL_DOCUMENTS = auto()
 
 
 # our own reasons in BroadcastRecipient.error, which otherwise holds the provider's text

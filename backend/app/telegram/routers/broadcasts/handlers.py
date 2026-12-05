@@ -15,6 +15,10 @@ from app.core.constants import (
     BUY_START_PAYLOAD,
     DEVICES_START_PAYLOAD,
     INT32_MAX,
+    LEGAL_START_PAYLOAD,
+    PROMOCODE_INPUT_START_PAYLOAD,
+    REFERRALS_START_PAYLOAD,
+    RENEW_START_PAYLOAD,
     SUBSCRIPTIONS_START_PAYLOAD,
 )
 from app.core.utils.telegram_text import plain_to_html, premium_emoji_glyphs
@@ -39,7 +43,15 @@ from app.telegram.states import MainMenu, Promocode
 
 _SECTION_CALLBACKS: Final[frozenset[str]] = frozenset(
     f"{SECTION_PREFIX}{payload}"
-    for payload in (BUY_START_PAYLOAD, SUBSCRIPTIONS_START_PAYLOAD, DEVICES_START_PAYLOAD)
+    for payload in (
+        BUY_START_PAYLOAD,
+        SUBSCRIPTIONS_START_PAYLOAD,
+        DEVICES_START_PAYLOAD,
+        RENEW_START_PAYLOAD,
+        REFERRALS_START_PAYLOAD,
+        PROMOCODE_INPUT_START_PAYLOAD,
+        LEGAL_START_PAYLOAD,
+    )
 )
 _START_PAYLOAD: Final[re.Pattern[str]] = re.compile(rf"{START_PREFIX}([0-9]+)")
 

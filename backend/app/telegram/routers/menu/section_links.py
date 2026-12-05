@@ -1,12 +1,25 @@
+from typing import Any, Optional
+
 from aiogram import F, Router
 from aiogram.filters import CommandStart
+from aiogram.fsm.state import State
 from aiogram.types import Message
 from aiogram_dialog import DialogManager, ShowMode, StartMode
 from dishka import FromDishka
 from fluentogram import TranslatorHub
+from redis.asyncio import Redis
 
-from app.core.constants import BUY_START_PAYLOAD, DEVICES_START_PAYLOAD, SUBSCRIPTIONS_START_PAYLOAD
+from app.core.constants import (
+    BUY_START_PAYLOAD,
+    DEVICES_START_PAYLOAD,
+    LEGAL_START_PAYLOAD,
+    PROMOCODE_INPUT_START_PAYLOAD,
+    REFERRALS_START_PAYLOAD,
+    RENEW_START_PAYLOAD,
+    SUBSCRIPTIONS_START_PAYLOAD,
+)
 from app.core.enums import PurchaseType
+from app.modules.legal import ListVisibleLegalDocumentsUseCase
 from app.modules.referrals import GetReferralSettingsUseCase
 from app.modules.settings import GetShopSettingsUseCase
 from app.modules.subscriptions import (
@@ -14,13 +27,30 @@ from app.modules.subscriptions import (
     ListOwnSubscriptionsUseCase,
 )
 from app.modules.users import UserDto
-from app.telegram.dialogs.context import menu_flags
+from app.telegram.dialogs.context import SELECTED_SUBSCRIPTION_KEY, menu_flags
 from app.telegram.i18n import get_translator
 from app.telegram.notice import answer_notice
+from app.telegram.routers.legal.handlers import send_legal_list
 from app.telegram.routers.subscriptions.handlers import open_devices, open_subscriptions
-from app.telegram.states import MainMenu, Purchase
+from app.telegram.states import MainMenu, Promocode, Purchase, Referrals
 
 router = Router(name=__name__)
+
+
+async def _open_over_menu(
+    dialog_manager: DialogManager, state: State, data: Optional[dict[str, Any]] = None
+) -> None:
+    # over the menu, so "Back" lands there as from the menu's own button
+    await dialog_manager.start(
+        MainMenu.MAIN, mode=StartMode.RESET_STACK, show_mode=ShowMode.NO_UPDATE
+    )
+    await dialog_manager.start(state, data=data, show_mode=ShowMode.DELETE_AND_SEND)
+
+
+async def _open_menu(dialog_manager: DialogManager) -> None:
+    await dialog_manager.start(
+        MainMenu.MAIN, mode=StartMode.RESET_STACK, show_mode=ShowMode.DELETE_AND_SEND
+    )
 
 
 @router.message(CommandStart(deep_link=True, magic=F.args == BUY_START_PAYLOAD))
@@ -41,15 +71,41 @@ async def on_buy_link(
         await open_subscriptions(dialog_manager, owned)
         await answer_notice(message, get_translator(i18n, user).get("ntf-purchase.limit-reached"))
         return
-    # over the menu, so "Back" lands there as from the menu's own button
-    await dialog_manager.start(
-        MainMenu.MAIN, mode=StartMode.RESET_STACK, show_mode=ShowMode.NO_UPDATE
-    )
-    await dialog_manager.start(
-        Purchase.PLAN,
-        data={"purchase_type": PurchaseType.NEW.value},
-        show_mode=ShowMode.DELETE_AND_SEND,
-    )
+    await _open_over_menu(dialog_manager, Purchase.PLAN, {"purchase_type": PurchaseType.NEW.value})
+
+
+@router.message(CommandStart(deep_link=True, magic=F.args == RENEW_START_PAYLOAD))
+async def on_renew_link(
+    message: Message,
+    user: UserDto,
+    dialog_manager: DialogManager,
+    list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
+    get_shop_settings: FromDishka[GetShopSettingsUseCase],
+    get_referral_settings: FromDishka[GetReferralSettingsUseCase],
+    i18n: FromDishka[TranslatorHub],
+) -> None:
+    owned = await list_own_subscriptions(user)
+    # a trial isn't renewed in the bot: a new purchase is
+    renewable = [s for s in owned if not s.is_trial]
+    if len(renewable) == 1:
+        await _open_over_menu(
+            dialog_manager,
+            Purchase.PLAN,
+            {"purchase_type": PurchaseType.RENEW.value, SELECTED_SUBSCRIPTION_KEY: renewable[0].id},
+        )
+    elif renewable:
+        dialog_manager.show_mode = ShowMode.DELETE_AND_SEND
+        await open_subscriptions(dialog_manager, owned)
+    else:
+        await on_buy_link(
+            message,
+            user,
+            dialog_manager,
+            list_own_subscriptions,
+            get_shop_settings,
+            get_referral_settings,
+            i18n,
+        )
 
 
 @router.message(CommandStart(deep_link=True, magic=F.args == SUBSCRIPTIONS_START_PAYLOAD))
@@ -81,3 +137,38 @@ async def on_devices_link(
         await open_devices(dialog_manager, active)
     else:
         await open_subscriptions(dialog_manager, await list_own_subscriptions(user))
+
+
+@router.message(CommandStart(deep_link=True, magic=F.args == REFERRALS_START_PAYLOAD))
+async def on_referrals_link(
+    message: Message,
+    user: UserDto,
+    dialog_manager: DialogManager,
+    list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
+    get_shop_settings: FromDishka[GetShopSettingsUseCase],
+    get_referral_settings: FromDishka[GetReferralSettingsUseCase],
+) -> None:
+    owned = await list_own_subscriptions(user)
+    _, referral_enabled, _ = await menu_flags(owned, get_shop_settings, get_referral_settings)
+    if referral_enabled:
+        await _open_over_menu(dialog_manager, Referrals.MAIN)
+    else:
+        await _open_menu(dialog_manager)
+
+
+@router.message(CommandStart(deep_link=True, magic=F.args == PROMOCODE_INPUT_START_PAYLOAD))
+async def on_promocode_input_link(message: Message, dialog_manager: DialogManager) -> None:
+    await _open_over_menu(dialog_manager, Promocode.INPUT)
+
+
+@router.message(CommandStart(deep_link=True, magic=F.args == LEGAL_START_PAYLOAD))
+async def on_legal_link(
+    message: Message,
+    user: UserDto,
+    dialog_manager: DialogManager,
+    list_visible_legal_documents: FromDishka[ListVisibleLegalDocumentsUseCase],
+    i18n: FromDishka[TranslatorHub],
+    redis: FromDishka[Redis],
+) -> None:
+    if not await send_legal_list(message, user, list_visible_legal_documents, i18n, redis):
+        await _open_menu(dialog_manager)
