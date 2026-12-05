@@ -3431,7 +3431,10 @@
           "PROMOCODE",
           "MENU",
           "CLOSE",
-          "SHARE_REFERRAL"
+          "SHARE_REFERRAL",
+          "BUY",
+          "SUBSCRIPTIONS",
+          "DEVICES"
         ],
         "title": "BroadcastButtonKind",
         "type": "string"

@@ -27,6 +27,9 @@ class BroadcastButtonKind(UpperStrEnum):
     MENU = auto()
     CLOSE = auto()
     SHARE_REFERRAL = auto()
+    BUY = auto()
+    SUBSCRIPTIONS = auto()
+    DEVICES = auto()
 
 
 # our own reasons in BroadcastRecipient.error, which otherwise holds the provider's text

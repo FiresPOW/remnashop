@@ -1,5 +1,3 @@
-from typing import Final
-
 from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.types import Message
@@ -7,6 +5,7 @@ from aiogram_dialog import DialogManager, ShowMode, StartMode
 from dishka import FromDishka
 from fluentogram import TranslatorHub
 
+from app.core.constants import BUY_START_PAYLOAD, DEVICES_START_PAYLOAD, SUBSCRIPTIONS_START_PAYLOAD
 from app.core.enums import PurchaseType
 from app.modules.referrals import GetReferralSettingsUseCase
 from app.modules.settings import GetShopSettingsUseCase
@@ -21,15 +20,10 @@ from app.telegram.notice import answer_notice
 from app.telegram.routers.subscriptions.handlers import open_devices, open_subscriptions
 from app.telegram.states import MainMenu, Purchase
 
-# t.me/<bot>?start=<section>: what the menu's own buttons open, for posts and support replies
-_BUY: Final[str] = "buy"
-_SUBSCRIPTION: Final[str] = "sub"
-_DEVICES: Final[str] = "devices"
-
 router = Router(name=__name__)
 
 
-@router.message(CommandStart(deep_link=True, magic=F.args == _BUY))
+@router.message(CommandStart(deep_link=True, magic=F.args == BUY_START_PAYLOAD))
 async def on_buy_link(
     message: Message,
     user: UserDto,
@@ -58,7 +52,7 @@ async def on_buy_link(
     )
 
 
-@router.message(CommandStart(deep_link=True, magic=F.args == _SUBSCRIPTION))
+@router.message(CommandStart(deep_link=True, magic=F.args == SUBSCRIPTIONS_START_PAYLOAD))
 async def on_subscription_link(
     message: Message,
     user: UserDto,
@@ -69,7 +63,7 @@ async def on_subscription_link(
     await open_subscriptions(dialog_manager, await list_own_subscriptions(user))
 
 
-@router.message(CommandStart(deep_link=True, magic=F.args == _DEVICES))
+@router.message(CommandStart(deep_link=True, magic=F.args == DEVICES_START_PAYLOAD))
 async def on_devices_link(
     message: Message,
     user: UserDto,

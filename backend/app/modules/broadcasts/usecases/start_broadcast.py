@@ -27,7 +27,13 @@ from app.modules.promocodes import PromocodeRepository
 from app.modules.settings import SettingsRepository
 
 _DEEP_LINK_BUTTONS: Final[frozenset[BroadcastButtonKind]] = frozenset(
-    {BroadcastButtonKind.PROMOCODE, BroadcastButtonKind.MENU}
+    {
+        BroadcastButtonKind.PROMOCODE,
+        BroadcastButtonKind.MENU,
+        BroadcastButtonKind.BUY,
+        BroadcastButtonKind.SUBSCRIPTIONS,
+        BroadcastButtonKind.DEVICES,
+    }
 )
 
 

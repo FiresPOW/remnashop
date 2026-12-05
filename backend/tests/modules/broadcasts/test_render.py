@@ -226,3 +226,31 @@ def test_without_referral_link_the_share_button_is_dropped() -> None:
 def test_channel_post_has_no_share_button() -> None:
     renderer = BroadcastRenderer(_referral_broadcast(), promocode_code=None, referral_bases=_BASES)
     assert renderer.render_channel("shop_bot").reply_markup is None
+
+
+def test_section_buttons_open_the_section_link_in_a_chat_and_a_channel() -> None:
+    broadcast = _broadcast(
+        contents={Locale.EN: BroadcastContentDto(text="Hi", button_labels=["Buy", "Subs", "Devs"])},
+        buttons=[
+            BroadcastButtonDto(kind=BroadcastButtonKind.BUY),
+            BroadcastButtonDto(kind=BroadcastButtonKind.SUBSCRIPTIONS),
+            BroadcastButtonDto(kind=BroadcastButtonKind.DEVICES),
+        ],
+        promocode_id=None,
+    )
+    renderer = BroadcastRenderer(broadcast, promocode_code=None)
+
+    chat = renderer.render(_ctx(), NOW).reply_markup
+    channel = renderer.render_channel("shop_bot").reply_markup
+
+    assert chat is not None and channel is not None
+    assert [row[0]["callback_data"] for row in chat["inline_keyboard"]] == [
+        "bc:open:buy",
+        "bc:open:sub",
+        "bc:open:devices",
+    ]
+    assert [row[0]["url"] for row in channel["inline_keyboard"]] == [
+        "https://t.me/shop_bot?start=buy",
+        "https://t.me/shop_bot?start=sub",
+        "https://t.me/shop_bot?start=devices",
+    ]

@@ -5338,7 +5338,10 @@
           "PROMOCODE": "Promocode",
           "MENU": "Menu",
           "CLOSE": "Close",
-          "SHARE_REFERRAL": "Share"
+          "SHARE_REFERRAL": "Share",
+          "BUY": "Buy",
+          "SUBSCRIPTIONS": "Subscriptions",
+          "DEVICES": "Devices"
         },
         "limit_one": "Up to {{count}} button",
         "limit_other": "Up to {{count}} buttons",
@@ -5346,7 +5349,10 @@
         "target": {
           "MENU": "The bot’s main menu",
           "CLOSE": "Deletes the message",
-          "SHARE_REFERRAL": "The customer’s referral link"
+          "SHARE_REFERRAL": "The customer’s referral link",
+          "BUY": "Plan selection, or the subscriptions at the limit",
+          "SUBSCRIPTIONS": "The subscriptions, or the card when there’s one",
+          "DEVICES": "The devices, or the subscriptions where the menu has none"
         },
         "empty": "No buttons set"
       },

@@ -11,7 +11,12 @@ from aiogram_dialog import DialogManager, ShowMode, StartMode
 from dishka import FromDishka
 from fluentogram import TranslatorHub, TranslatorRunner
 
-from app.core.constants import INT32_MAX
+from app.core.constants import (
+    BUY_START_PAYLOAD,
+    DEVICES_START_PAYLOAD,
+    INT32_MAX,
+    SUBSCRIPTIONS_START_PAYLOAD,
+)
 from app.core.utils.telegram_text import plain_to_html, premium_emoji_glyphs
 from app.modules.broadcasts import GetBroadcastPromocodeUseCase
 from app.modules.promocodes import ListPromocodeTargetsUseCase, ValidatePromocodeUseCase
@@ -21,6 +26,7 @@ from app.telegram.broadcast_callbacks import (
     MENU_START_PAYLOAD,
     PROMO_PREFIX,
     RESUBSCRIBE_CALLBACK,
+    SECTION_PREFIX,
     START_PREFIX,
     UNSUBSCRIBE_CALLBACK,
 )
@@ -31,6 +37,10 @@ from app.telegram.replay import replay_later, start_command
 from app.telegram.routers.promocode.handlers import continue_with_code
 from app.telegram.states import MainMenu, Promocode
 
+_SECTION_CALLBACKS: Final[frozenset[str]] = frozenset(
+    f"{SECTION_PREFIX}{payload}"
+    for payload in (BUY_START_PAYLOAD, SUBSCRIPTIONS_START_PAYLOAD, DEVICES_START_PAYLOAD)
+)
 _START_PAYLOAD: Final[re.Pattern[str]] = re.compile(rf"{START_PREFIX}([0-9]+)")
 
 router = Router(name=__name__)
@@ -201,3 +211,19 @@ async def on_broadcast_menu(
     await callback.answer()
     if callback.bot is not None:
         replay_later(dispatcher, callback.bot, start_command(callback, MENU_START_PAYLOAD))
+
+
+@router.callback_query(F.data.in_(_SECTION_CALLBACKS))
+async def on_broadcast_section(
+    callback: CallbackQuery,
+    dispatcher: Dispatcher,
+    i18n: FromDishka[TranslatorHub],
+    user: Optional[UserDto] = None,
+) -> None:
+    if user is None:
+        await _answer_unknown_user(callback, i18n)
+        return
+    await callback.answer()
+    if callback.bot is not None:
+        payload = (callback.data or "").removeprefix(SECTION_PREFIX)
+        replay_later(dispatcher, callback.bot, start_command(callback, payload))

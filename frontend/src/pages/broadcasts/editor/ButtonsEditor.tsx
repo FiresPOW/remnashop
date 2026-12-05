@@ -1,4 +1,16 @@
-import { Link, Menu, MessageSquareX, MousePointerClick, Plus, Share2, Ticket, X } from "lucide-react";
+import {
+  Layers,
+  Link,
+  Menu,
+  MessageSquareX,
+  MousePointerClick,
+  Plus,
+  Share2,
+  ShoppingCart,
+  Smartphone,
+  Ticket,
+  X,
+} from "lucide-react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -33,9 +45,21 @@ const KIND_ICON: Record<BroadcastButtonKind, ComponentType<{ className?: string 
   MENU: Menu,
   CLOSE: MessageSquareX,
   SHARE_REFERRAL: Share2,
+  BUY: ShoppingCart,
+  SUBSCRIPTIONS: Layers,
+  DEVICES: Smartphone,
 };
 
-const KINDS = allValues<BroadcastButtonKind>()(["URL", "PROMOCODE", "MENU", "CLOSE", "SHARE_REFERRAL"]);
+const KINDS = allValues<BroadcastButtonKind>()([
+  "URL",
+  "PROMOCODE",
+  "MENU",
+  "BUY",
+  "SUBSCRIPTIONS",
+  "DEVICES",
+  "CLOSE",
+  "SHARE_REFERRAL",
+]);
 
 interface ButtonsEditorProps {
   form: EditorForm;
