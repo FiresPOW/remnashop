@@ -8,7 +8,6 @@ from app.core.enums import Locale, PaymentGatewayType, PaymentMethodKind, Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PermissionDeniedError, ValidationError
 from app.core.ports import EventPublisher
-from app.core.security.permissions import Permission
 from app.modules.gateways.dto import (
     GatewayMarkupDto,
     ReorderGatewaysDto,
@@ -473,27 +472,6 @@ async def test_set_markups_takes_off_what_is_left_out_and_keeps_other_gateways(
     assert [(e.method, e.percent) for e in publisher.events] == [  # type: ignore[attr-defined]
         (PaymentMethodKind.BANK_CARD, None)
     ]
-
-
-async def test_set_markups_needs_the_clear_permission_to_take_one_off(
-    gateway_repository: GatewayRepository, uow: UnitOfWork
-) -> None:
-    await _set_markups(gateway_repository, uow, RecordingEventPublisher())(
-        OWNER, _markups(PaymentGatewayType.PLATEGA, (None, "2"))
-    )
-    admin = UserDto(
-        name="admin",
-        role=Role.ADMIN,
-        language=Locale.EN,
-        permission_revokes=[Permission.GATEWAYS_MARKUPS_CLEAR.value],
-    )
-
-    with pytest.raises(PermissionDeniedError):
-        await _set_markups(gateway_repository, uow, RecordingEventPublisher())(
-            admin, _markups(PaymentGatewayType.PLATEGA)
-        )
-
-    assert len(await gateway_repository.list_markups()) == 1
 
 
 @pytest.mark.parametrize(

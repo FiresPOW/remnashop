@@ -161,7 +161,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
     form.category,
     form.delivery,
     form.email_fallback,
-    audienceReady && can("BROADCASTS_AUDIENCE_PREVIEW"),
+    audienceReady && can("BROADCASTS_UPDATE"),
   );
 
   const blocker = useBlocker(
@@ -424,7 +424,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
                   savedAt={broadcast?.updated_at ?? null}
                   dirty={dirty}
                   locale={activeLocale}
-                  canPreview={can("BROADCASTS_EMAIL_PREVIEW")}
+                  canPreview={can("BROADCASTS_UPDATE")}
                   canTestSend={can("BROADCASTS_EMAIL_TEST_SEND")}
                 />
             )}
@@ -445,7 +445,7 @@ function BroadcastEditor({ initial, botLocales, defaultLocale }: BroadcastEditor
                 disabled={!canEdit}
               />
           </div>
-          {can("BROADCASTS_AUDIENCE_PREVIEW") && (
+          {can("BROADCASTS_UPDATE") && (
             <RecipientsPreview
               state={previewState}
               category={form.category}

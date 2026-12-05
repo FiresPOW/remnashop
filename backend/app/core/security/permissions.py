@@ -57,7 +57,6 @@ class Permission(UpperStrEnum):
     CABINET_AUTH_SETTINGS_MANAGE = auto()
     CONNECT_GUIDE_VIEW = auto()
     CONNECT_GUIDE_MANAGE = auto()
-    CONNECT_GUIDE_RESET = auto()
     CONNECT_GUIDE_DETAIL_VIEW = auto()
     CONNECT_GUIDE_PUSH = auto()
     CONNECT_GUIDE_SETTINGS_MANAGE = auto()
@@ -68,7 +67,6 @@ class Permission(UpperStrEnum):
     BANNERS_IMAGE_VIEW = auto()
     BANNERS_UPLOAD = auto()
     BANNERS_DELETE = auto()
-    BANNERS_RESTORE_DEFAULT = auto()
     LEGAL_DOCUMENTS_VIEW = auto()
     LEGAL_DOCUMENTS_UPDATE = auto()
     LEGAL_TEXT_SET = auto()
@@ -83,7 +81,6 @@ class Permission(UpperStrEnum):
     LOCALES_DEFAULT_SET = auto()
     TRANSLATIONS_VIEW = auto()
     TRANSLATIONS_UPDATE = auto()
-    TRANSLATIONS_RESET = auto()
     TRANSLATIONS_RESET_ALL = auto()
     TRANSLATIONS_EXPORT = auto()
     TRANSLATIONS_IMPORT = auto()
@@ -93,7 +90,6 @@ class Permission(UpperStrEnum):
     DIALOGS_WINDOWS_BUTTONS_UPDATE = auto()
     DIALOGS_WINDOWS_CREATE = auto()
     DIALOGS_WINDOWS_DELETE = auto()
-    DIALOGS_WINDOWS_RESET = auto()
     DIALOGS_WINDOWS_RESET_ALL = auto()
     DIALOGS_TEXT_UPDATE = auto()
     DIALOGS_EXPORT = auto()
@@ -110,7 +106,6 @@ class Permission(UpperStrEnum):
     USERS_VIEW = auto()
     USERS_DETAIL_VIEW = auto()
     USERS_REGISTRATION_VIEW = auto()
-    USERS_STATS_VIEW = auto()
     USERS_DELETE = auto()
     USERS_DISCOUNT_MANAGE = auto()
     USERS_MARKUP_MANAGE = auto()
@@ -120,13 +115,8 @@ class Permission(UpperStrEnum):
     USER_SESSIONS_VIEW = auto()
     USER_SESSIONS_REVOKE = auto()
     APPEARANCE_SETTINGS_MANAGE = auto()
-    APPEARANCE_SETTINGS_RESET = auto()
-    APPEARANCE_LOGO_UPLOAD = auto()
-    APPEARANCE_LOGO_DELETE = auto()
-    APPEARANCE_FAVICON_UPLOAD = auto()
-    APPEARANCE_FAVICON_DELETE = auto()
-    APPEARANCE_APP_ICON_UPLOAD = auto()
-    APPEARANCE_APP_ICON_DELETE = auto()
+    APPEARANCE_IMAGE_UPLOAD = auto()
+    APPEARANCE_IMAGE_DELETE = auto()
     GATEWAYS_VIEW = auto()
     GATEWAYS_UPDATE = auto()
     GATEWAYS_ACTIVE_SET = auto()
@@ -136,7 +126,6 @@ class Permission(UpperStrEnum):
     GATEWAYS_RECOMMENDED_CLEAR = auto()
     GATEWAYS_MARKUPS_VIEW = auto()
     GATEWAYS_MARKUPS_SET = auto()
-    GATEWAYS_MARKUPS_CLEAR = auto()
     GATEWAYS_TEST = auto()
     GATEWAYS_TEST_VIEW = auto()
     PLANS_VIEW = auto()
@@ -153,14 +142,12 @@ class Permission(UpperStrEnum):
     PLANS_DISCOUNT_MANAGE = auto()
     PLANS_ORDER_MANAGE = auto()
     PRICING_VIEW = auto()
-    PRICING_PREVIEW_VIEW = auto()
     PRICING_RATES_MANAGE = auto()
     PRICING_ANCHOR_MANAGE = auto()
     PRICING_BASE_ADJUST_MANAGE = auto()
     PRICING_MATRIX_MANAGE = auto()
     SUBSCRIPTIONS_VIEW = auto()
     SUBSCRIPTIONS_DETAIL_VIEW = auto()
-    SUBSCRIPTIONS_STATS_VIEW = auto()
     SUBSCRIPTIONS_UPDATE = auto()
     SUBSCRIPTIONS_SQUADS_MANAGE = auto()
     SUBSCRIPTIONS_DELETE = auto()
@@ -193,9 +180,7 @@ class Permission(UpperStrEnum):
     PROMOCODES_CREATE = auto()
     PROMOCODES_UPDATE = auto()
     PROMOCODES_DELETE = auto()
-    PROMOCODES_GENERATE_CODE = auto()
     PROMOCODES_ACTIVATIONS_VIEW = auto()
-    PROMOCODES_SUMMARY_VIEW = auto()
     PROMOCODES_USERS_VIEW = auto()
     BROADCASTS_VIEW = auto()
     BROADCASTS_DETAIL_VIEW = auto()
@@ -211,16 +196,11 @@ class Permission(UpperStrEnum):
     BROADCASTS_RECIPIENTS_VIEW = auto()
     BROADCASTS_MEDIA_SET = auto()
     BROADCASTS_MEDIA_DELETE = auto()
-    BROADCASTS_AUDIENCE_PREVIEW = auto()
-    BROADCASTS_SUMMARY_VIEW = auto()
     BROADCASTS_EMAIL_IMAGE_ADD = auto()
     BROADCASTS_EMAIL_IMAGE_VIEW = auto()
-    BROADCASTS_EMAIL_PREVIEW = auto()
     BROADCASTS_EMAIL_TEST_SEND = auto()
     TRANSACTIONS_VIEW = auto()
-    TRANSACTIONS_SUMMARY_VIEW = auto()
     TRANSACTIONS_RECURRING_VIEW = auto()
-    TRANSACTIONS_RECURRING_SUMMARY_VIEW = auto()
     TRANSACTIONS_RECURRING_CONSENT_VIEW = auto()
     TRANSACTIONS_RECURRING_CHECK = auto()
     TRANSACTIONS_RECURRING_CLOSE = auto()
@@ -238,10 +218,8 @@ class Permission(UpperStrEnum):
     REFERRALS_REWARDS_VIEW = auto()
     REFERRALS_REVENUE_VIEW = auto()
     REFERRALS_LIST = auto()
-    REFERRALS_SUMMARY_VIEW = auto()
     REFERRALS_SETTINGS_VIEW = auto()
     REFERRALS_SETTINGS_MANAGE = auto()
-    REFERRALS_SETTINGS_RESET = auto()
     REFERRALS_POINTS_MANAGE = auto()
     REFERRALS_BONUS_DAYS_MANAGE = auto()
     REFERRALS_CODE_RESET = auto()
@@ -251,7 +229,6 @@ class Permission(UpperStrEnum):
     REFERRALS_INVITED_DETACH_PREVIEW = auto()
     LOYALTY_SETTINGS_VIEW = auto()
     LOYALTY_SETTINGS_MANAGE = auto()
-    LOYALTY_SETTINGS_RESET = auto()
     BACKUPS_VIEW = auto()
     BACKUPS_SETTINGS_VIEW = auto()
     BACKUPS_SETTINGS_MANAGE = auto()
@@ -261,7 +238,6 @@ class Permission(UpperStrEnum):
     BACKUPS_RUN_DOWNLOAD = auto()
     BACKUPS_RUN_DELETE = auto()
     BACKUPS_RUN_CANCEL = auto()
-    BACKUPS_STATS_VIEW = auto()
     BACKUPS_RUN_S3_CREATE = auto()
     BACKUPS_S3_OBJECTS_VIEW = auto()
     BACKUPS_S3_CONNECTION_TEST = auto()
@@ -288,14 +264,11 @@ class Permission(UpperStrEnum):
     USERS_TELEGRAM_UNBIND = auto()
     AD_LINKS_VIEW = auto()
     AD_LINKS_DETAIL_VIEW = auto()
-    AD_LINKS_STATS_VIEW = auto()
     AD_LINKS_PAYOUT_VIEW = auto()
-    AD_LINKS_SUMMARY_VIEW = auto()
     AD_LINKS_USERS_VIEW = auto()
     AD_LINKS_USER_ATTRIBUTION_VIEW = auto()
     AD_LINKS_SHARE_VIEW = auto()
     AD_LINKS_CREATE = auto()
-    AD_LINKS_GENERATE_CODE = auto()
     AD_LINKS_UPDATE = auto()
     AD_LINKS_DELETE = auto()
 
@@ -340,7 +313,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     ),
     Permission.CONNECT_GUIDE_VIEW: PermissionMeta(resource="connect_guide", kind="read"),
     Permission.CONNECT_GUIDE_MANAGE: PermissionMeta(resource="connect_guide", kind="write"),
-    Permission.CONNECT_GUIDE_RESET: PermissionMeta(resource="connect_guide", kind="write"),
     Permission.CONNECT_GUIDE_DETAIL_VIEW: PermissionMeta(resource="connect_guide", kind="read"),
     Permission.CONNECT_GUIDE_PUSH: PermissionMeta(resource="connect_guide", kind="write"),
     Permission.CONNECT_GUIDE_SETTINGS_MANAGE: PermissionMeta(
@@ -355,7 +327,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.BANNERS_IMAGE_VIEW: PermissionMeta(resource="banners", kind="read"),
     Permission.BANNERS_UPLOAD: PermissionMeta(resource="banners", kind="write"),
     Permission.BANNERS_DELETE: PermissionMeta(resource="banners", kind="write"),
-    Permission.BANNERS_RESTORE_DEFAULT: PermissionMeta(resource="banners", kind="write"),
     Permission.LEGAL_DOCUMENTS_VIEW: PermissionMeta(resource="legal_documents", kind="read"),
     Permission.LEGAL_DOCUMENTS_UPDATE: PermissionMeta(resource="legal_documents", kind="write"),
     Permission.LEGAL_TEXT_SET: PermissionMeta(resource="legal_documents", kind="write"),
@@ -370,7 +341,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.LOCALES_DEFAULT_SET: PermissionMeta(resource="locales", kind="write"),
     Permission.TRANSLATIONS_VIEW: PermissionMeta(resource="translations", kind="read"),
     Permission.TRANSLATIONS_UPDATE: PermissionMeta(resource="translations", kind="write"),
-    Permission.TRANSLATIONS_RESET: PermissionMeta(resource="translations", kind="write"),
     Permission.TRANSLATIONS_RESET_ALL: PermissionMeta(resource="translations", kind="write"),
     Permission.TRANSLATIONS_EXPORT: PermissionMeta(resource="translations", kind="read"),
     Permission.TRANSLATIONS_IMPORT: PermissionMeta(resource="translations", kind="write"),
@@ -380,7 +350,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.DIALOGS_WINDOWS_BUTTONS_UPDATE: PermissionMeta(resource="dialogs", kind="write"),
     Permission.DIALOGS_WINDOWS_CREATE: PermissionMeta(resource="dialogs", kind="write"),
     Permission.DIALOGS_WINDOWS_DELETE: PermissionMeta(resource="dialogs", kind="write"),
-    Permission.DIALOGS_WINDOWS_RESET: PermissionMeta(resource="dialogs", kind="write"),
     Permission.DIALOGS_WINDOWS_RESET_ALL: PermissionMeta(resource="dialogs", kind="write"),
     Permission.DIALOGS_TEXT_UPDATE: PermissionMeta(resource="dialogs", kind="write"),
     Permission.DIALOGS_EXPORT: PermissionMeta(resource="dialogs", kind="read"),
@@ -397,7 +366,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.USERS_VIEW: PermissionMeta(resource="users", kind="read"),
     Permission.USERS_DETAIL_VIEW: PermissionMeta(resource="users", kind="read"),
     Permission.USERS_REGISTRATION_VIEW: PermissionMeta(resource="users", kind="read"),
-    Permission.USERS_STATS_VIEW: PermissionMeta(resource="users", kind="read"),
     Permission.USERS_DELETE: PermissionMeta(resource="users", kind="write"),
     Permission.USERS_DISCOUNT_MANAGE: PermissionMeta(resource="users", kind="write"),
     Permission.USERS_MARKUP_MANAGE: PermissionMeta(resource="users", kind="write"),
@@ -407,13 +375,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.USER_SESSIONS_VIEW: PermissionMeta(resource="user_sessions", kind="read"),
     Permission.USER_SESSIONS_REVOKE: PermissionMeta(resource="user_sessions", kind="write"),
     Permission.APPEARANCE_SETTINGS_MANAGE: PermissionMeta(resource="appearance", kind="write"),
-    Permission.APPEARANCE_SETTINGS_RESET: PermissionMeta(resource="appearance", kind="write"),
-    Permission.APPEARANCE_LOGO_UPLOAD: PermissionMeta(resource="appearance", kind="write"),
-    Permission.APPEARANCE_LOGO_DELETE: PermissionMeta(resource="appearance", kind="write"),
-    Permission.APPEARANCE_FAVICON_UPLOAD: PermissionMeta(resource="appearance", kind="write"),
-    Permission.APPEARANCE_FAVICON_DELETE: PermissionMeta(resource="appearance", kind="write"),
-    Permission.APPEARANCE_APP_ICON_UPLOAD: PermissionMeta(resource="appearance", kind="write"),
-    Permission.APPEARANCE_APP_ICON_DELETE: PermissionMeta(resource="appearance", kind="write"),
+    Permission.APPEARANCE_IMAGE_UPLOAD: PermissionMeta(resource="appearance", kind="write"),
+    Permission.APPEARANCE_IMAGE_DELETE: PermissionMeta(resource="appearance", kind="write"),
     Permission.GATEWAYS_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.GATEWAYS_UPDATE: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_ACTIVE_SET: PermissionMeta(resource="gateways", kind="write"),
@@ -423,7 +386,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.GATEWAYS_RECOMMENDED_CLEAR: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_MARKUPS_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.GATEWAYS_MARKUPS_SET: PermissionMeta(resource="gateways", kind="write"),
-    Permission.GATEWAYS_MARKUPS_CLEAR: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.PLANS_VIEW: PermissionMeta(resource="plans", kind="read"),
@@ -440,12 +402,10 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.PLANS_DISCOUNT_MANAGE: PermissionMeta(resource="plans", kind="write"),
     Permission.PLANS_ORDER_MANAGE: PermissionMeta(resource="plans", kind="write"),
     Permission.PRICING_VIEW: PermissionMeta(resource="pricing", kind="read"),
-    Permission.PRICING_PREVIEW_VIEW: PermissionMeta(resource="pricing", kind="read"),
     Permission.PRICING_BASE_ADJUST_MANAGE: PermissionMeta(resource="pricing", kind="write"),
     Permission.PRICING_MATRIX_MANAGE: PermissionMeta(resource="pricing", kind="write"),
     Permission.SUBSCRIPTIONS_VIEW: PermissionMeta(resource="subscriptions", kind="read"),
     Permission.SUBSCRIPTIONS_DETAIL_VIEW: PermissionMeta(resource="subscriptions", kind="read"),
-    Permission.SUBSCRIPTIONS_STATS_VIEW: PermissionMeta(resource="subscriptions", kind="read"),
     Permission.SUBSCRIPTIONS_UPDATE: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_SQUADS_MANAGE: PermissionMeta(resource="subscriptions", kind="write"),
     Permission.SUBSCRIPTIONS_DELETE: PermissionMeta(resource="subscriptions", kind="write"),
@@ -488,12 +448,10 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.PROMOCODES_VIEW: PermissionMeta(resource="promocodes", kind="read"),
     Permission.PROMOCODES_DETAIL_VIEW: PermissionMeta(resource="promocodes", kind="read"),
     Permission.PROMOCODES_ACTIVATIONS_VIEW: PermissionMeta(resource="promocodes", kind="read"),
-    Permission.PROMOCODES_SUMMARY_VIEW: PermissionMeta(resource="promocodes", kind="read"),
     Permission.PROMOCODES_USERS_VIEW: PermissionMeta(resource="promocodes", kind="read"),
     Permission.PROMOCODES_CREATE: PermissionMeta(resource="promocodes", kind="write"),
     Permission.PROMOCODES_UPDATE: PermissionMeta(resource="promocodes", kind="write"),
     Permission.PROMOCODES_DELETE: PermissionMeta(resource="promocodes", kind="write"),
-    Permission.PROMOCODES_GENERATE_CODE: PermissionMeta(resource="promocodes", kind="read"),
     Permission.BROADCASTS_VIEW: PermissionMeta(resource="broadcasts", kind="read"),
     Permission.BROADCASTS_DETAIL_VIEW: PermissionMeta(resource="broadcasts", kind="read"),
     Permission.BROADCASTS_CREATE: PermissionMeta(resource="broadcasts", kind="write"),
@@ -508,18 +466,11 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.BROADCASTS_RECIPIENTS_VIEW: PermissionMeta(resource="broadcasts", kind="read"),
     Permission.BROADCASTS_MEDIA_SET: PermissionMeta(resource="broadcasts", kind="write"),
     Permission.BROADCASTS_MEDIA_DELETE: PermissionMeta(resource="broadcasts", kind="write"),
-    Permission.BROADCASTS_AUDIENCE_PREVIEW: PermissionMeta(resource="broadcasts", kind="read"),
-    Permission.BROADCASTS_SUMMARY_VIEW: PermissionMeta(resource="broadcasts", kind="read"),
     Permission.BROADCASTS_EMAIL_IMAGE_ADD: PermissionMeta(resource="broadcasts", kind="write"),
     Permission.BROADCASTS_EMAIL_IMAGE_VIEW: PermissionMeta(resource="broadcasts", kind="read"),
-    Permission.BROADCASTS_EMAIL_PREVIEW: PermissionMeta(resource="broadcasts", kind="read"),
     Permission.BROADCASTS_EMAIL_TEST_SEND: PermissionMeta(resource="broadcasts", kind="write"),
     Permission.TRANSACTIONS_VIEW: PermissionMeta(resource="transactions", kind="read"),
-    Permission.TRANSACTIONS_SUMMARY_VIEW: PermissionMeta(resource="transactions", kind="read"),
     Permission.TRANSACTIONS_RECURRING_VIEW: PermissionMeta(resource="transactions", kind="read"),
-    Permission.TRANSACTIONS_RECURRING_SUMMARY_VIEW: PermissionMeta(
-        resource="transactions", kind="read"
-    ),
     Permission.TRANSACTIONS_RECURRING_CONSENT_VIEW: PermissionMeta(
         resource="transactions", kind="read"
     ),
@@ -538,10 +489,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.REFERRALS_REWARDS_VIEW: PermissionMeta(resource="referrals", kind="read"),
     Permission.REFERRALS_REVENUE_VIEW: PermissionMeta(resource="referrals", kind="read"),
     Permission.REFERRALS_LIST: PermissionMeta(resource="referrals", kind="read"),
-    Permission.REFERRALS_SUMMARY_VIEW: PermissionMeta(resource="referrals", kind="read"),
     Permission.REFERRALS_SETTINGS_VIEW: PermissionMeta(resource="referrals", kind="read"),
     Permission.REFERRALS_SETTINGS_MANAGE: PermissionMeta(resource="referrals", kind="write"),
-    Permission.REFERRALS_SETTINGS_RESET: PermissionMeta(resource="referrals", kind="write"),
     Permission.REFERRALS_POINTS_MANAGE: PermissionMeta(resource="referrals", kind="write"),
     Permission.REFERRALS_BONUS_DAYS_MANAGE: PermissionMeta(resource="referrals", kind="write"),
     Permission.REFERRALS_CODE_RESET: PermissionMeta(resource="referrals", kind="write"),
@@ -551,7 +500,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.REFERRALS_INVITED_DETACH_PREVIEW: PermissionMeta(resource="referrals", kind="read"),
     Permission.LOYALTY_SETTINGS_VIEW: PermissionMeta(resource="loyalty", kind="read"),
     Permission.LOYALTY_SETTINGS_MANAGE: PermissionMeta(resource="loyalty", kind="write"),
-    Permission.LOYALTY_SETTINGS_RESET: PermissionMeta(resource="loyalty", kind="write"),
     Permission.BACKUPS_VIEW: PermissionMeta(resource="backups", kind="read"),
     Permission.BACKUPS_SETTINGS_VIEW: PermissionMeta(resource="backups", kind="read"),
     Permission.BACKUPS_SETTINGS_MANAGE: PermissionMeta(resource="backups", kind="write"),
@@ -560,7 +508,6 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.BACKUPS_RUN_CREATE: PermissionMeta(resource="backups", kind="write"),
     Permission.BACKUPS_RUN_CANCEL: PermissionMeta(resource="backups", kind="write"),
     Permission.BACKUPS_RUN_DELETE: PermissionMeta(resource="backups", kind="write"),
-    Permission.BACKUPS_STATS_VIEW: PermissionMeta(resource="backups", kind="read"),
     Permission.BACKUPS_RUN_S3_CREATE: PermissionMeta(resource="backups", kind="write"),
     Permission.BACKUPS_S3_OBJECTS_VIEW: PermissionMeta(resource="backups", kind="read"),
     Permission.BACKUPS_S3_CONNECTION_TEST: PermissionMeta(resource="backups", kind="write"),
@@ -585,14 +532,11 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.USERS_TELEGRAM_UNBIND: PermissionMeta(resource="users", kind="write"),
     Permission.AD_LINKS_VIEW: PermissionMeta(resource="ad_links", kind="read"),
     Permission.AD_LINKS_DETAIL_VIEW: PermissionMeta(resource="ad_links", kind="read"),
-    Permission.AD_LINKS_STATS_VIEW: PermissionMeta(resource="ad_links", kind="read"),
     Permission.AD_LINKS_PAYOUT_VIEW: PermissionMeta(resource="ad_links", kind="read"),
-    Permission.AD_LINKS_SUMMARY_VIEW: PermissionMeta(resource="ad_links", kind="read"),
     Permission.AD_LINKS_USERS_VIEW: PermissionMeta(resource="ad_links", kind="read"),
     Permission.AD_LINKS_USER_ATTRIBUTION_VIEW: PermissionMeta(resource="ad_links", kind="read"),
     Permission.AD_LINKS_SHARE_VIEW: PermissionMeta(resource="ad_links", kind="read"),
     Permission.AD_LINKS_CREATE: PermissionMeta(resource="ad_links", kind="write"),
-    Permission.AD_LINKS_GENERATE_CODE: PermissionMeta(resource="ad_links", kind="read"),
     Permission.AD_LINKS_UPDATE: PermissionMeta(resource="ad_links", kind="write"),
     Permission.AD_LINKS_DELETE: PermissionMeta(resource="ad_links", kind="write"),
     Permission.ANALYTICS_VIEW: PermissionMeta(resource="analytics", kind="read"),
@@ -633,7 +577,6 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.GATEWAYS_CHANNELS_UPDATE,
         # changes what every customer pays
         Permission.GATEWAYS_MARKUPS_SET,
-        Permission.GATEWAYS_MARKUPS_CLEAR,
         # provisions an order nobody paid for
         Permission.TRANSACTIONS_FULFILL,
         # sends money back

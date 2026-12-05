@@ -61,8 +61,8 @@ export function WindowInspector({
   const canUpdate = permissions.includes("DIALOGS_WINDOWS_UPDATE");
   const canUpload = permissions.includes("BANNERS_UPLOAD");
   const canDeleteBanner = permissions.includes("BANNERS_DELETE");
-  const canRestoreDefault = permissions.includes("BANNERS_RESTORE_DEFAULT");
-  const canReset = permissions.includes("DIALOGS_WINDOWS_RESET");
+  const canRestoreDefault = permissions.includes("BANNERS_UPLOAD");
+  const canReset = permissions.includes("DIALOGS_WINDOWS_UPDATE");
   const canDelete = window.kind === "custom" && permissions.includes("DIALOGS_WINDOWS_DELETE");
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);

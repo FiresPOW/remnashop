@@ -332,8 +332,15 @@ class UpdateAppearanceSettingsDto:
 @dataclass(frozen=True, kw_only=True)
 class UploadAppearanceImageDto:
     target: AppearanceTarget
+    kind: AppearanceImageKind
     content_type: str
     data: bytes
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeleteAppearanceImageDto:
+    target: AppearanceTarget
+    kind: AppearanceImageKind
 
 
 class AccessSettingsDto(BaseDto, TimestampMixin):

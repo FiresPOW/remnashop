@@ -464,7 +464,7 @@ export function ConnectGuideSettingsPage() {
   const { t } = useTranslation();
   const permissions = usePermissions();
   const canManage = permissions.includes("CONNECT_GUIDE_MANAGE");
-  const canReset = permissions.includes("CONNECT_GUIDE_RESET");
+  const canReset = permissions.includes("CONNECT_GUIDE_MANAGE");
   const canToggle = permissions.includes("CONNECT_GUIDE_SETTINGS_MANAGE");
   const canCreate = permissions.includes("CONNECT_GUIDE_CREATE");
   const canLink = permissions.includes("CONNECT_GUIDE_LINK") && permissions.includes("CONNECT_GUIDE_PANEL_CONFIGS_VIEW");

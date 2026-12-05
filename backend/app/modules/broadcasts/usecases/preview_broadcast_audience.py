@@ -11,7 +11,7 @@ from app.modules.settings import SettingsRepository
 
 
 class PreviewBroadcastAudienceUseCase(UseCase[PreviewAudienceDto, AudiencePreviewDto]):
-    required_permission = Permission.BROADCASTS_AUDIENCE_PREVIEW
+    required_permission = Permission.BROADCASTS_UPDATE
 
     def __init__(
         self,

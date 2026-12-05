@@ -13,7 +13,7 @@ _CODE_LENGTH: Final[int] = 10
 
 
 class GeneratePromocodeCodeUseCase(UseCase[None, str]):
-    required_permission = Permission.PROMOCODES_GENERATE_CODE
+    required_permission = Permission.PROMOCODES_CREATE
 
     def __init__(self, promocode_repository: PromocodeRepository, uow: UnitOfWork) -> None:
         self._promocode_repository = promocode_repository

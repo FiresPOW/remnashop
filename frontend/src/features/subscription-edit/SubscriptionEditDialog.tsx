@@ -335,7 +335,7 @@ function SubscriptionEditDialogBody({
 function SubscriptionParamsView({ subscription }: { subscription: SubscriptionListItem }) {
   const { t, i18n } = useTranslation();
   const permissions = usePermissions();
-  const canViewSummary = permissions.includes("TRANSACTIONS_SUMMARY_VIEW");
+  const canViewSummary = permissions.includes("TRANSACTIONS_VIEW");
   // a plan change makes a new row, so this counts the orders since the last one
   const [summary] = useAsyncResource(
     (signal) =>

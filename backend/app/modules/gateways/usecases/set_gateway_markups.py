@@ -10,7 +10,7 @@ from app.core.enums import PaymentMethodKind
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
-from app.core.security.permissions import Permission, PermissionPolicy
+from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.gateways.dto import PaymentMethodMarkupDto, SetGatewayMarkupsDto
 from app.modules.gateways.events import GatewayChangedEvent
@@ -54,10 +54,7 @@ class SetGatewayMarkupsUseCase(UseCase[SetGatewayMarkupsDto, list[PaymentMethodM
                 for markup in await self._gateway_repository.list_markups()
                 if markup.gateway_type is data.gateway_type
             }
-            removed = saved.keys() - wanted.keys()
-            if removed:
-                PermissionPolicy.require(actor, Permission.GATEWAYS_MARKUPS_CLEAR)
-            for method in removed:
+            for method in saved.keys() - wanted.keys():
                 await self._gateway_repository.delete_markup(data.gateway_type, method)
                 await self._publish(actor, data, method, None)
             for method, percent in wanted.items():

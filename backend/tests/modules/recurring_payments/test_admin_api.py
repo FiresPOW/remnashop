@@ -152,7 +152,7 @@ async def test_recurring_permission_does_not_require_other_transaction_permissio
     admin = await user_repository.find_by_login("transactionsadmin")
     async with uow:
         row = await session.get(User, admin.id)
-        row.permission_revokes = ["TRANSACTIONS_VIEW", "TRANSACTIONS_SUMMARY_VIEW"]
+        row.permission_revokes = ["TRANSACTIONS_VIEW"]
         await session.flush()
     response = await client.get(f"{API_V1}/transactions/recurring", headers=admin_auth_headers)
     assert response.status_code == 200

@@ -211,7 +211,7 @@ async def test_public_logo_is_served_sandboxed(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     upload = await client.put(
-        f"{API_V1}/settings/appearance/dashboard/logo",
+        f"{API_V1}/settings/appearance/dashboard/images/logo",
         files={"file": ("logo.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -229,7 +229,7 @@ async def test_cabinet_logo_is_separate_from_dashboard(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     upload = await client.put(
-        f"{API_V1}/settings/appearance/cabinet/logo",
+        f"{API_V1}/settings/appearance/cabinet/images/logo",
         files={"file": ("logo.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -256,7 +256,7 @@ async def test_tab_icon_serves_only_its_own_favicon(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     upload = await client.put(
-        f"{API_V1}/settings/appearance/dashboard/favicon",
+        f"{API_V1}/settings/appearance/dashboard/images/favicon",
         files={"file": ("favicon.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -278,7 +278,7 @@ async def test_touch_icon_serves_the_app_icon_as_raster(
 ) -> None:
     icon = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"></svg>'
     upload = await client.put(
-        f"{API_V1}/settings/appearance/cabinet/app-icon",
+        f"{API_V1}/settings/appearance/cabinet/images/app_icon",
         files={"file": ("icon.svg", icon, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -299,8 +299,8 @@ async def test_touch_icon_serves_the_app_icon_as_raster(
     "path",
     [
         "/banners/menu/ru",
-        "/settings/appearance/dashboard/logo",
-        "/settings/appearance/dashboard/favicon",
+        "/settings/appearance/dashboard/images/logo",
+        "/settings/appearance/dashboard/images/favicon",
     ],
 )
 async def test_upload_is_not_parsed_before_auth(client: httpx.AsyncClient, path: str) -> None:
@@ -318,7 +318,7 @@ async def test_upload_without_a_file_part_is_refused(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     response = await client.put(
-        f"{API_V1}/settings/appearance/dashboard/logo",
+        f"{API_V1}/settings/appearance/dashboard/images/logo",
         files={"other": ("logo.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )

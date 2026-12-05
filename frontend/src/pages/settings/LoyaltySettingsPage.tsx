@@ -79,7 +79,7 @@ export function LoyaltySettingsPage() {
 
   const permissions = usePermissions();
   const canManage = permissions.includes("LOYALTY_SETTINGS_MANAGE");
-  const canReset = permissions.includes("LOYALTY_SETTINGS_RESET");
+  const canReset = permissions.includes("LOYALTY_SETTINGS_MANAGE");
   const isLocked = !canManage || isSaving;
   const areSettingsLocked = isLocked || !enabled;
 

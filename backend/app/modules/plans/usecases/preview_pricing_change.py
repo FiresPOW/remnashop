@@ -32,7 +32,7 @@ from app.modules.pricing import (
 
 
 class PreviewPricingChangeUseCase(UseCase[PricingChangePreviewDto, PricingDiffDto]):
-    required_permission = Permission.PRICING_PREVIEW_VIEW
+    required_permission = Permission.PRICING_VIEW
 
     def __init__(
         self,

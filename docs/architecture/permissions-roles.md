@@ -27,7 +27,6 @@ class Permission(UpperStrEnum):
     LOCALES_REMOVE = auto()
     TRANSLATIONS_VIEW = auto()
     TRANSLATIONS_UPDATE = auto()
-    TRANSLATIONS_RESET = auto()
     OWN_ACCOUNT_MANAGE = auto()
     ADMINS_MANAGE = auto()
     API_TOKENS_MANAGE = auto()
@@ -39,11 +38,8 @@ class Permission(UpperStrEnum):
     USER_SESSIONS_VIEW = auto()
     USER_SESSIONS_REVOKE = auto()
     APPEARANCE_SETTINGS_MANAGE = auto()
-    APPEARANCE_SETTINGS_RESET = auto()
-    APPEARANCE_LOGO_UPLOAD = auto()
-    APPEARANCE_LOGO_DELETE = auto()
-    APPEARANCE_FAVICON_UPLOAD = auto()
-    APPEARANCE_FAVICON_DELETE = auto()
+    APPEARANCE_IMAGE_UPLOAD = auto()
+    APPEARANCE_IMAGE_DELETE = auto()
     GATEWAYS_VIEW = auto()
     GATEWAYS_UPDATE = auto()
     GATEWAYS_ACTIVE_SET = auto()
@@ -70,7 +66,6 @@ class Permission(UpperStrEnum):
     PROMOCODES_CREATE = auto()
     PROMOCODES_UPDATE = auto()
     PROMOCODES_DELETE = auto()
-    PROMOCODES_GENERATE_CODE = auto()
     TRANSACTIONS_VIEW = auto()
     # ...about 250 members; core/security/permissions.py has the exact list
 
@@ -106,7 +101,7 @@ ROLE_PERMISSIONS: Final[dict[Role, frozenset[Permission]]] = {
 
 ## Granularity rule: one `Permission` per usecase, with named exceptions
 
-**Default: every post-auth `UseCase` gets its own `Permission` member.** Two usecases must never share a `required_permission` value. This is a hard rule, not a case-by-case judgment call — a bundled permission means an `OWNER` can't grant one operation on a resource without also granting every other operation bundled under the same name, and an API token can't be scoped to less than the whole bundle. `Permission` is the actual authorization boundary for token actors (see the enforcement-point rule above), so under-granularity there is a real capability leak, not just an inconvenience.
+**Default: every operation an owner would grant on its own gets its own `Permission` member.** Two usecases share a `required_permission` value only when one is a companion of the other, listed in `tests/core/security/test_permission_uniqueness.py`'s `_COMPANIONS`: a list's summary or stats tiles (`USERS_VIEW`), resetting a settings form to defaults (`LOYALTY_SETTINGS_MANAGE`), generating a code for a create form (`PROMOCODES_CREATE`), previewing a draft (`BROADCASTS_UPDATE`). Nobody holds one half of such a pair without the other, so a separate permission only adds a checkbox. Per-target routes of one operation are one usecase with a path parameter (`PUT /settings/appearance/{target}/images/{kind}`, `APPEARANCE_IMAGE_UPLOAD`). Resets that wipe more than a form stay separate (`*_RESET_ALL`, `BACKUPS_SETTINGS_RESET`, `EMAIL_SETTINGS_RESET`). This is a hard rule, not a case-by-case judgment call — a bundled permission means an `OWNER` can't grant one operation on a resource without also granting every other operation bundled under the same name, and an API token can't be scoped to less than the whole bundle. `Permission` is the actual authorization boundary for token actors (see the enforcement-point rule above), so under-granularity there is a real capability leak, not just an inconvenience.
 
 **`PERMISSION_METADATA: dict[Permission, PermissionMeta]`** (`resource: str`, `kind: Literal["read", "write"]`) is the single source of truth for which permissions are *grantable at all* — `GRANTABLE_PERMISSIONS` is `frozenset(PERMISSION_METADATA)` and `TOKEN_GRANTABLE_PERMISSIONS` subtracts only the explicit `_TOKEN_EXCLUDED_PERMISSIONS` from it (the catalog's `token_grantable` flag is read from the result), never a separately maintained list, and it's also what `GET /permissions/catalog` returns verbatim (drives the frontend's `PermissionPicker`, grouped by `resource`). Adding a new `Permission` member without a `PERMISSION_METADATA` entry (and without adding it to the exceptions below) is a bug — `tests/core/security/test_permissions.py::test_every_catalog_permission_has_metadata` pins the exact set of non-catalog members, so forgetting one fails CI.
 
@@ -120,6 +115,6 @@ ROLE_PERMISSIONS: Final[dict[Role, frozenset[Permission]]] = {
 
 **Not bundled, but still outside the catalog — `OWNER`/`SYSTEM`-only:** `PRICING_RATES_MANAGE`, `PRICING_ANCHOR_MANAGE`, `USERS_UNBLOCK_BLACKLIST_MATCHES`, `BACKUPS_RUN_DOWNLOAD` (a DATABASE dump subsumes every other read permission), `BACKUPS_RESTORE` (a restored database rolls back roles and permission overrides), `NOTIFICATION_VAPID_KEYS_GENERATE` (regenerating drops every device's push subscription), `OVERVIEW_RECAP_VIEW` (the shop recap card), `TRANSACTIONS_UNRATED_RATE` (rating transactions that lack an anchor amount). Each gates one usecase, but none is grantable to an admin or a token, and `ADMIN`'s role default doesn't include them. `tests/core/security/test_permissions.py` pins this set.
 
-Everything else — every resource an admin or a scoped API token actually operates on (banners, locales, translations, bot settings, users, event log, ...) — follows the default rule: one permission per usecase, even when no concrete use case for the split has been named yet. A hand-authored enum that's *sometimes* coarse is a worse mental model than one that's always fine-grained except for the named, load-bearing exceptions above, and it matches Remnawave's per-endpoint token-scope granularity.
+Everything else — every resource an admin or a scoped API token actually operates on (banners, locales, translations, bot settings, users, event log, ...) — follows the default rule: one permission per operation, even when no concrete use case for the split has been named yet. A hand-authored enum that's *sometimes* coarse is a worse mental model than one that's always fine-grained except for the named, load-bearing exceptions above, and it matches Remnawave's per-endpoint token-scope granularity.
 
 **Mechanism, deliberately not Remnawave's:** the catalog stays a hand-authored `Permission` enum + `PERMISSION_METADATA` dict, not an auto-discovered catalog built from route/usecase decorators (which is what Remnawave's `ScopeCatalogService` actually does, via NestJS's `DiscoveryService`/`Reflector`). `required_permission: Permission` being a real, `mypy`-checked enum member reference — not a runtime-validated string — is worth more than the boilerplate it costs. A typo in a decorator-driven scope string is a runtime bug; a typo referencing a `Permission` enum member that doesn't exist is a CI failure. This project has no reflection-based patterns anywhere else (Dishka is explicit DI, not scanning), and this isn't the place to start.

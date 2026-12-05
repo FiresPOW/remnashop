@@ -25,7 +25,7 @@ def next_scheduled_run(
 
 
 class GetBackupStatsUseCase(UseCase[None, BackupStatsDto]):
-    required_permission = Permission.BACKUPS_STATS_VIEW
+    required_permission = Permission.BACKUPS_VIEW
 
     def __init__(self, backup_repository: BackupRepository, uow: UnitOfWork) -> None:
         self._backup_repository = backup_repository

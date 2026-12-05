@@ -14,7 +14,7 @@ from app.modules.transactions import TransactionRepository
 
 
 class GetAdLinkStatsUseCase(UseCase[GetAdLinkStatsDto, AdLinkStatsDto]):
-    required_permission = Permission.AD_LINKS_STATS_VIEW
+    required_permission = Permission.AD_LINKS_DETAIL_VIEW
 
     def __init__(
         self,

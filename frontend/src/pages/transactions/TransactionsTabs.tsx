@@ -18,7 +18,7 @@ export function TransactionsTabs({ active }: { active: TransactionsTab }) {
   const { t } = useTranslation();
   const permissions = usePermissions();
   const canOpenBoth = permissions.includes("TRANSACTIONS_VIEW") && permissions.includes("TRANSACTIONS_RECURRING_VIEW");
-  const canViewSummary = permissions.includes("TRANSACTIONS_RECURRING_SUMMARY_VIEW");
+  const canViewSummary = permissions.includes("TRANSACTIONS_RECURRING_VIEW");
   const [summary] = useAsyncResource(
     (signal) => (canOpenBoth && canViewSummary ? getRecurringPaymentSummary(signal) : Promise.resolve(null)),
     { deps: [canOpenBoth, canViewSummary] },

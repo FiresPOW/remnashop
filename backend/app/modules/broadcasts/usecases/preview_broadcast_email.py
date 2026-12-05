@@ -53,7 +53,7 @@ def _data_uri(image: InlineImageDto) -> str:
 
 
 class PreviewBroadcastEmailUseCase(UseCase[PreviewBroadcastEmailDto, RenderedEmailDto]):
-    required_permission = Permission.BROADCASTS_EMAIL_PREVIEW
+    required_permission = Permission.BROADCASTS_UPDATE
 
     def __init__(
         self,

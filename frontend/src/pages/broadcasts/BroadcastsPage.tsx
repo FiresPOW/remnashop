@@ -85,7 +85,6 @@ export function BroadcastsPage() {
   const navigate = useNavigate();
   const permissions = usePermissions();
   const canCreate = permissions.includes("BROADCASTS_CREATE");
-  const canViewSummary = permissions.includes("BROADCASTS_SUMMARY_VIEW");
   const canOpen = permissions.includes("BROADCASTS_DETAIL_VIEW");
 
   const [filterKey, setFilterKey] = useState<FilterKey>("all");
@@ -108,7 +107,7 @@ export function BroadcastsPage() {
   );
 
   const [summaryState] = useAsyncResource((signal) =>
-    canViewSummary ? getBroadcastSummary(signal) : Promise.resolve(null),
+    getBroadcastSummary(signal),
   );
   const summary = summaryState.kind === "ready" ? summaryState.data : null;
 
@@ -185,58 +184,56 @@ export function BroadcastsPage() {
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
       <div className="flex flex-col gap-5">
-      {canViewSummary && (
-        <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
-          <KpiTile
-            panel
-            icon={Send}
-            label={t("broadcasts.kpi.sending")}
-            value={summary ? String(count("SENDING")) : none}
-          />
-          <KpiTile
-            panel
-            icon={CalendarClock}
-            label={t("broadcasts.kpi.scheduled")}
-            value={summary ? String(count("SCHEDULED")) : none}
-            hint={
-              summary?.next_scheduled_at
-                ? t("broadcasts.kpi.nextScheduled", { date: formatDateTime(summary.next_scheduled_at, i18n.language) })
-                : undefined
-            }
-          />
-          <KpiTile
-            panel
-            icon={CircleCheck}
-            label={t("broadcasts.kpi.delivered")}
-            value={summary ? summary.delivered_30d.toLocaleString(i18n.language) : none}
-            hint={
-              summary
-                ? // "of N sent" moves whole to the next line when it doesn't fit
-                  <>
-                    {t("broadcasts.kpi.period30")} ·{" "}
-                    <span className="whitespace-nowrap">{t("broadcasts.kpi.deliveredOf", { count: summary.processed_30d })}</span>
-                  </>
-                : undefined
-            }
-          />
-          <KpiTile
-            panel
-            icon={BellOff}
-            label={t("broadcasts.kpi.optedOut")}
-            value={summary ? summary.opted_out.toLocaleString(i18n.language) : none}
-            hint={
-              summary
-                ? [
-                    t("broadcasts.kpi.optedOutOf", { count: summary.reachable_customers }),
-                    ...(summary.reachable_by_email > 0
-                      ? [t("broadcasts.kpi.byEmail", { count: summary.reachable_by_email })]
-                      : []),
-                  ].join(" · ")
-                : undefined
-            }
-          />
-        </div>
-      )}
+      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+        <KpiTile
+          panel
+          icon={Send}
+          label={t("broadcasts.kpi.sending")}
+          value={summary ? String(count("SENDING")) : none}
+        />
+        <KpiTile
+          panel
+          icon={CalendarClock}
+          label={t("broadcasts.kpi.scheduled")}
+          value={summary ? String(count("SCHEDULED")) : none}
+          hint={
+            summary?.next_scheduled_at
+              ? t("broadcasts.kpi.nextScheduled", { date: formatDateTime(summary.next_scheduled_at, i18n.language) })
+              : undefined
+          }
+        />
+        <KpiTile
+          panel
+          icon={CircleCheck}
+          label={t("broadcasts.kpi.delivered")}
+          value={summary ? summary.delivered_30d.toLocaleString(i18n.language) : none}
+          hint={
+            summary
+              ? // "of N sent" moves whole to the next line when it doesn't fit
+                <>
+                  {t("broadcasts.kpi.period30")} ·{" "}
+                  <span className="whitespace-nowrap">{t("broadcasts.kpi.deliveredOf", { count: summary.processed_30d })}</span>
+                </>
+              : undefined
+          }
+        />
+        <KpiTile
+          panel
+          icon={BellOff}
+          label={t("broadcasts.kpi.optedOut")}
+          value={summary ? summary.opted_out.toLocaleString(i18n.language) : none}
+          hint={
+            summary
+              ? [
+                  t("broadcasts.kpi.optedOutOf", { count: summary.reachable_customers }),
+                  ...(summary.reachable_by_email > 0
+                    ? [t("broadcasts.kpi.byEmail", { count: summary.reachable_by_email })]
+                    : []),
+                ].join(" · ")
+              : undefined
+          }
+        />
+      </div>
 
       <div className="glass-panel relative shrink-0 rounded-3xl p-4">
         <AnimatedHeight>

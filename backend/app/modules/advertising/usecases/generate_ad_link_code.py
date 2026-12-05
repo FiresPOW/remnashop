@@ -13,7 +13,7 @@ _CODE_LENGTH: Final[int] = 12
 
 
 class GenerateAdLinkCodeUseCase(UseCase[None, str]):
-    required_permission = Permission.AD_LINKS_GENERATE_CODE
+    required_permission = Permission.AD_LINKS_CREATE
 
     def __init__(self, ad_link_repository: AdLinkRepository, uow: UnitOfWork) -> None:
         self._ad_link_repository = ad_link_repository

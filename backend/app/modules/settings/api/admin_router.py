@@ -36,7 +36,9 @@ from app.modules.settings.api.schemas import (
 )
 from app.modules.settings.appearance_images import MAX_APPEARANCE_IMAGE_SIZE_BYTES
 from app.modules.settings.dto import (
+    AppearanceImageKind,
     AppearanceTarget,
+    DeleteAppearanceImageDto,
     GetBotCommandsDto,
     SetBotProxyDto,
     UpdateAccessSettingsDto,
@@ -52,9 +54,7 @@ from app.modules.settings.dto import (
     UploadAppearanceImageDto,
 )
 from app.modules.settings.usecases import (
-    DeleteAppearanceAppIconUseCase,
-    DeleteAppearanceFaviconUseCase,
-    DeleteAppearanceLogoUseCase,
+    DeleteAppearanceImageUseCase,
     GetAccessSettingsUseCase,
     GetBotCommandsUseCase,
     GetBotLogsUseCase,
@@ -83,9 +83,7 @@ from app.modules.settings.usecases import (
     UpdateGraceSettingsUseCase,
     UpdateOAuthSettingsUseCase,
     UpdateShopSettingsUseCase,
-    UploadAppearanceAppIconUseCase,
-    UploadAppearanceFaviconUseCase,
-    UploadAppearanceLogoUseCase,
+    UploadAppearanceImageUseCase,
 )
 from app.modules.users import UserDto
 
@@ -517,103 +515,40 @@ async def reset_appearance_settings(
 
 
 @router.put(
-    "/appearance/{target}/logo",
+    "/appearance/{target}/images/{kind}",
     response_model=AppearanceResponse,
     responses=error_responses(400),
     openapi_extra=MULTIPART_FILE_BODY,
 )
 @inject
-async def upload_appearance_logo(
+async def upload_appearance_image(
     target: AppearanceTarget,
-    use_case: FromDishka[UploadAppearanceLogoUseCase],
+    kind: AppearanceImageKind,
+    use_case: FromDishka[UploadAppearanceImageUseCase],
     request: Request,
     actor: Actor = Depends(require_admin),
 ) -> AppearanceResponse:
     file = await read_form_file(request, MAX_APPEARANCE_IMAGE_SIZE_BYTES)
     settings = await use_case(
         actor,
-        UploadAppearanceImageDto(target=target, content_type=file.content_type, data=file.data),
+        UploadAppearanceImageDto(
+            target=target, kind=kind, content_type=file.content_type, data=file.data
+        ),
     )
     return AppearanceResponse.model_validate(settings, from_attributes=True)
 
 
 @router.delete(
-    "/appearance/{target}/logo", response_model=AppearanceResponse, responses=error_responses(404)
-)
-@inject
-async def delete_appearance_logo(
-    target: AppearanceTarget,
-    use_case: FromDishka[DeleteAppearanceLogoUseCase],
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    return AppearanceResponse.model_validate(await use_case(actor, target), from_attributes=True)
-
-
-@router.put(
-    "/appearance/{target}/favicon",
-    response_model=AppearanceResponse,
-    responses=error_responses(400),
-    openapi_extra=MULTIPART_FILE_BODY,
-)
-@inject
-async def upload_appearance_favicon(
-    target: AppearanceTarget,
-    use_case: FromDishka[UploadAppearanceFaviconUseCase],
-    request: Request,
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    file = await read_form_file(request, MAX_APPEARANCE_IMAGE_SIZE_BYTES)
-    settings = await use_case(
-        actor,
-        UploadAppearanceImageDto(target=target, content_type=file.content_type, data=file.data),
-    )
-    return AppearanceResponse.model_validate(settings, from_attributes=True)
-
-
-@router.delete(
-    "/appearance/{target}/favicon",
+    "/appearance/{target}/images/{kind}",
     response_model=AppearanceResponse,
     responses=error_responses(404),
 )
 @inject
-async def delete_appearance_favicon(
+async def delete_appearance_image(
     target: AppearanceTarget,
-    use_case: FromDishka[DeleteAppearanceFaviconUseCase],
+    kind: AppearanceImageKind,
+    use_case: FromDishka[DeleteAppearanceImageUseCase],
     actor: Actor = Depends(require_admin),
 ) -> AppearanceResponse:
-    return AppearanceResponse.model_validate(await use_case(actor, target), from_attributes=True)
-
-
-@router.put(
-    "/appearance/{target}/app-icon",
-    response_model=AppearanceResponse,
-    responses=error_responses(400),
-    openapi_extra=MULTIPART_FILE_BODY,
-)
-@inject
-async def upload_appearance_app_icon(
-    target: AppearanceTarget,
-    use_case: FromDishka[UploadAppearanceAppIconUseCase],
-    request: Request,
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    file = await read_form_file(request, MAX_APPEARANCE_IMAGE_SIZE_BYTES)
-    settings = await use_case(
-        actor,
-        UploadAppearanceImageDto(target=target, content_type=file.content_type, data=file.data),
-    )
+    settings = await use_case(actor, DeleteAppearanceImageDto(target=target, kind=kind))
     return AppearanceResponse.model_validate(settings, from_attributes=True)
-
-
-@router.delete(
-    "/appearance/{target}/app-icon",
-    response_model=AppearanceResponse,
-    responses=error_responses(404),
-)
-@inject
-async def delete_appearance_app_icon(
-    target: AppearanceTarget,
-    use_case: FromDishka[DeleteAppearanceAppIconUseCase],
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    return AppearanceResponse.model_validate(await use_case(actor, target), from_attributes=True)
