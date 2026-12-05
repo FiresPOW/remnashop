@@ -4998,6 +4998,7 @@
     "LOYALTY_TIERS_INVALID": "Tier thresholds and percents must both increase.",
     "LOYALTY_TIERS_REQUIRED": "Add at least one tier or switch the loyalty program off.",
     "MARKUP_PERCENT_INVALID": "The markup must be between 0 and 500%.",
+    "MARKUP_METHOD_DUPLICATE": "Each payment method takes one markup.",
     "MERGE_ACCOUNT_BLOCKED": "This account is blocked and can’t be merged.",
     "MERGE_ACCOUNT_PRIVILEGED": "Staff accounts can’t be merged into a customer account.",
     "MERGE_BOTH_PRIVILEGED": "Two staff accounts can’t be merged.",

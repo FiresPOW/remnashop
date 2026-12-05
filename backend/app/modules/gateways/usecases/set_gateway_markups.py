@@ -46,7 +46,12 @@ class SetGatewayMarkupsUseCase(UseCase[SetGatewayMarkupsDto, list[PaymentMethodM
                     f"Markup must be 0.01..{MAX_MARKUP_PERCENT} with at most two decimals",
                     code=ErrorCode.MARKUP_PERCENT_INVALID,
                 )
-            wanted[markup_method(data.gateway_type, markup.method)] = percent
+            method = markup_method(data.gateway_type, markup.method)
+            if method in wanted:
+                raise ValidationError(
+                    "Each payment method takes one markup", code=ErrorCode.MARKUP_METHOD_DUPLICATE
+                )
+            wanted[method] = percent
 
         async with self._uow:
             saved = {
