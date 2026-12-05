@@ -962,6 +962,7 @@
       "ShopSettingsChangedEvent": "Настройки магазина изменены",
       "EmailSettingsChangedEvent": "Настройки почты изменены",
       "CabinetAuthSettingsChangedEvent": "Настройки входа в кабинет изменены",
+      "CabinetReviewAccessChangedEvent": "Доступ для проверки изменён",
       "SubscriptionExpiredAgoEvent": "Подписка истекла давно",
       "SubscriptionNotConnectedEvent": "Подписка не подключена",
       "SubscriptionFirstConnectedEvent": "Подписка подключена впервые",
@@ -1014,7 +1015,8 @@
         "EMAIL": "Регистрация в кабинете (Email)",
         "GOOGLE": "Регистрация в кабинете (Google)",
         "YANDEX": "Регистрация в кабинете (Яндекс)",
-        "TELEGRAM": "Регистрация в кабинете (Telegram)"
+        "TELEGRAM": "Регистрация в кабинете (Telegram)",
+        "REVIEW": "Регистрация в кабинете (доступ для проверки)"
       },
       "RescueCliUsedEvent": {
         "reset_owner_access": "Сброс доступа владельца (консоль)",
@@ -1143,6 +1145,10 @@
         "proxy_set": "Прокси бота задан",
         "proxy_remove": "Прокси бота удалён",
         "restart": "Бот перезапущен"
+      },
+      "CabinetReviewAccessChangedEvent": {
+        "issue": "Выдан доступ для проверки",
+        "revoke": "Доступ для проверки отключён"
       },
       "AppearanceSettingsChangedEvent": {
         "update": "Внешний вид изменён",
@@ -2106,6 +2112,23 @@
       "resetDone": "Отдельный сервер для рассылок выключен.",
       "fieldLabel": "{{label}} (сервер рассылок)"
     },
+    "reviewAccess": {
+      "title": "Доступ для проверки",
+      "description": "Учётная запись для проверки сайта платёжной системой или банком",
+      "link": "Страница входа",
+      "login": "Логин",
+      "password": "Пароль",
+      "expires": "Действует до {{date}}",
+      "noCabinetUrl": "Адрес кабинета (CABINET_DOMAIN) не задан, ссылка недоступна.",
+      "reissue": "Перевыпустить",
+      "issued": "Доступ для проверки выдан.",
+      "revoked": "Доступ для проверки отключён.",
+      "reissueTitle": "Перевыпустить доступ?",
+      "reissueMessage": "Будут созданы новые логин и пароль. Текущие перестанут действовать, активные сессии проверяющего будут завершены.",
+      "revokeTitle": "Отключить доступ для проверки?",
+      "revokeMessage": "Логин и пароль перестанут действовать, активные сессии проверяющего будут завершены.",
+      "revokeAction": "Отключить"
+    },
     "cabinetAuth": {
       "title": "Вход в кабинет",
       "description": "Управление способами входа в Веб-кабинет",
@@ -2528,6 +2551,9 @@
     "EMAIL_SETTINGS_RESET": "Сброс основного SMTP-сервера",
     "CABINET_AUTH_SETTINGS_VIEW": "Просмотр способов входа в кабинет",
     "CABINET_AUTH_SETTINGS_MANAGE": "Изменение способов входа в кабинет",
+    "CABINET_REVIEW_ACCESS_VIEW": "Просмотр доступа для проверки",
+    "CABINET_REVIEW_ACCESS_ISSUE": "Выдача доступа для проверки",
+    "CABINET_REVIEW_ACCESS_REVOKE": "Отключение доступа для проверки",
     "CONNECT_GUIDE_VIEW": "Просмотр инструкции подключения",
     "CONNECT_GUIDE_MANAGE": "Изменение инструкции подключения",
     "CONNECT_GUIDE_DETAIL_VIEW": "Открытие инструкции подключения",
@@ -4939,6 +4965,7 @@
     "progress": "{{shown}} из {{total}}"
   },
   "apiErrors": {
+    "REVIEW_ACCOUNT_RESTRICTED": "Учётной записи для проверки это недоступно.",
     "ACCESS_RESTRICTED": "Сервис временно закрыт на техработы.",
     "ADDON_NAME_TAKEN": "Дополнение с таким названием уже есть.",
     "ADDON_NOT_FOUND": "Дополнение не найдено.",

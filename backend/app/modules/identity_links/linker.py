@@ -72,6 +72,12 @@ class IdentityLinker:
         return identity.user_id if identity else None
 
     async def link(self, user: UserDto, claim: IdentityClaimDto, client_ip: str) -> LinkResultDto:
+        # every completed link passes here: the review account keeps its issued login only
+        if user.is_review_account:
+            raise PermissionDeniedError(
+                "Not available to the site review account",
+                code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED,
+            )
         async with self._uow:
             owner_id = await self.owner_of(claim)
             if owner_id == user.id:

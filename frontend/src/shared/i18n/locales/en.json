@@ -890,6 +890,7 @@
       "ShopSettingsChangedEvent": "Shop settings changed",
       "EmailSettingsChangedEvent": "Email settings changed",
       "CabinetAuthSettingsChangedEvent": "Cabinet sign-in settings changed",
+      "CabinetReviewAccessChangedEvent": "Site review access changed",
       "SubscriptionExpiredAgoEvent": "Subscription expired a while ago",
       "SubscriptionNotConnectedEvent": "Subscription not connected",
       "SubscriptionFirstConnectedEvent": "Subscription first connected",
@@ -942,7 +943,8 @@
         "EMAIL": "Cabinet sign-up (Email)",
         "GOOGLE": "Cabinet sign-up (Google)",
         "YANDEX": "Cabinet sign-up (Yandex)",
-        "TELEGRAM": "Cabinet sign-up (Telegram)"
+        "TELEGRAM": "Cabinet sign-up (Telegram)",
+        "REVIEW": "Cabinet sign-up (site review access)"
       },
       "RescueCliUsedEvent": {
         "reset_owner_access": "Owner access reset (console)",
@@ -1069,6 +1071,10 @@
         "proxy_set": "Bot proxy set",
         "proxy_remove": "Bot proxy removed",
         "restart": "Bot restarted"
+      },
+      "CabinetReviewAccessChangedEvent": {
+        "issue": "Site review access issued",
+        "revoke": "Site review access disabled"
       },
       "AppearanceSettingsChangedEvent": {
         "update": "Appearance changed",
@@ -2020,6 +2026,23 @@
       "resetDone": "Separate broadcast server turned off.",
       "fieldLabel": "{{label}} (broadcast server)"
     },
+    "reviewAccess": {
+      "title": "Site review access",
+      "description": "An account for a payment provider’s or bank’s review of the site",
+      "link": "Sign-in page",
+      "login": "Login",
+      "password": "Password",
+      "expires": "Valid until {{date}}",
+      "noCabinetUrl": "The cabinet address (CABINET_DOMAIN) isn’t set, so no link is available.",
+      "reissue": "Reissue",
+      "issued": "Review access issued.",
+      "revoked": "Review access disabled.",
+      "reissueTitle": "Reissue review access?",
+      "reissueMessage": "A new login and password will be generated. The current ones will stop working and the reviewer’s active sessions will be ended.",
+      "revokeTitle": "Disable review access?",
+      "revokeMessage": "The login and password will stop working and the reviewer’s active sessions will be ended.",
+      "revokeAction": "Disable"
+    },
     "cabinetAuth": {
       "title": "Cabinet sign-in",
       "description": "Manage web cabinet sign-in methods for customers",
@@ -2440,6 +2463,9 @@
     "EMAIL_SETTINGS_RESET": "Reset the main SMTP server",
     "CABINET_AUTH_SETTINGS_VIEW": "View cabinet sign-in methods",
     "CABINET_AUTH_SETTINGS_MANAGE": "Edit cabinet sign-in methods",
+    "CABINET_REVIEW_ACCESS_VIEW": "View site review access",
+    "CABINET_REVIEW_ACCESS_ISSUE": "Issue site review access",
+    "CABINET_REVIEW_ACCESS_REVOKE": "Disable site review access",
     "CONNECT_GUIDE_VIEW": "View the connect guide",
     "CONNECT_GUIDE_MANAGE": "Edit the connect guide",
     "CONNECT_GUIDE_DETAIL_VIEW": "Open a connect guide",
@@ -4811,6 +4837,7 @@
     "progress": "{{shown}} of {{total}}"
   },
   "apiErrors": {
+    "REVIEW_ACCOUNT_RESTRICTED": "This isn’t available to the site review account.",
     "ACCESS_RESTRICTED": "The service is temporarily closed for maintenance.",
     "ADDON_NAME_TAKEN": "An add-on with this name already exists.",
     "ADDON_NOT_FOUND": "Add-on not found.",

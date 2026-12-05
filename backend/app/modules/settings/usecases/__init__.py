@@ -16,15 +16,18 @@ from app.modules.settings.usecases.get_public_appearance import GetPublicAppeara
 from app.modules.settings.usecases.get_public_appearance_image import (
     GetPublicAppearanceImageUseCase,
 )
+from app.modules.settings.usecases.get_review_access import GetReviewAccessUseCase
 from app.modules.settings.usecases.get_shop_contacts import GetShopContactsUseCase
 from app.modules.settings.usecases.get_shop_settings import GetShopSettingsUseCase
 from app.modules.settings.usecases.get_shop_timezone import GetShopTimezoneUseCase
+from app.modules.settings.usecases.issue_review_access import IssueReviewAccessUseCase
 from app.modules.settings.usecases.remove_bot_proxy import RemoveBotProxyUseCase
 from app.modules.settings.usecases.report_bot_status import ReportBotStatusUseCase
 from app.modules.settings.usecases.reset_appearance_settings import ResetAppearanceSettingsUseCase
 from app.modules.settings.usecases.reset_bulk_email_settings import ResetBulkEmailSettingsUseCase
 from app.modules.settings.usecases.reset_email_settings import ResetEmailSettingsUseCase
 from app.modules.settings.usecases.restart_bot import RestartBotUseCase
+from app.modules.settings.usecases.revoke_review_access import RevokeReviewAccessUseCase
 from app.modules.settings.usecases.set_bot_proxy import SetBotProxyUseCase
 from app.modules.settings.usecases.update_access_settings import UpdateAccessSettingsUseCase
 from app.modules.settings.usecases.update_appearance_settings import UpdateAppearanceSettingsUseCase
@@ -57,15 +60,18 @@ __all__ = [
     "GetOAuthSettingsUseCase",
     "GetPublicAppearanceImageUseCase",
     "GetPublicAppearanceUseCase",
+    "GetReviewAccessUseCase",
     "GetShopContactsUseCase",
     "GetShopSettingsUseCase",
     "GetShopTimezoneUseCase",
+    "IssueReviewAccessUseCase",
     "RemoveBotProxyUseCase",
     "ReportBotStatusUseCase",
     "ResetAppearanceSettingsUseCase",
     "ResetBulkEmailSettingsUseCase",
     "ResetEmailSettingsUseCase",
     "RestartBotUseCase",
+    "RevokeReviewAccessUseCase",
     "SetBotProxyUseCase",
     "UpdateAccessSettingsUseCase",
     "UpdateAppearanceSettingsUseCase",

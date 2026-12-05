@@ -19,6 +19,7 @@ from app.modules.settings.api.schemas import (
     EmailSettingsResponse,
     GraceSettingsResponse,
     OAuthSettingsResponse,
+    ReviewAccessResponse,
     SetBotProxyRequest,
     ShopSettingsResponse,
     ShopTimezoneResponse,
@@ -65,13 +66,16 @@ from app.modules.settings.usecases import (
     GetEmailSettingsUseCase,
     GetGraceSettingsUseCase,
     GetOAuthSettingsUseCase,
+    GetReviewAccessUseCase,
     GetShopSettingsUseCase,
     GetShopTimezoneUseCase,
+    IssueReviewAccessUseCase,
     RemoveBotProxyUseCase,
     ResetAppearanceSettingsUseCase,
     ResetBulkEmailSettingsUseCase,
     ResetEmailSettingsUseCase,
     RestartBotUseCase,
+    RevokeReviewAccessUseCase,
     SetBotProxyUseCase,
     UpdateAccessSettingsUseCase,
     UpdateAppearanceSettingsUseCase,
@@ -322,6 +326,39 @@ async def update_cabinet_auth_settings(
         ),
     )
     return CabinetAuthSettingsResponse.model_validate(settings, from_attributes=True)
+
+
+@router.get("/cabinet-auth/review-access", response_model=ReviewAccessResponse)
+@inject
+async def get_review_access(
+    use_case: FromDishka[GetReviewAccessUseCase],
+    actor: Actor = Depends(require_admin),
+) -> ReviewAccessResponse:
+    access = await use_case(actor)
+    return ReviewAccessResponse.model_validate(access, from_attributes=True)
+
+
+@router.post("/cabinet-auth/review-access/actions/issue", response_model=ReviewAccessResponse)
+@inject
+async def issue_review_access(
+    use_case: FromDishka[IssueReviewAccessUseCase],
+    actor: Actor = Depends(require_admin),
+) -> ReviewAccessResponse:
+    access = await use_case(actor)
+    return ReviewAccessResponse.model_validate(access, from_attributes=True)
+
+
+@router.delete(
+    "/cabinet-auth/review-access",
+    response_class=Response,
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+@inject
+async def revoke_review_access(
+    use_case: FromDishka[RevokeReviewAccessUseCase],
+    actor: Actor = Depends(require_admin),
+) -> None:
+    await use_case(actor)
 
 
 @router.get("/shop", response_model=ShopSettingsResponse)

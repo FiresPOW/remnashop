@@ -17,15 +17,18 @@ from app.modules.settings.usecases import (
     GetOAuthSettingsUseCase,
     GetPublicAppearanceImageUseCase,
     GetPublicAppearanceUseCase,
+    GetReviewAccessUseCase,
     GetShopContactsUseCase,
     GetShopSettingsUseCase,
     GetShopTimezoneUseCase,
+    IssueReviewAccessUseCase,
     RemoveBotProxyUseCase,
     ReportBotStatusUseCase,
     ResetAppearanceSettingsUseCase,
     ResetBulkEmailSettingsUseCase,
     ResetEmailSettingsUseCase,
     RestartBotUseCase,
+    RevokeReviewAccessUseCase,
     SetBotProxyUseCase,
     UpdateAccessSettingsUseCase,
     UpdateAppearanceSettingsUseCase,
@@ -47,6 +50,9 @@ class SettingsProvider(Provider):
 
     settings_repository = provide(SettingsRepository)
     use_cases = provide_all(
+        GetReviewAccessUseCase,
+        IssueReviewAccessUseCase,
+        RevokeReviewAccessUseCase,
         GetBotSettingsUseCase,
         GetBotStatusUseCase,
         GetBotLogsUseCase,

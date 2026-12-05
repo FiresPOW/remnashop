@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Final, Optional, TypeVar
 
 from sqlalchemy import delete, func, select, update
@@ -250,6 +251,17 @@ class SettingsRepository:
         row = await self._get_or_create_singleton(CabinetAuthSettings)
         apply_partial_update(row, data)
 
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_cabinet_auth_dto(row)
+
+    async def set_review_access(
+        self, login: Optional[str], password: Optional[str], expires_at: Optional[datetime]
+    ) -> CabinetAuthSettingsDto:
+        row = await self._get_or_create_singleton(CabinetAuthSettings)
+        row.review_login = login
+        row.review_password = password
+        row.review_expires_at = expires_at
         await self.session.flush()
         await self.session.refresh(row)
         return self._to_cabinet_auth_dto(row)

@@ -17,6 +17,8 @@ class CabinetSignInMethod(UpperStrEnum):
     EMAIL = auto()
     GOOGLE = auto()
     YANDEX = auto()
+    # the site-review account, created from the dashboard
+    REVIEW = auto()
 
 
 class UserSort(StrEnum):
@@ -48,6 +50,7 @@ class UserDto(BaseDto, TimestampMixin):
     is_blocked: bool = False
     is_trial_available: bool = True
     password_change_required: bool = False
+    is_review_account: bool = False
 
     permission_grants: Optional[list[str]] = None
     permission_revokes: Optional[list[str]] = None
@@ -124,6 +127,7 @@ class CreateUserDto:
     permission_grants: Optional[list[str]] = None
     permission_revokes: Optional[list[str]] = None
     ip_allowlist: Optional[list[str]] = None
+    is_review_account: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -392,6 +396,7 @@ class RegisterCabinetUserDto:
     ad_link_code: Optional[str] = None
     referral_code: Optional[str] = None
     snapshot: Optional[RegistrationSnapshotDto] = None
+    is_review_account: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

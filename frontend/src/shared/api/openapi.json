@@ -6256,6 +6256,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "is_review_account": {
+            "title": "Is Review Account",
+            "type": "boolean"
+          },
           "language": {
             "title": "Language",
             "type": "string"
@@ -6335,6 +6339,7 @@
           "role",
           "effective_permissions",
           "password_change_required",
+          "is_review_account",
           "language",
           "email",
           "telegram_id",
@@ -8076,6 +8081,7 @@
           "REMNAWAVE_UNAVAILABLE",
           "RENEW_PLAN_MISMATCH",
           "REQUEST_INVALID",
+          "REVIEW_ACCOUNT_RESTRICTED",
           "SESSION_AUDIENCE_MISMATCH",
           "SESSION_NOT_FOUND",
           "SHOP_SUBSCRIPTION_LIMIT_INVALID",
@@ -12743,6 +12749,9 @@
           "EMAIL_SETTINGS_RESET",
           "CABINET_AUTH_SETTINGS_VIEW",
           "CABINET_AUTH_SETTINGS_MANAGE",
+          "CABINET_REVIEW_ACCESS_VIEW",
+          "CABINET_REVIEW_ACCESS_ISSUE",
+          "CABINET_REVIEW_ACCESS_REVOKE",
           "CONNECT_GUIDE_VIEW",
           "CONNECT_GUIDE_MANAGE",
           "CONNECT_GUIDE_DETAIL_VIEW",
@@ -17314,6 +17323,98 @@
           "previous_refunds"
         ],
         "title": "RevenueTotalsResponse",
+        "type": "object"
+      },
+      "ReviewAccessResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "enabled",
+          "url",
+          "login",
+          "password",
+          "expires_at"
+        ],
+        "title": "ReviewAccessResponse",
+        "type": "object"
+      },
+      "ReviewSignInRequest": {
+        "properties": {
+          "legal_locale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "login": {
+            "maxLength": 64,
+            "title": "Login",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "password"
+        ],
+        "title": "ReviewSignInRequest",
         "type": "object"
       },
       "RewardTypeCountResponse": {

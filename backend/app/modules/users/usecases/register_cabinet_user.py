@@ -49,6 +49,7 @@ class RegisterCabinetUserUseCase(UseCase[RegisterCabinetUserDto, UserDto]):
                         language=data.language,
                         email=email,
                         is_blocked=is_blocked,
+                        is_review_account=data.is_review_account,
                     )
                 )
                 if data.snapshot is not None:

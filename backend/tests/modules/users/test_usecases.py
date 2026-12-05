@@ -2449,3 +2449,19 @@ async def test_an_admin_cannot_drop_their_own_markup_without_staff_self_manage(
         await SetUserMarkupUseCase(user_repository, uow, event_publisher)(
             admin, SetUserMarkupDto(user_id=admin.id, markup_percent=0, client_ip="127.0.0.1")
         )
+
+
+async def test_review_account_cannot_be_promoted(
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    config: AppConfig,
+    event_publisher: EventPublisher,
+) -> None:
+    async with uow:
+        target = await user_repository.create(CreateUserDto(name="review", is_review_account=True))
+
+    use_case = PromoteToAdminUseCase(user_repository, uow, config, event_publisher)
+    with pytest.raises(PermissionDeniedError):
+        await use_case(
+            OWNER, PromoteToAdminDto(client_ip="127.0.0.1", user_id=target.id, login="rv-admin")
+        )

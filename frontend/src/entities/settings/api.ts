@@ -110,6 +110,21 @@ export function updateCabinetAuthSettings(
   return apiPatch<CabinetAuthSettings, UpdateCabinetAuthSettingsPayload>("/settings/cabinet-auth", payload);
 }
 
+// the site-review account's credentials; the password is shown so the owner can pass it on
+export type ReviewAccess = ApiSchema<"ReviewAccessResponse">;
+
+export function getReviewAccess(signal?: AbortSignal): Promise<ReviewAccess> {
+  return apiGet<ReviewAccess>("/settings/cabinet-auth/review-access", signal);
+}
+
+export function issueReviewAccess(): Promise<ReviewAccess> {
+  return apiPost<ReviewAccess, Record<string, never>>("/settings/cabinet-auth/review-access/actions/issue", {});
+}
+
+export function revokeReviewAccess(): Promise<void> {
+  return apiDelete<void>("/settings/cabinet-auth/review-access");
+}
+
 // support_telegram: a Telegram username without "@"; support_url: an https page;
 // payment_email: sent to every gateway instead of the customer's email (null = ask the customer);
 // plan_change_credit_enabled off: a plan change is paid in full, the old term's unused part is dropped;

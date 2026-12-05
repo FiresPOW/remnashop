@@ -75,7 +75,7 @@ export function CopyInput({ value, ...props }: Omit<InputProps, "value" | "readO
       readOnly
       value={value}
       end={
-        <IconButton size="7" onClick={copy}>
+        <IconButton size="7" onClick={copy} disabled={props.disabled}>
           {isCopied ? <Check className="size-3.5 text-primary" /> : <Copy className="size-3.5" />}
         </IconButton>
       }

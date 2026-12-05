@@ -15,6 +15,11 @@ class OAuthLinkAuthorizeUseCase(UseCase[OAuthProvider, tuple[str, str], UserDto]
         self._cabinet_oauth_authorize_use_case = cabinet_oauth_authorize_use_case
 
     async def _execute(self, user: UserDto, provider: OAuthProvider) -> tuple[str, str]:
+        if user.is_review_account:
+            raise PermissionDeniedError(
+                "Not available to the site review account",
+                code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED,
+            )
         if not can_edit_identity(user, identity_kind_for(provider)):
             raise PermissionDeniedError(
                 "Staff change this sign-in method in the dashboard",
