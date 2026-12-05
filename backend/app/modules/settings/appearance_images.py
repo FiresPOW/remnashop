@@ -2,23 +2,10 @@ import math
 from dataclasses import dataclass
 from typing import Final
 
-from app.core.actor import Actor
-from app.core.config import AppConfig
-from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import NotFoundError, ValidationError
-from app.core.ports import EventPublisher
+from app.core.exceptions import ValidationError
 from app.core.utils.image import matches_image_magic_bytes, read_image_size, read_svg_size
-from app.modules.settings.appearance_storage import delete_appearance_image, save_appearance_image
-from app.modules.settings.dto import (
-    AppearanceImageFormat,
-    AppearanceImageKind,
-    AppearanceSettingsDto,
-    DeleteAppearanceImageDto,
-    UploadAppearanceImageDto,
-)
-from app.modules.settings.events import AppearanceAction, AppearanceSettingsChangedEvent
-from app.modules.settings.repository import SettingsRepository
+from app.modules.settings.dto import AppearanceImageFormat, AppearanceImageKind
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -28,16 +15,6 @@ class _ImageLimits:
     max_bytes: int
 
 
-_UPLOAD_ACTIONS: Final[dict[AppearanceImageKind, AppearanceAction]] = {
-    AppearanceImageKind.LOGO: "logo_upload",
-    AppearanceImageKind.FAVICON: "favicon_upload",
-    AppearanceImageKind.APP_ICON: "app_icon_upload",
-}
-_DELETE_ACTIONS: Final[dict[AppearanceImageKind, AppearanceAction]] = {
-    AppearanceImageKind.LOGO: "logo_delete",
-    AppearanceImageKind.FAVICON: "favicon_delete",
-    AppearanceImageKind.APP_ICON: "app_icon_delete",
-}
 _LIMITS_BY_KIND: Final[dict[AppearanceImageKind, _ImageLimits]] = {
     AppearanceImageKind.LOGO: _ImageLimits(min_side=128, max_side=1024, max_bytes=1024 * 1024),
     AppearanceImageKind.FAVICON: _ImageLimits(min_side=32, max_side=512, max_bytes=256 * 1024),
@@ -93,68 +70,23 @@ def _validate_raster(
         )
 
 
-async def upload_appearance_image(
-    settings_repository: SettingsRepository,
-    config: AppConfig,
-    uow: UnitOfWork,
-    event_publisher: EventPublisher,
-    actor: Actor,
-    data: UploadAppearanceImageDto,
-) -> AppearanceSettingsDto:
-    kind = data.kind
+def check_appearance_image(
+    kind: AppearanceImageKind, content_type: str, data: bytes
+) -> AppearanceImageFormat:
     limits = _LIMITS_BY_KIND[kind]
-    if len(data.data) > limits.max_bytes:
+    if len(data) > limits.max_bytes:
         raise ValidationError(
             f"Image file is too large (max {limits.max_bytes // 1024} KB)",
             code=ErrorCode.IMAGE_TOO_LARGE,
         )
-    image_format = _FORMAT_BY_CONTENT_TYPE.get(data.content_type)
+    image_format = _FORMAT_BY_CONTENT_TYPE.get(content_type)
     if image_format is None:
         raise ValidationError(
-            f"Unsupported image content type: {data.content_type}",
+            f"Unsupported image content type: {content_type}",
             code=ErrorCode.IMAGE_UNSUPPORTED_TYPE,
         )
     if image_format == AppearanceImageFormat.SVG:
-        _validate_svg(data.data)
+        _validate_svg(data)
     else:
-        _validate_raster(data.data, image_format, limits)
-
-    async with uow:
-        existing = await settings_repository.find_appearance_image_meta(data.target, kind)
-        result = await settings_repository.set_appearance_image(
-            data.target, kind, data.content_type, image_format.value
-        )
-        await event_publisher.publish(
-            AppearanceSettingsChangedEvent(
-                actor=actor, action=_UPLOAD_ACTIONS[kind], target=data.target
-            )
-        )
-    # files change only after the row commits: a failed commit must not
-    # leave the row pointing at a file already overwritten or deleted
-    save_appearance_image(config.media_dir, data.target, kind, image_format.value, data.data)
-    if existing is not None and existing[0] != image_format.value:
-        delete_appearance_image(config.media_dir, data.target, kind, existing[0])
-    return result
-
-
-async def remove_appearance_image(
-    settings_repository: SettingsRepository,
-    config: AppConfig,
-    uow: UnitOfWork,
-    event_publisher: EventPublisher,
-    actor: Actor,
-    data: DeleteAppearanceImageDto,
-) -> AppearanceSettingsDto:
-    target, kind = data.target, data.kind
-    async with uow:
-        meta = await settings_repository.find_appearance_image_meta(target, kind)
-        if meta is None:
-            raise NotFoundError(
-                f"Appearance image not set: {kind}", code=ErrorCode.APPEARANCE_IMAGE_NOT_SET
-            )
-        settings = await settings_repository.clear_appearance_image(target, kind)
-        await event_publisher.publish(
-            AppearanceSettingsChangedEvent(actor=actor, action=_DELETE_ACTIONS[kind], target=target)
-        )
-    delete_appearance_image(config.media_dir, target, kind, meta[0])
-    return settings
+        _validate_raster(data, image_format, limits)
+    return image_format
