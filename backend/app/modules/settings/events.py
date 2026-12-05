@@ -34,6 +34,12 @@ class CabinetAuthSettingsChangedEvent(ActorEvent):
 
 
 @dataclass(frozen=True, kw_only=True)
+class CabinetReviewAccessChangedEvent(ActorEvent):
+    category: ClassVar[EventCategory] = EventCategory.SETTINGS
+    action: Literal["issue", "revoke"]
+
+
+@dataclass(frozen=True, kw_only=True)
 class AccessSettingsChangedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.SETTINGS
     changed_fields: list[str] = field(default_factory=list)

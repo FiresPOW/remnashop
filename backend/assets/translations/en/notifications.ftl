@@ -566,6 +566,7 @@ ntf-telegram-sign-in-method = { $value ->
         [EMAIL] Email
         [GOOGLE] Google
         [YANDEX] Yandex
+        [REVIEW] Site review access
        *[other] { $value }
     }
 ntf-telegram-oauth-provider = { $value ->

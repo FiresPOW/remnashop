@@ -962,6 +962,7 @@
       "ShopSettingsChangedEvent": "Настройки магазина изменены",
       "EmailSettingsChangedEvent": "Настройки почты изменены",
       "CabinetAuthSettingsChangedEvent": "Настройки входа в кабинет изменены",
+      "CabinetReviewAccessChangedEvent": "Доступ для проверки изменён",
       "SubscriptionExpiredAgoEvent": "Подписка истекла давно",
       "SubscriptionNotConnectedEvent": "Подписка не подключена",
       "SubscriptionFirstConnectedEvent": "Подписка подключена впервые",
@@ -1014,7 +1015,8 @@
         "EMAIL": "Регистрация в кабинете (Email)",
         "GOOGLE": "Регистрация в кабинете (Google)",
         "YANDEX": "Регистрация в кабинете (Яндекс)",
-        "TELEGRAM": "Регистрация в кабинете (Telegram)"
+        "TELEGRAM": "Регистрация в кабинете (Telegram)",
+        "REVIEW": "Регистрация в кабинете (доступ для проверки)"
       },
       "RescueCliUsedEvent": {
         "reset_owner_access": "Сброс доступа владельца (консоль)",
@@ -1143,6 +1145,10 @@
         "proxy_set": "Прокси бота задан",
         "proxy_remove": "Прокси бота удалён",
         "restart": "Бот перезапущен"
+      },
+      "CabinetReviewAccessChangedEvent": {
+        "issue": "Выдан доступ для проверки",
+        "revoke": "Доступ для проверки выключен"
       },
       "AppearanceSettingsChangedEvent": {
         "update": "Внешний вид изменён",

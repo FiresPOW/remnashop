@@ -1,4 +1,5 @@
 import re
+from datetime import datetime
 from typing import Annotated, Final, Optional
 from uuid import UUID
 from zoneinfo import available_timezones
@@ -345,6 +346,15 @@ class UpdateEmailSettingsRequest(BaseModel):
     @classmethod
     def _strip(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
+
+
+class ReviewAccessResponse(ResponseModel):
+    enabled: bool
+    url: Optional[str]
+    login: Optional[str]
+    password: Optional[str]
+    expires_at: Optional[datetime]
+    shop_restricted: bool
 
 
 class CabinetAuthSettingsResponse(ResponseModel):

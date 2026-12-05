@@ -890,6 +890,7 @@
       "ShopSettingsChangedEvent": "Shop settings changed",
       "EmailSettingsChangedEvent": "Email settings changed",
       "CabinetAuthSettingsChangedEvent": "Cabinet sign-in settings changed",
+      "CabinetReviewAccessChangedEvent": "Site review access changed",
       "SubscriptionExpiredAgoEvent": "Subscription expired a while ago",
       "SubscriptionNotConnectedEvent": "Subscription not connected",
       "SubscriptionFirstConnectedEvent": "Subscription first connected",
@@ -942,7 +943,8 @@
         "EMAIL": "Cabinet sign-up (Email)",
         "GOOGLE": "Cabinet sign-up (Google)",
         "YANDEX": "Cabinet sign-up (Yandex)",
-        "TELEGRAM": "Cabinet sign-up (Telegram)"
+        "TELEGRAM": "Cabinet sign-up (Telegram)",
+        "REVIEW": "Cabinet sign-up (site review access)"
       },
       "RescueCliUsedEvent": {
         "reset_owner_access": "Owner access reset (console)",
@@ -1069,6 +1071,10 @@
         "proxy_set": "Bot proxy set",
         "proxy_remove": "Bot proxy removed",
         "restart": "Bot restarted"
+      },
+      "CabinetReviewAccessChangedEvent": {
+        "issue": "Site review access issued",
+        "revoke": "Site review access turned off"
       },
       "AppearanceSettingsChangedEvent": {
         "update": "Appearance changed",

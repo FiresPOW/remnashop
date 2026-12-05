@@ -507,6 +507,18 @@ class CabinetAuthSettingsDto(BaseDto, TimestampMixin):
 
 
 @dataclass(frozen=True, kw_only=True)
+class ReviewAccessDto:
+    enabled: bool
+    # None while CABINET_DOMAIN is unset
+    url: Optional[str]
+    login: Optional[str]
+    password: Optional[str]
+    expires_at: Optional[datetime]
+    # the access mode keeps every customer out, this account too
+    shop_restricted: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class UpdateCabinetAuthSettingsDto:
     telegram_enabled: Optional[bool] = None
     telegram_deeplink_enabled: Optional[bool] = None
