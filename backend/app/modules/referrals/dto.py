@@ -40,6 +40,7 @@ class ReferralRewardDto(BaseDto, TimestampMixin):
     referral_id: Optional[int] = None
     referrer_id: Optional[int] = None
     subscription_id: Optional[int] = None
+    payment_key: str
     type: ReferralRewardType
     amount: Decimal
     # owner of the subscription whose payment earned it; filled by queries only
@@ -217,6 +218,45 @@ class ReverseReferralRewardsDto:
 class AttachReferralOnRegistrationDto:
     user_id: int
     referral_code: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class InvitedUserLinkDto:
+    referrer_id: int
+    referred_id: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AttachInvitedUserPreviewDto:
+    current_referrer: Optional[UserDto]
+    # what reward_invitee would credit; 0 while the program or the reward is off
+    invitee_reward_type: ReferralRewardType
+    invitee_reward_amount: int
+    # the user's paid orders that rewards could be assigned for after the fact
+    past_paid_orders: int
+
+
+@dataclass(frozen=True, kw_only=True)
+class AttachInvitedUserDto:
+    referrer_id: int
+    referred_id: int
+    reassign: bool
+    reward_invitee: bool
+    reward_past_payments: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class DetachInvitedUserPreviewDto:
+    # active rewards the referrer earned through this link
+    bonus_days: int
+    points: Decimal
+
+
+@dataclass(frozen=True, kw_only=True)
+class DetachInvitedUserDto:
+    referrer_id: int
+    referred_id: int
+    reverse_rewards: bool
 
 
 @dataclass(frozen=True, kw_only=True)

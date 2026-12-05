@@ -1436,3 +1436,43 @@ async def test_assign_referral_rewards_skips_an_order_refunded_while_assigning(
     assert (
         await session.scalar(select(ReferralReward).where(ReferralReward.referrer_id == inviter))
     ) is None
+
+
+async def test_a_referrer_attached_again_is_not_paid_twice_for_one_payment(
+    referral_repository: ReferralRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    assign_rewards: AssignReferralRewardsUseCase,
+) -> None:
+    await referral_repository.update_settings(
+        UpdateReferralSettingsDto(
+            enabled=True,
+            max_level=1,
+            accrual_strategy=ReferralAccrualStrategy.EVERY_PAYMENT,
+            reward_type=ReferralRewardType.POINTS,
+            reward_amounts={1: Decimal("10")},
+        )
+    )
+    referrer_id = await _create_user(user_repository, 4091)
+    buyer_id = await _create_user(user_repository, 4092)
+    edge = await referral_repository.create_referral(
+        referrer_id=referrer_id, referred_id=buyer_id, level=1
+    )
+    subscription_id = await _create_active_subscription(subscription_repository, buyer_id, 4092)
+    await _paid_order(referral_repository.session, buyer_id, "order-again")
+    data = AssignReferralRewardsDto(
+        user_id=buyer_id,
+        subscription_id=subscription_id,
+        is_new_purchase=True,
+        payment_key="order-again",
+    )
+    await assign_rewards.system(data)
+
+    # detached and attached again: a new link, the same payment
+    await referral_repository.delete_referral(edge.id)
+    await referral_repository.create_referral(
+        referrer_id=referrer_id, referred_id=buyer_id, level=1
+    )
+    await assign_rewards.system(data)
+
+    assert (await user_repository.find_by_id(referrer_id)).points == Decimal("10")

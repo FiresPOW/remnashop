@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from typing import ClassVar, Literal
+from typing import ClassVar, Literal, Optional
 
 from app.core.enums import ReferralRewardType
 from app.core.events import ActorEvent, ActorTargetEvent, EventCategory, SystemEvent, UserEvent
@@ -19,6 +19,18 @@ class ReferralRewardIssuedEvent(UserEvent):
     level: int
     reward_type: ReferralRewardType
     amount: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class InvitedUserLinkChangedEvent(ActorTargetEvent):
+    # target is the invited user
+    category: ClassVar[EventCategory] = EventCategory.REFERRAL
+    action: Literal["attach", "detach"]
+    referrer_id: int
+    previous_referrer_id: Optional[int] = None
+    invitee_rewarded: bool = False
+    past_payments_rewarded: int = 0
+    rewards_reversed: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -1,15 +1,20 @@
+import { UserMinus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { userName } from "@entities/user/display";
+import { usePermissions } from "@entities/user/use-current-user";
 import { type InvitedUser, listInvitedUsers } from "@entities/referrals/api";
 import { useCanOpenUsers } from "@features/open-user/openable-user";
 import { useOpenEntity } from "@shared/lib/entity-dialogs";
 import { PillTabs } from "@shared/ui/PillTabs";
+import { DetachInvitedDialog } from "@features/user-referrals/DetachInvitedDialog";
 import { formatRewardAmounts } from "@features/user-referrals/format";
 import { usePaginatedList } from "@shared/lib/use-paginated-list";
 import { useDebouncedValue } from "@shared/lib/use-debounced-value";
 import { Badge } from "@shared/ui/Badge";
+import { IconButton } from "@shared/ui/IconButton";
+import { Tooltip } from "@shared/ui/Tooltip";
 import { DialogCard } from "@shared/ui/glass/DialogCard";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { LoadMoreButton } from "@shared/ui/LoadMoreButton";
@@ -68,7 +73,10 @@ export function InvitedUsersPage({
   const { openUser: openUserCard } = useOpenEntity();
   const canOpenUsers = useCanOpenUsers();
   const filters = useMemo(() => ({ level, search: search || undefined, pageSize: PAGE_SIZE }), [level, search]);
-  const { state, isLoadingMore, hasMore, loadMore } = usePaginatedList(
+  const permissions = usePermissions();
+  const canDetach = permissions.includes("REFERRALS_INVITED_DETACH");
+  const [detaching, setDetaching] = useState<{ id: number; name: string } | null>(null);
+  const { state, isLoadingMore, hasMore, loadMore, reload } = usePaginatedList(
     (current: typeof filters, page, signal) => listInvitedUsers(userId, { ...current, page }, signal),
     filters,
   );
@@ -93,51 +101,72 @@ export function InvitedUsersPage({
   );
 
   return (
-    <DialogCard>
-      {state.kind === "loading" && <Spinner size="card" />}
-      {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
-      {state.kind === "ready" && state.items.length === 0 && (
-        <EmptyState text={t("referrals.dialog.invitedEmpty")} />
-      )}
-      {state.kind === "ready" &&
-        state.items.map((item, index) => {
-          const rewards = formatRewardAmounts(t, item.reward_amounts);
-          return (
-            <UserRow
-              key={item.user?.id ?? `deleted-${index}`}
-              name={item.user && userName(item.user, t)}
-              id={item.user?.id}
-              unnamed={Boolean(item.user && !item.user.name)}
-              subtitle={subtitle(item)}
-              aside={
-                <>
-                  <Badge tone={item.level === 1 ? "accent" : "neutral"}>
-                    {t("referrals.list.levelBadge", { level: item.level })}
-                  </Badge>
-                  <span className="flex w-24 shrink-0 flex-col items-end text-xs leading-tight tabular-nums">
-                    {rewards.length === 0 && <span className="text-muted-foreground">{t("common.none")}</span>}
-                    {rewards.map((reward) => (
-                      <span key={reward} className="max-w-full truncate font-semibold text-foreground">
-                        {reward}
-                      </span>
-                    ))}
-                  </span>
-                </>
-              }
-              onClick={canOpenUsers && item.user ? () => openUser(item) : undefined}
+    <>
+      <DialogCard>
+        {state.kind === "loading" && <Spinner size="card" />}
+        {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
+        {state.kind === "ready" && state.items.length === 0 && (
+          <EmptyState text={t("referrals.dialog.invitedEmpty")} />
+        )}
+        {state.kind === "ready" &&
+          state.items.map((item, index) => {
+            const rewards = formatRewardAmounts(t, item.reward_amounts);
+            return (
+              <UserRow
+                key={item.user?.id ?? `deleted-${index}`}
+                name={item.user && userName(item.user, t)}
+                id={item.user?.id}
+                unnamed={Boolean(item.user && !item.user.name)}
+                subtitle={subtitle(item)}
+                aside={
+                  <>
+                    <Badge tone={item.level === 1 ? "accent" : "neutral"}>
+                      {t("referrals.list.levelBadge", { level: item.level })}
+                    </Badge>
+                    <span className="flex w-24 shrink-0 flex-col items-end text-xs leading-tight tabular-nums">
+                      {rewards.length === 0 && <span className="text-muted-foreground">{t("common.none")}</span>}
+                      {rewards.map((reward) => (
+                        <span key={reward} className="max-w-full truncate font-semibold text-foreground">
+                          {reward}
+                        </span>
+                      ))}
+                    </span>
+                    {canDetach &&
+                      (item.user && item.level === 1 ? (
+                        <IconButton
+                          size="8"
+                          tone="danger"
+                          data-row-button
+                          className="relative"
+                          onClick={() => item.user && setDetaching({ id: item.user.id, name: userName(item.user, t) })}
+                        >
+                          <UserMinus className="size-4" />
+                          <Tooltip text={t("referrals.detach.title")} side="top" />
+                        </IconButton>
+                      ) : (
+                        // keeps the badge and reward columns in line with the detachable rows
+                        <span data-row-button className="size-8 shrink-0" />
+                      ))}
+                  </>
+                }
+                onClick={canOpenUsers && item.user ? () => openUser(item) : undefined}
+              />
+            );
+          })}
+        {state.kind === "ready" && hasMore && (
+          <div className="px-2.5 py-1">
+            <LoadMoreButton
+              onClick={() => void loadMore()}
+              isLoading={isLoadingMore}
+              shown={state.items.length}
+              total={state.total}
             />
-          );
-        })}
-      {state.kind === "ready" && hasMore && (
-        <div className="px-2.5 py-1">
-          <LoadMoreButton
-            onClick={() => void loadMore()}
-            isLoading={isLoadingMore}
-            shown={state.items.length}
-            total={state.total}
-          />
-        </div>
+          </div>
+        )}
+      </DialogCard>
+      {detaching && (
+        <DetachInvitedDialog userId={userId} invitee={detaching} onDetached={reload} onClose={() => setDetaching(null)} />
       )}
-    </DialogCard>
+    </>
   );
 }

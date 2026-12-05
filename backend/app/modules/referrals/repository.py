@@ -9,6 +9,7 @@ from sqlalchemy import (
     Integer,
     Select,
     case,
+    delete,
     distinct,
     exists,
     func,
@@ -135,6 +136,26 @@ class ReferralRepository:
                 f"User '{referred_id}' already has a referrer", code=ErrorCode.REFERRER_ALREADY_SET
             ) from error
         return self._to_dto(row)
+
+    async def move_referral(self, referral_id: int, *, referrer_id: int, level: int) -> None:
+        await self.session.execute(
+            update(Referral)
+            .where(Referral.id == referral_id)
+            .values(referrer_id=referrer_id, level=level)
+        )
+
+    async def relevel_downline(self, user_id: int, *, base_level: int, max_level: int) -> None:
+        # the user's own level is base_level (0 for a chain's root); below it
+        # every edge sits one level deeper, capped at max_level
+        downline = self._downline(user_id)
+        await self.session.execute(
+            update(Referral)
+            .where(Referral.id == downline.c.id)
+            .values(level=func.least(base_level + downline.c.depth, max_level))
+        )
+
+    async def delete_referral(self, referral_id: int) -> None:
+        await self.session.execute(delete(Referral).where(Referral.id == referral_id))
 
     def _downline(self, referrer_id: int) -> CTE:
         # depth is relative to referrer_id; Referral.level is the edge's depth
@@ -470,6 +491,27 @@ class ReferralRepository:
             .order_by(ReferralReward.id)
         )
         return [self._to_reward_dto(row) for row in rows]
+
+    async def list_active_rewards_by_referral(self, referral_id: int) -> list[ReferralRewardDto]:
+        rows = await self.session.scalars(
+            select(ReferralReward)
+            .where(ReferralReward.referral_id == referral_id, ReferralReward.reversed_at.is_(None))
+            .order_by(ReferralReward.id)
+        )
+        return [self._to_reward_dto(row) for row in rows]
+
+    async def has_reward_for(self, payment_key: str, referrer_id: int) -> bool:
+        # reversed ones too: a reward taken back isn't paid out again
+        return bool(
+            await self.session.scalar(
+                select(
+                    exists().where(
+                        ReferralReward.payment_key == payment_key,
+                        ReferralReward.referrer_id == referrer_id,
+                    )
+                )
+            )
+        )
 
     async def mark_reversed(self, reward_id: int) -> bool:
         result = await self.session.execute(

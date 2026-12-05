@@ -193,3 +193,26 @@ class OwnInvitedUserPageResponse(ResponseModel):
 class InvitedUserPageResponse(ResponseModel):
     items: list[InvitedUserResponse]
     total: int
+
+
+class AttachInvitedUserRequest(BaseModel):
+    referred_id: int
+    reassign: bool = False
+    reward_invitee: bool = False
+    reward_past_payments: bool = False
+
+
+class AttachInvitedUserPreviewResponse(ResponseModel):
+    current_referrer: Optional[ReferralUserResponse]
+    invitee_reward_type: ReferralRewardType
+    invitee_reward_amount: int
+    past_paid_orders: int
+
+
+class DetachInvitedUserRequest(BaseModel):
+    reverse_rewards: bool = False
+
+
+class DetachInvitedUserPreviewResponse(ResponseModel):
+    bonus_days: int
+    points: Decimal
