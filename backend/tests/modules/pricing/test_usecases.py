@@ -51,6 +51,7 @@ from app.modules.plans.usecases import (
     GetPriceBookUseCase,
     PreviewPricingChangeUseCase,
     SwitchAnchorCurrencyUseCase,
+    UpdateCurrencyRateUseCase,
 )
 from app.modules.pricing.dto import (
     PinnedPriceAction,
@@ -59,7 +60,6 @@ from app.modules.pricing.dto import (
     UpdateCurrencyRateDto,
 )
 from app.modules.pricing.repository import PricingRepository
-from app.modules.pricing.usecases import UpdateCurrencyRateUseCase
 from app.modules.transactions.dto import CreateTransactionDto
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto, UserDto
@@ -142,12 +142,18 @@ async def test_price_book_lists_derived_and_pinned_cells(
 
 
 async def test_update_currency_rate_keeps_the_anchor_at_one(
-    pricing_repository: PricingRepository, uow: UnitOfWork, event_publisher: EventPublisher
+    plan_repository: PlanRepository,
+    addon_repository: AddOnRepository,
+    pricing_repository: PricingRepository,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
 ) -> None:
     anchor = (await pricing_repository.get_rate_table()).anchor
 
     with pytest.raises(ValidationError) as error:
-        await UpdateCurrencyRateUseCase(pricing_repository, uow, event_publisher)(
+        await UpdateCurrencyRateUseCase(
+            pricing_repository, plan_repository, addon_repository, uow, event_publisher
+        )(
             OWNER,
             UpdateCurrencyRateDto(
                 currency=anchor,
@@ -170,7 +176,9 @@ async def test_update_currency_rate_moves_the_book(
     await pricing_repository.get_rate_table()
     plan, _ = await _seed_catalog(plan_repository, addon_repository)
 
-    rows = await UpdateCurrencyRateUseCase(pricing_repository, uow, event_publisher)(
+    book = await UpdateCurrencyRateUseCase(
+        pricing_repository, plan_repository, addon_repository, uow, event_publisher
+    )(
         OWNER,
         UpdateCurrencyRateDto(
             currency=Currency.RUB,
@@ -180,12 +188,9 @@ async def test_update_currency_rate_moves_the_book(
             min_amount=Decimal("10"),
         ),
     )
-    rub_row = next(r for r in rows if r.currency is Currency.RUB)
+    rub_row = next(r for r in book.rate_table if r.currency is Currency.RUB)
     assert rub_row.rate == Decimal("100")
 
-    book = await GetPriceBookUseCase(plan_repository, addon_repository, pricing_repository, uow)(
-        OWNER
-    )
     plan_row = next(row for row in book.plans if row.ref_id == plan.durations[0].id)
     rub_cell = next(c for c in plan_row.cells if c.currency is Currency.RUB)
     assert rub_cell.amount == Decimal("200")  # 2.00 * 100
