@@ -49,6 +49,7 @@ async def update_loyalty_settings(
         UpdateLoyaltySettingsDto(
             enabled=payload.enabled,
             window_months=payload.window_months,
+            counted_since=payload.counted_since,
             tiers=[LoyaltyTierDto(threshold=t.threshold, percent=t.percent) for t in payload.tiers],
         ),
     )

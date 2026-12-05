@@ -383,6 +383,7 @@ async def test_switch_anchor_rescales_loyalty_thresholds(
         UpdateLoyaltySettingsDto(
             enabled=True,
             window_months=None,
+            counted_since=None,
             tiers=[LoyaltyTierDto(threshold=Decimal("10"), percent=3)],
         )
     )
@@ -868,6 +869,7 @@ async def test_anchor_preview_shows_the_values_the_switch_rescales(
         UpdateLoyaltySettingsDto(
             enabled=True,
             window_months=None,
+            counted_since=None,
             tiers=[LoyaltyTierDto(threshold=Decimal("10.05"), percent=3)],
         )
     )

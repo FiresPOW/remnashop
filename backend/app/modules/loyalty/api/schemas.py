@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from typing import Optional
 
@@ -19,12 +20,14 @@ class LoyaltyTierResponse(ResponseModel):
 class LoyaltySettingsRequest(BaseModel):
     enabled: bool
     window_months: Optional[int] = Field(ge=1, le=120)
+    counted_since: Optional[datetime] = None
     tiers: list[LoyaltyTierRequest] = Field(max_length=20)
 
 
 class LoyaltySettingsResponse(ResponseModel):
     enabled: bool
     window_months: Optional[int]
+    counted_since: Optional[datetime]
     tiers: list[LoyaltyTierResponse]
     currency: Optional[str] = Field(validation_alias="anchor_currency")
 
