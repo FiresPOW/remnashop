@@ -4945,6 +4945,7 @@
     "progress": "{{shown}} из {{total}}"
   },
   "apiErrors": {
+    "REVIEW_ACCOUNT_RESTRICTED": "Учётной записи для проверки это недоступно.",
     "ACCESS_RESTRICTED": "Сервис временно закрыт на техработы.",
     "ADDON_NAME_TAKEN": "Дополнение с таким названием уже есть.",
     "ADDON_NOT_FOUND": "Дополнение не найдено.",

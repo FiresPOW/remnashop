@@ -4817,6 +4817,7 @@
     "progress": "{{shown}} of {{total}}"
   },
   "apiErrors": {
+    "REVIEW_ACCOUNT_RESTRICTED": "This isn’t available to the site review account.",
     "ACCESS_RESTRICTED": "The service is temporarily closed for maintenance.",
     "ADDON_NAME_TAKEN": "An add-on with this name already exists.",
     "ADDON_NOT_FOUND": "Add-on not found.",

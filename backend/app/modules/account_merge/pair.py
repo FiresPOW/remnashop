@@ -16,6 +16,10 @@ async def load_pair(
     target = await users.find_by_id(target_id)
     if source is None or target is None or source.deleted_at or target.deleted_at:
         raise NotFoundError("User not found", code=ErrorCode.USER_NOT_FOUND)
+    if source.is_review_account or target.is_review_account:
+        raise PermissionDeniedError(
+            "The site review account can't be merged", code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED
+        )
     # a staff side out of the caller's reach answers like a missing account, before
     # anything that would tell staff ids apart
     for side in (source, target):

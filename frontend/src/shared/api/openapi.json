@@ -6256,6 +6256,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "is_review_account": {
+            "title": "Is Review Account",
+            "type": "boolean"
+          },
           "language": {
             "title": "Language",
             "type": "string"
@@ -6335,6 +6339,7 @@
           "role",
           "effective_permissions",
           "password_change_required",
+          "is_review_account",
           "language",
           "email",
           "telegram_id",
@@ -8030,6 +8035,7 @@
           "RECURRING_TERMS_CHANGED",
           "RECURRING_NOT_AVAILABLE",
           "RECURRING_RETRY_NOT_ALLOWED",
+          "REVIEW_ACCOUNT_RESTRICTED",
           "RECURRING_PAYMENT_STATE_CHANGED",
           "PRICING_PREVIEW_AMBIGUOUS",
           "PROMOCODE_ALREADY_ACTIVATED",

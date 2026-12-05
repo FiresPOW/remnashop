@@ -1,0 +1,45 @@
+import httpx
+
+from app.core.config import AppConfig
+from app.core.constants import API_V1
+from app.modules.auth.repository import SessionRepository
+from app.modules.users.dto import CreateUserDto
+from app.modules.users.repository import UserRepository
+from tests.modules.identity_links.conftest import bearer
+
+
+async def test_review_account_cannot_request_an_email_link_code(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+) -> None:
+    user = await user_repository.create(CreateUserDto(name="review", is_review_account=True))
+    headers = await bearer(user.id, session_repository, config)
+
+    response = await client.post(
+        f"{API_V1}/users/me/identities/email/code", json={"email": "a@gmail.com"}, headers=headers
+    )
+
+    assert (response.status_code, response.json()["code"]) == (403, "REVIEW_ACCOUNT_RESTRICTED")
+
+
+async def test_current_user_reports_the_review_account(
+    client: httpx.AsyncClient,
+    user_repository: UserRepository,
+    session_repository: SessionRepository,
+    config: AppConfig,
+) -> None:
+    review = await user_repository.create(CreateUserDto(name="review", is_review_account=True))
+    customer = await user_repository.create(CreateUserDto(name="customer"))
+
+    flags = [
+        (
+            await client.get(
+                f"{API_V1}/users/me", headers=await bearer(u.id, session_repository, config)
+            )
+        ).json()["is_review_account"]
+        for u in (review, customer)
+    ]
+
+    assert flags == [True, False]
