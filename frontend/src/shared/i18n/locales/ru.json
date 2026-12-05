@@ -1826,6 +1826,7 @@
       "placeholder": "Оставьте пустым, чтобы не менять",
       "webhookLabel": "URL вебхука",
       "toggleError": "Не удалось изменить статус шлюза.",
+      "reorderError": "Не удалось изменить порядок платёжных шлюзов.",
       "testPayment": "Тестовый платёж",
       "testPaymentTelegram": "Тестовый платёж (Telegram)",
       "testPaymentCabinet": "Тестовый платёж (Веб-кабинет)",

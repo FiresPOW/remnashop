@@ -100,7 +100,8 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                     )
                     for kind in kinds
                 )
-        return methods
+        # the recommended one leads; the rest keep the shop's gateway order
+        return sorted(methods, key=lambda method: not method.is_recommended)
 
     async def _names(self, message: str, language: Locale) -> dict[str, str]:
         default_locale = await self._translation_repository.get_default_locale()

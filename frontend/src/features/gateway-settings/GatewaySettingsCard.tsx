@@ -1,6 +1,6 @@
 import type { ParseKeys } from "i18next";
 import { BookOpen, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -78,6 +78,9 @@ interface GatewaySettingsCardProps {
   // the shop's payment method markups; null: not the admin's to see
   markups: GatewayMarkup[] | null;
   onMarkupsChanged: (markups: GatewayMarkup[]) => void;
+  dragHandle?: ReactNode;
+  // a grab on any row folds this one for good: a fold-out row would push the others by its full height
+  folded?: boolean;
 }
 
 interface RecommendedDraft {
@@ -94,9 +97,12 @@ export function GatewaySettingsCard({
   onListChanged,
   markups,
   onMarkupsChanged,
+  dragHandle,
+  folded = false,
 }: GatewaySettingsCardProps) {
   const { t, i18n } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
+  if (folded && isOpen) setIsOpen(false);
   const [values, setValues] = useState<Record<string, string>>({});
   // an ordered list's switch, until saved; by default on while the list holds anything
   const [listsShown, setListsShown] = useState<Record<string, boolean>>({});
@@ -537,6 +543,8 @@ export function GatewaySettingsCard({
 
   return (
     <Row
+      // a new Collapse on folding: it closes without animating, so the rows are at their folded places at once
+      key={folded ? "folded" : "unfolded"}
       glyph={
         logoUrl ? (
           <img src={logoUrl} alt="" className="size-[22px] object-contain" />
@@ -662,6 +670,7 @@ export function GatewaySettingsCard({
         </>
       }
     >
+      {dragHandle}
       {docsUrl && (
         <Pressable
           as="a"
