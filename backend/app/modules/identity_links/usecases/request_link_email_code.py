@@ -4,9 +4,10 @@ from redis.asyncio import Redis
 
 from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError
+from app.core.security.permissions import Permission
+from app.core.usecase import UseCase
 from app.core.utils.email import normalize_email
 from app.modules.blacklist import BlacklistRepository
 from app.modules.cabinet_auth import (
@@ -18,6 +19,7 @@ from app.modules.cabinet_auth import (
     send_limit_hit,
 )
 from app.modules.email import SendEmailDispatch, load_email_brand, render_code_email
+from app.modules.identity_links.dto import RequestLinkEmailCodeDto
 from app.modules.identity_links.email_codes import LinkEmailCodeStore, link_fail_key
 from app.modules.notifications import NotificationRendererFactory
 from app.modules.settings import SettingsRepository
@@ -26,7 +28,9 @@ from app.modules.users import UserDto, UserRepository
 _LINK_CODE_KEY: Final[str] = "email-link-code"
 
 
-class RequestLinkEmailCodeUseCase:
+class RequestLinkEmailCodeUseCase(UseCase[RequestLinkEmailCodeDto, None, UserDto]):
+    required_permission = Permission.PUBLIC
+
     def __init__(
         self,
         settings_repository: SettingsRepository,
@@ -49,7 +53,8 @@ class RequestLinkEmailCodeUseCase:
         self._renderer_factory = renderer_factory
         self._uow = uow
 
-    async def execute(self, user: UserDto, email: str, locale: Locale) -> None:
+    async def _execute(self, user: UserDto, data: RequestLinkEmailCodeDto) -> None:
+        email, locale = data.email, data.locale
         async with self._uow:
             cabinet = await require_email_sign_in(self._settings_repository)
             brand = await load_email_brand(self._settings_repository)

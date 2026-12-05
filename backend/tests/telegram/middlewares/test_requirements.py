@@ -67,7 +67,7 @@ class _GetPending:
     def __init__(self, pending: PendingLegalDocumentsDto) -> None:
         self._pending = pending
 
-    async def execute(self, user: UserDto, channel: Any, locale: Any) -> PendingLegalDocumentsDto:
+    async def __call__(self, user: UserDto, data: Any) -> PendingLegalDocumentsDto:
         return self._pending
 
 

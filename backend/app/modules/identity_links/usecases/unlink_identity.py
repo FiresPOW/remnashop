@@ -5,13 +5,17 @@ from app.core.enums import OAuthProvider
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.ports import EventPublisher
-from app.modules.identity_links.dto import IdentityKind, can_edit_identity
+from app.core.security.permissions import Permission
+from app.core.usecase import UseCase
+from app.modules.identity_links.dto import IdentityKind, UnlinkIdentityDto, can_edit_identity
 from app.modules.identity_links.events import SignInMethodUnlinkedEvent
 from app.modules.oauth import OAuthIdentityRepository
 from app.modules.users import UserDto, UserRepository
 
 
-class UnlinkIdentityUseCase:
+class UnlinkIdentityUseCase(UseCase[UnlinkIdentityDto, None, UserDto]):
+    required_permission = Permission.PUBLIC
+
     def __init__(
         self,
         user_repository: UserRepository,
@@ -24,7 +28,8 @@ class UnlinkIdentityUseCase:
         self._event_publisher = event_publisher
         self._uow = uow
 
-    async def execute(self, user: UserDto, kind: IdentityKind, client_ip: str) -> None:
+    async def _execute(self, user: UserDto, data: UnlinkIdentityDto) -> None:
+        kind = data.kind
         if not can_edit_identity(user, kind):
             raise PermissionDeniedError(
                 "Staff change this sign-in method in the dashboard",
@@ -61,6 +66,6 @@ class UnlinkIdentityUseCase:
                     fresh.id, OAuthProvider(kind.value)
                 )
             await self._event_publisher.publish(
-                SignInMethodUnlinkedEvent(user=fresh, kind=kind, ip_address=client_ip)
+                SignInMethodUnlinkedEvent(user=fresh, kind=kind, ip_address=data.client_ip)
             )
         logger.info(f"{fresh.log} Unlinked sign-in method '{kind}'")

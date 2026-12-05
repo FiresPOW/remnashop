@@ -18,7 +18,12 @@ from app.modules.account_merge import CustomerAccountMerger
 from app.modules.account_merge.repository import AccountMergeRepository
 from app.modules.auth.repository import SessionRepository
 from app.modules.blacklist.repository import BlacklistRepository
-from app.modules.identity_links.dto import IdentityClaimDto, IdentityKind
+from app.modules.identity_links.dto import (
+    ConfirmMergeDto,
+    IdentityClaimDto,
+    IdentityKind,
+    UnlinkIdentityDto,
+)
 from app.modules.identity_links.linker import IdentityLinker
 from app.modules.identity_links.merge_tokens import MergeTokenStore
 from app.modules.identity_links.usecases import ConfirmMergeUseCase, UnlinkIdentityUseCase
@@ -28,6 +33,10 @@ from app.modules.settings.repository import SettingsRepository
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
 from tests.fakes.events import RecordingEventPublisher
+
+
+def _unlink(kind: IdentityKind) -> UnlinkIdentityDto:
+    return UnlinkIdentityDto(kind=kind, client_ip="127.0.0.1")
 
 
 @pytest.fixture
@@ -86,8 +95,14 @@ async def test_parallel_unlinks_keep_one_method(sessions, created: list[int]) ->
 
     first, second = await sessions(), await sessions()
     results = await asyncio.gather(
-        _outcome(unlink(first).execute(user, IdentityKind.TELEGRAM, "127.0.0.1")),
-        _outcome(unlink(second).execute(user, IdentityKind.EMAIL, "127.0.0.1")),
+        _outcome(
+            unlink(first)(
+                user, UnlinkIdentityDto(kind=IdentityKind.TELEGRAM, client_ip="127.0.0.1")
+            )
+        ),
+        _outcome(
+            unlink(second)(user, UnlinkIdentityDto(kind=IdentityKind.EMAIL, client_ip="127.0.0.1"))
+        ),
     )
 
     assert sorted(results) == ["LAST_SIGN_IN_METHOD", "ok"]
@@ -131,8 +146,8 @@ async def test_parallel_merge_single_effect(sessions, created: list[int], redis:
 
     first, second = await sessions(), await sessions()
     results = await asyncio.gather(
-        _outcome(confirm(first).execute(current, token, "127.0.0.1")),
-        _outcome(confirm(second).execute(current, token, "127.0.0.1")),
+        _outcome(confirm(first)(current, ConfirmMergeDto(token=token, client_ip="127.0.0.1"))),
+        _outcome(confirm(second)(current, ConfirmMergeDto(token=token, client_ip="127.0.0.1"))),
     )
 
     assert sorted(results) == ["MERGE_TOKEN_INVALID", "ok"]
