@@ -368,3 +368,51 @@ async def test_recommended_gateway_hidden_in_channel_marks_nothing(
     assert [(m.gateway_type, m.is_recommended) for m in methods] == [
         (PaymentGatewayType.TELEGRAM_STARS, False)
     ]
+
+
+async def test_recommended_method_comes_first(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="BANK_CARD,SBP,SBERPAY")
+    await _recommend_yookassa(gateway_repository, uow, PaymentMethodKind.SBERPAY)
+
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert [m.method for m in methods] == [
+        PaymentMethodKind.SBERPAY,
+        PaymentMethodKind.BANK_CARD,
+        PaymentMethodKind.SBP,
+    ]
+
+
+async def test_recommended_gateway_comes_before_earlier_gateways(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow)
+    async with uow:
+        await gateway_repository.set_active(PaymentGatewayType.TELEGRAM_STARS, True)
+        await gateway_repository.set_channels(
+            PaymentGatewayType.YOOKASSA, telegram_enabled=True, cabinet_enabled=True
+        )
+        await gateway_repository.reorder(
+            [PaymentGatewayType.TELEGRAM_STARS, PaymentGatewayType.YOOKASSA]
+            + [
+                t
+                for t in PaymentGatewayType
+                if t not in {PaymentGatewayType.TELEGRAM_STARS, PaymentGatewayType.YOOKASSA}
+            ]
+        )
+        await gateway_repository.set_recommended(PaymentGatewayType.YOOKASSA, None)
+
+    methods = await use_case(actor, _IN_TELEGRAM)
+
+    assert [m.gateway_type for m in methods] == [
+        PaymentGatewayType.YOOKASSA,
+        PaymentGatewayType.TELEGRAM_STARS,
+    ]

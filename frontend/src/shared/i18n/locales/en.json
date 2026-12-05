@@ -1748,6 +1748,7 @@
       "placeholder": "Leave blank to keep",
       "webhookLabel": "Webhook URL",
       "toggleError": "Failed to update gateway status.",
+      "reorderError": "Failed to reorder payment gateways.",
       "testPayment": "Test payment",
       "testPaymentTelegram": "Test payment (Telegram)",
       "testPaymentCabinet": "Test payment (Web cabinet)",

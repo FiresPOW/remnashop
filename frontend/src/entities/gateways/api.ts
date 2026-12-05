@@ -94,7 +94,6 @@ export function getTestPaymentStatus(orderId: number): Promise<ApiSchema<"TestPa
   return apiGet<ApiSchema<"TestPaymentStatusResponse">>(`/transactions/test-payments/${orderId}`);
 }
 
-/** @public reorder UI not built yet */
 export function reorderGateways(types: PaymentGatewayType[]): Promise<Gateway[]> {
   return apiPost<ApiSchema<"GatewayListResponse">, ApiSchema<"ReorderGatewaysRequest">>("/gateways/actions/reorder", { types }).then(
     (response) => response.items,
