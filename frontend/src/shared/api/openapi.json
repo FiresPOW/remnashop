@@ -1873,6 +1873,72 @@
         "title": "AppearanceTarget",
         "type": "string"
       },
+      "AttachInvitedUserPreviewResponse": {
+        "properties": {
+          "current_referrer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralUserResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_referrer": {
+            "title": "Has Referrer",
+            "type": "boolean"
+          },
+          "invitee_reward_amount": {
+            "title": "Invitee Reward Amount",
+            "type": "integer"
+          },
+          "invitee_reward_type": {
+            "$ref": "#/components/schemas/ReferralRewardType"
+          },
+          "past_paid_orders": {
+            "title": "Past Paid Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "has_referrer",
+          "current_referrer",
+          "invitee_reward_type",
+          "invitee_reward_amount",
+          "past_paid_orders"
+        ],
+        "title": "AttachInvitedUserPreviewResponse",
+        "type": "object"
+      },
+      "AttachInvitedUserRequest": {
+        "properties": {
+          "reassign": {
+            "default": false,
+            "title": "Reassign",
+            "type": "boolean"
+          },
+          "referred_id": {
+            "title": "Referred Id",
+            "type": "integer"
+          },
+          "reward_invitee": {
+            "default": false,
+            "title": "Reward Invitee",
+            "type": "boolean"
+          },
+          "reward_past_payments": {
+            "default": false,
+            "title": "Reward Past Payments",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "referred_id"
+        ],
+        "title": "AttachInvitedUserRequest",
+        "type": "object"
+      },
       "AttentionItemResponse": {
         "properties": {
           "count": {
@@ -6498,6 +6564,35 @@
         "title": "DeletedSubscriptionsResponse",
         "type": "object"
       },
+      "DetachInvitedUserPreviewResponse": {
+        "properties": {
+          "bonus_days": {
+            "title": "Bonus Days",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bonus_days",
+          "points"
+        ],
+        "title": "DetachInvitedUserPreviewResponse",
+        "type": "object"
+      },
+      "DetachInvitedUserRequest": {
+        "properties": {
+          "reverse_rewards": {
+            "default": false,
+            "title": "Reverse Rewards",
+            "type": "boolean"
+          }
+        },
+        "title": "DetachInvitedUserRequest",
+        "type": "object"
+      },
       "DeviceListResponse": {
         "properties": {
           "items": {
@@ -7913,6 +8008,8 @@
           "PUSH_NO_SUBSCRIPTIONS",
           "PUSH_SUBSCRIPTION_NOT_FOUND",
           "RATE_LIMITED",
+          "REFERRAL_CYCLE",
+          "REFERRAL_NOT_FOUND",
           "REFERRAL_RESET_DISABLED",
           "REFERRAL_REWARD_ALREADY_GRANTED",
           "REFERRAL_REWARD_NEGATIVE",
@@ -12753,6 +12850,10 @@
           "REFERRALS_POINTS_MANAGE",
           "REFERRALS_BONUS_DAYS_MANAGE",
           "REFERRALS_CODE_RESET",
+          "REFERRALS_INVITED_ATTACH",
+          "REFERRALS_INVITED_ATTACH_PREVIEW",
+          "REFERRALS_INVITED_DETACH",
+          "REFERRALS_INVITED_DETACH_PREVIEW",
           "LOYALTY_SETTINGS_VIEW",
           "LOYALTY_SETTINGS_MANAGE",
           "LOYALTY_SETTINGS_RESET",

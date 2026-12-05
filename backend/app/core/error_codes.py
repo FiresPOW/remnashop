@@ -293,6 +293,8 @@ class ErrorCode(UpperStrEnum):
     PUSH_NO_SUBSCRIPTIONS = auto()
     PUSH_SUBSCRIPTION_NOT_FOUND = auto()
     RATE_LIMITED = auto()
+    REFERRAL_CYCLE = auto()
+    REFERRAL_NOT_FOUND = auto()
     REFERRAL_RESET_DISABLED = auto()
     REFERRAL_REWARD_ALREADY_GRANTED = auto()
     REFERRAL_REWARD_NEGATIVE = auto()
