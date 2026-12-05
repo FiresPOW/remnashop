@@ -222,3 +222,14 @@ async def test_an_api_token_through_the_proxy_is_refused_before_counting_as_used
     assert response.status_code == 403
     [stored] = [t for t in await api_token_repository.list_not_revoked() if t.id == token.id]
     assert stored.last_used_at is None
+
+
+async def test_emoji_thumbnails_answer_through_the_proxy_as_directly(
+    proxied_client: httpx.AsyncClient,
+) -> None:
+    path = f"{API_V1}/emoji-packs/thumbnails/1"
+
+    direct = await proxied_client.get(path)
+    proxied = await proxied_client.get(path, headers=_PROXIED)
+
+    assert (proxied.status_code, proxied.content) == (direct.status_code, direct.content)
