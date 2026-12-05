@@ -273,6 +273,28 @@ async def test_tab_icon_serves_only_its_own_favicon(
     assert cabinet.headers["location"] == "/favicon.svg"
 
 
+async def test_touch_icon_serves_the_app_icon_as_raster(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    icon = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"></svg>'
+    upload = await client.put(
+        f"{API_V1}/settings/appearance/cabinet/app-icon",
+        files={"file": ("icon.svg", icon, "image/svg+xml")},
+        headers=owner_headers,
+    )
+    assert upload.status_code == 200
+
+    for method in ("GET", "HEAD"):
+        response = await client.request(method, f"{API_V1}/appearance/cabinet/touch-icon")
+
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+        assert response.headers["cache-control"] == "no-cache"
+
+    unset = await client.get(f"{API_V1}/appearance/dashboard/touch-icon")
+    assert unset.status_code == 404
+
+
 @pytest.mark.parametrize(
     "path",
     [

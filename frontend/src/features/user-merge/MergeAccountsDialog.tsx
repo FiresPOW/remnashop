@@ -71,7 +71,7 @@ export function MergeAccountsDialog({ user, initialOther, onMerged, onClose }: M
           onChange={() => setOther(null)}
         />
       ) : (
-        <MergePicker excludeId={user.id} includeStaff={includeStaff} onPick={setOther} />
+        <UserPicker excludeId={user.id} includeStaff={includeStaff} onPick={setOther} />
       )}
     </Modal>
   );
@@ -81,7 +81,8 @@ function userSubtitle(user: UserBase): string {
   return [`#${user.id}`, user.username ? `@${user.username}` : user.email].filter(Boolean).join(" · ");
 }
 
-function MergePicker({
+/** Search by name, @username or ID; the found accounts press to pick. */
+export function UserPicker({
   excludeId,
   includeStaff,
   onPick,
