@@ -5476,17 +5476,25 @@
         "kind": {
           "URL": "Ссылка",
           "PROMOCODE": "Промокод",
-          "MENU": "Меню",
+          "MENU": "Главное меню",
           "CLOSE": "Закрыть",
-          "SHARE_REFERRAL": "Поделиться"
+          "SHARE_REFERRAL": "Поделиться",
+          "BUY": "Покупка",
+          "SUBSCRIPTIONS": "Подписки",
+          "DEVICES": "Устройства",
+          "RENEW": "Продление",
+          "REFERRALS": "Рефералы",
+          "ENTER_PROMOCODE": "Ввод промокода",
+          "LEGAL_DOCUMENTS": "Документы"
         },
         "limit_one": "Не больше {{count}} кнопки",
         "limit_few": "Не больше {{count}} кнопок",
         "limit_many": "Не больше {{count}} кнопок",
         "limit_other": "Не больше {{count}} кнопки",
         "label": "Текст кнопки",
+        "section": "Раздел бота",
+        "sectionShort": "Раздел",
         "target": {
-          "MENU": "Главное меню бота",
           "CLOSE": "Удаляет сообщение",
           "SHARE_REFERRAL": "Реферальная ссылка клиента"
         },

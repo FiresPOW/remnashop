@@ -51,6 +51,28 @@ REFERRAL_START_PREFIX: Final[str] = "ref_"
 PLAN_START_PREFIX: Final[str] = "plan_"
 AD_LINK_START_PREFIX: Final[str] = "ad_"
 PROMOCODE_START_PREFIX: Final[str] = "promo_"
+# t.me/<bot>?start=<section>: what the menu's own buttons open, for posts, support replies
+# and broadcast buttons
+BUY_START_PAYLOAD: Final[str] = "buy"
+SUBSCRIPTIONS_START_PAYLOAD: Final[str] = "sub"
+DEVICES_START_PAYLOAD: Final[str] = "devices"
+REFERRALS_START_PAYLOAD: Final[str] = "referrals"
+PROMOCODE_INPUT_START_PAYLOAD: Final[str] = "promocode"
+LEGAL_START_PAYLOAD: Final[str] = "terms"
+RENEW_START_PAYLOAD: Final[str] = "renew"
+BOT_SECTION_START_PAYLOADS: Final[frozenset[str]] = frozenset(
+    {
+        BUY_START_PAYLOAD,
+        SUBSCRIPTIONS_START_PAYLOAD,
+        DEVICES_START_PAYLOAD,
+        RENEW_START_PAYLOAD,
+        REFERRALS_START_PAYLOAD,
+        PROMOCODE_INPUT_START_PAYLOAD,
+        LEGAL_START_PAYLOAD,
+    }
+)
+# a broadcast button opening a bot section in a private chat: <prefix><start payload>
+BROADCAST_SECTION_CALLBACK_PREFIX: Final[str] = "bc:open:"
 # callback data under a customer's Telegram notification
 CUSTOMER_NOTIFICATION_CLOSE_CALLBACK: Final[str] = "cn:close"
 CUSTOMER_NOTIFICATION_RENEW_PREFIX: Final[str] = "cn:renew:"

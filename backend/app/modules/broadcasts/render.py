@@ -6,7 +6,19 @@ from typing import Any, Final, Optional
 from fluent_compiler.bundle import FluentBundle
 from loguru import logger
 
-from app.core.constants import CUSTOMER_NOTIFICATION_CLOSE_CALLBACK, T_ME, TIMEZONE
+from app.core.constants import (
+    BROADCAST_SECTION_CALLBACK_PREFIX,
+    BUY_START_PAYLOAD,
+    CUSTOMER_NOTIFICATION_CLOSE_CALLBACK,
+    DEVICES_START_PAYLOAD,
+    LEGAL_START_PAYLOAD,
+    PROMOCODE_INPUT_START_PAYLOAD,
+    REFERRALS_START_PAYLOAD,
+    RENEW_START_PAYLOAD,
+    SUBSCRIPTIONS_START_PAYLOAD,
+    T_ME,
+    TIMEZONE,
+)
 from app.core.enums import Locale
 from app.modules.broadcasts.content import render_text
 from app.modules.broadcasts.dto import (
@@ -30,7 +42,23 @@ from app.modules.translations import TranslationRepository
 UNSUBSCRIBE_KEY: Final[str] = "btn-broadcast.unsubscribe"
 FALLBACK_UNSUBSCRIBE: Final[str] = "Unsubscribe"
 _DATE_FORMAT: Final[str] = "%d.%m.%Y"
-_MENU_START_PAYLOAD: Final[str] = "menu"
+# callback data in a chat, /start payload in a channel post; a section goes through its own
+# /start link, so a window the shop doesn't show falls back as the link does
+_START_BUTTONS: Final[dict[BroadcastButtonKind, tuple[str, str]]] = {
+    BroadcastButtonKind.MENU: ("bc:menu", "menu"),
+    **{
+        kind: (f"{BROADCAST_SECTION_CALLBACK_PREFIX}{payload}", payload)
+        for kind, payload in (
+            (BroadcastButtonKind.BUY, BUY_START_PAYLOAD),
+            (BroadcastButtonKind.SUBSCRIPTIONS, SUBSCRIPTIONS_START_PAYLOAD),
+            (BroadcastButtonKind.DEVICES, DEVICES_START_PAYLOAD),
+            (BroadcastButtonKind.RENEW, RENEW_START_PAYLOAD),
+            (BroadcastButtonKind.REFERRALS, REFERRALS_START_PAYLOAD),
+            (BroadcastButtonKind.ENTER_PROMOCODE, PROMOCODE_INPUT_START_PAYLOAD),
+            (BroadcastButtonKind.LEGAL_DOCUMENTS, LEGAL_START_PAYLOAD),
+        )
+    },
+}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -106,11 +134,13 @@ class BroadcastRenderer:
                 return {"callback_data": f"bc:promo:{self._broadcast.id}"}
             if link:
                 return {"url": f"{link}?start=bc_{self._broadcast.id}"}
-        if button.kind is BroadcastButtonKind.MENU:
+        start = _START_BUTTONS.get(button.kind)
+        if start is not None:
+            callback, payload = start
             if not channel:
-                return {"callback_data": "bc:menu"}
+                return {"callback_data": callback}
             if link:
-                return {"url": f"{link}?start={_MENU_START_PAYLOAD}"}
+                return {"url": f"{link}?start={payload}"}
         # a subscriber can't delete a channel post
         if button.kind is BroadcastButtonKind.CLOSE and not channel:
             return {"callback_data": CUSTOMER_NOTIFICATION_CLOSE_CALLBACK}

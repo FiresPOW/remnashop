@@ -113,6 +113,10 @@ export function setButtonLabel(f: EditorForm, locale: string, index: number, lab
   return { ...f, contents: { ...f.contents, [locale]: { ...content, button_labels } } };
 }
 
+export function setButtonKind(f: EditorForm, index: number, kind: BroadcastButtonKind): EditorForm {
+  return { ...f, buttons: f.buttons.map((b, i) => (i === index ? { ...b, kind } : b)) };
+}
+
 export function setButtonUrl(f: EditorForm, index: number, url: string): EditorForm {
   return { ...f, buttons: f.buttons.map((b, i) => (i === index ? { ...b, url } : b)) };
 }

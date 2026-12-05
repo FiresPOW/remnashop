@@ -5336,15 +5336,23 @@
         "kind": {
           "URL": "Link",
           "PROMOCODE": "Promocode",
-          "MENU": "Menu",
+          "MENU": "Main menu",
           "CLOSE": "Close",
-          "SHARE_REFERRAL": "Share"
+          "SHARE_REFERRAL": "Share",
+          "BUY": "Purchase",
+          "SUBSCRIPTIONS": "Subscriptions",
+          "DEVICES": "Devices",
+          "RENEW": "Renewal",
+          "REFERRALS": "Referrals",
+          "ENTER_PROMOCODE": "Promocode entry",
+          "LEGAL_DOCUMENTS": "Documents"
         },
         "limit_one": "Up to {{count}} button",
         "limit_other": "Up to {{count}} buttons",
         "label": "Button text",
+        "section": "Bot section",
+        "sectionShort": "Section",
         "target": {
-          "MENU": "The bot’s main menu",
           "CLOSE": "Deletes the message",
           "SHARE_REFERRAL": "The customer’s referral link"
         },
