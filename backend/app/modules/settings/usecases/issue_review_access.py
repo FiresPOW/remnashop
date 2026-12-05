@@ -83,4 +83,4 @@ class IssueReviewAccessUseCase(UseCase[None, ReviewAccessDto]):
                 CabinetReviewAccessChangedEvent(actor=actor, action="issue")
             )
         logger.info(f"{actor.log} Issued site review access for {account.log}")
-        return review_access_view(settings, access, self._config)
+        return review_access_view(settings, access, self._config, account_exists=True)

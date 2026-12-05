@@ -160,6 +160,21 @@ async def test_reissue_after_the_account_was_deleted_creates_a_new_one(
     assert new is not None and new.id != old.id
 
 
+async def test_access_reads_off_once_the_account_is_deleted(
+    client: httpx.AsyncClient,
+    owner: dict[str, str],
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+) -> None:
+    await _issue(client, owner)
+    account = await user_repository.find_review_account()
+    assert account is not None
+    async with uow:
+        await user_repository.anonymize(account.id)
+
+    assert (await client.get(_URL, headers=owner)).json()["enabled"] is False
+
+
 async def test_revoke_clears_credentials_and_sessions(
     client: httpx.AsyncClient,
     owner: dict[str, str],

@@ -114,3 +114,11 @@ def test_a_customer_merge_keeps_the_bigger_markup() -> None:
     )
 
     assert smaller_current["markup"] == "source" and bigger_current["markup"] == "target"
+
+
+@pytest.mark.parametrize("review_side", ["current", "other"])
+def test_review_account_is_refused_on_either_side(review_side: str) -> None:
+    current = _user(id=1, is_review_account=review_side == "current")
+    other = _user(id=2, is_review_account=review_side == "other")
+
+    assert _refused(current, other).code == ErrorCode.REVIEW_ACCOUNT_RESTRICTED

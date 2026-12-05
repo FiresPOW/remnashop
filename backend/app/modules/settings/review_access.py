@@ -9,11 +9,15 @@ _REVIEW_PATH: Final[str] = "/login/review"
 
 
 def review_access_view(
-    settings: CabinetAuthSettingsDto, access: AccessSettingsDto, config: AppConfig
+    settings: CabinetAuthSettingsDto,
+    access: AccessSettingsDto,
+    config: AppConfig,
+    account_exists: bool,
 ) -> ReviewAccessDto:
     cabinet_url = config.cabinet.url
     return ReviewAccessDto(
-        enabled=settings.is_review_access_active(datetime_now()),
+        # a deleted account signs nobody in, whatever the settings still hold
+        enabled=account_exists and settings.is_review_access_active(datetime_now()),
         url=f"{cabinet_url}{_REVIEW_PATH}" if cabinet_url else None,
         login=settings.review_login,
         password=(
