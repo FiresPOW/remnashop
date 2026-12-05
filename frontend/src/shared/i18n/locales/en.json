@@ -2028,7 +2028,7 @@
     },
     "reviewAccess": {
       "title": "Site review access",
-      "description": "An account for a payment provider’s or bank’s review of the site. Payments made from it are processed as usual",
+      "description": "An account for a payment provider’s or bank’s review of the site",
       "link": "Sign-in page",
       "login": "Login",
       "password": "Password",

@@ -80,37 +80,43 @@ export function ReviewAccessSection() {
       {state.kind === "ready" && (
         <SectionFields>
           {state.data.shop_restricted && <StatusPill tone="warning">{t("settings.reviewAccess.restricted")}</StatusPill>}
-          {enabled && (
-            <>
-              {state.data.url ? (
-                <Field label={t("settings.reviewAccess.link")} htmlFor={`${id}-url`}>
-                  <CopyInput id={`${id}-url`} value={state.data.url} />
-                </Field>
-              ) : (
-                <StatusPill tone="warning">{t("settings.reviewAccess.noCabinetUrl")}</StatusPill>
-              )}
-              <Field label={t("settings.reviewAccess.login")} htmlFor={`${id}-login`}>
-                <CopyInput id={`${id}-login`} value={state.data.login ?? ""} />
-              </Field>
-              <Field
-                label={t("settings.reviewAccess.password")}
-                htmlFor={`${id}-password`}
-                hint={
-                  state.data.expires_at
-                    ? t("settings.reviewAccess.expires", { date: formatDate(state.data.expires_at, i18n.language) })
-                    : undefined
-                }
-              >
-                <CopyInput id={`${id}-password`} value={state.data.password ?? ""} />
-              </Field>
-              {canIssue && (
-                <div>
-                  <Button variant="secondary" icon={RefreshCw} disabled={isBusy} onClick={() => setConfirming("reissue")}>
-                    {t("settings.reviewAccess.reissue")}
-                  </Button>
-                </div>
-              )}
-            </>
+          {state.data.url ? (
+            <Field label={t("settings.reviewAccess.link")} htmlFor={`${id}-url`}>
+              <CopyInput id={`${id}-url`} value={state.data.url} disabled={!enabled} />
+            </Field>
+          ) : (
+            <StatusPill tone="warning">{t("settings.reviewAccess.noCabinetUrl")}</StatusPill>
+          )}
+          <Field label={t("settings.reviewAccess.login")} htmlFor={`${id}-login`}>
+            <CopyInput
+              id={`${id}-login`}
+              value={enabled ? (state.data.login ?? "") : ""}
+              placeholder={t("common.none")}
+              disabled={!enabled}
+            />
+          </Field>
+          <Field
+            label={t("settings.reviewAccess.password")}
+            htmlFor={`${id}-password`}
+            hint={
+              enabled && state.data.expires_at
+                ? t("settings.reviewAccess.expires", { date: formatDate(state.data.expires_at, i18n.language) })
+                : undefined
+            }
+          >
+            <CopyInput
+              id={`${id}-password`}
+              value={enabled ? (state.data.password ?? "") : ""}
+              placeholder={t("common.none")}
+              disabled={!enabled}
+            />
+          </Field>
+          {enabled && canIssue && (
+            <div>
+              <Button variant="secondary" icon={RefreshCw} disabled={isBusy} onClick={() => setConfirming("reissue")}>
+                {t("settings.reviewAccess.reissue")}
+              </Button>
+            </div>
           )}
         </SectionFields>
       )}
