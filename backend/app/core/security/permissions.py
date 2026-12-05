@@ -245,6 +245,10 @@ class Permission(UpperStrEnum):
     REFERRALS_POINTS_MANAGE = auto()
     REFERRALS_BONUS_DAYS_MANAGE = auto()
     REFERRALS_CODE_RESET = auto()
+    REFERRALS_INVITED_ATTACH = auto()
+    REFERRALS_INVITED_ATTACH_PREVIEW = auto()
+    REFERRALS_INVITED_DETACH = auto()
+    REFERRALS_INVITED_DETACH_PREVIEW = auto()
     LOYALTY_SETTINGS_VIEW = auto()
     LOYALTY_SETTINGS_MANAGE = auto()
     LOYALTY_SETTINGS_RESET = auto()
@@ -541,6 +545,10 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.REFERRALS_POINTS_MANAGE: PermissionMeta(resource="referrals", kind="write"),
     Permission.REFERRALS_BONUS_DAYS_MANAGE: PermissionMeta(resource="referrals", kind="write"),
     Permission.REFERRALS_CODE_RESET: PermissionMeta(resource="referrals", kind="write"),
+    Permission.REFERRALS_INVITED_ATTACH: PermissionMeta(resource="referrals", kind="write"),
+    Permission.REFERRALS_INVITED_ATTACH_PREVIEW: PermissionMeta(resource="referrals", kind="read"),
+    Permission.REFERRALS_INVITED_DETACH: PermissionMeta(resource="referrals", kind="write"),
+    Permission.REFERRALS_INVITED_DETACH_PREVIEW: PermissionMeta(resource="referrals", kind="read"),
     Permission.LOYALTY_SETTINGS_VIEW: PermissionMeta(resource="loyalty", kind="read"),
     Permission.LOYALTY_SETTINGS_MANAGE: PermissionMeta(resource="loyalty", kind="write"),
     Permission.LOYALTY_SETTINGS_RESET: PermissionMeta(resource="loyalty", kind="write"),
@@ -652,6 +660,9 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         # blocks customers in bulk
         Permission.BLACKLIST_SOURCE_ADD,
         Permission.BLACKLIST_SYNC,
+        # credits or takes back referral rewards
+        Permission.REFERRALS_INVITED_ATTACH,
+        Permission.REFERRALS_INVITED_DETACH,
         # irreversible for the customer
         Permission.USERS_DELETE,
         Permission.USERS_MERGE,

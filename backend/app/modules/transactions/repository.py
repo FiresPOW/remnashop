@@ -489,6 +489,14 @@ class TransactionRepository:
             .values(payment_method=method)
         )
 
+    async def list_paid_by_user(self, user_id: int) -> list[TransactionDto]:
+        rows = await self.session.scalars(
+            select(Transaction)
+            .where(Transaction.user_id == user_id, Transaction.status == TransactionStatus.PAID)
+            .order_by(Transaction.paid_at, Transaction.id)
+        )
+        return [self._to_dto(row) for row in rows]
+
     async def lock_status_by_idempotency_key(self, key: str) -> Optional[TransactionStatus]:
         # serializes with a refund's status write, so a reward can't land after it
         status: Optional[TransactionStatus] = await self.session.scalar(

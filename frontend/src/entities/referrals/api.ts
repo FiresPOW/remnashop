@@ -145,3 +145,24 @@ export function listInvitedUsers(
   params.set("page_size", String(filters.pageSize ?? REFERRALS_PAGE_SIZE));
   return apiGet<InvitedUserPage>(`/users/${userId}/referrals/invited?${params.toString()}`, signal);
 }
+
+export type AttachInvitedPreview = ApiSchema<"AttachInvitedUserPreviewResponse">;
+export type DetachInvitedPreview = ApiSchema<"DetachInvitedUserPreviewResponse">;
+
+export function getAttachInvitedPreview(userId: number, referredId: number, signal?: AbortSignal): Promise<AttachInvitedPreview> {
+  return apiGet<AttachInvitedPreview>(`/users/${userId}/referrals/invited/attach-preview?referred_id=${referredId}`, signal);
+}
+
+export function attachInvitedUser(userId: number, body: ApiSchema<"AttachInvitedUserRequest">): Promise<void> {
+  return apiPost<void, ApiSchema<"AttachInvitedUserRequest">>(`/users/${userId}/referrals/invited/actions/attach`, body);
+}
+
+export function getDetachInvitedPreview(userId: number, referredId: number, signal?: AbortSignal): Promise<DetachInvitedPreview> {
+  return apiGet<DetachInvitedPreview>(`/users/${userId}/referrals/invited/${referredId}/detach-preview`, signal);
+}
+
+export function detachInvitedUser(userId: number, referredId: number, reverseRewards: boolean): Promise<void> {
+  return apiPost<void, ApiSchema<"DetachInvitedUserRequest">>(`/users/${userId}/referrals/invited/${referredId}/actions/detach`, {
+    reverse_rewards: reverseRewards,
+  });
+}
