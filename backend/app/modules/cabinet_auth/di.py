@@ -12,6 +12,7 @@ from app.modules.cabinet_auth.usecases import (
     IssueBotSignInLinkUseCase,
     RequestDeeplinkUseCase,
     RequestEmailCodeUseCase,
+    ReviewSignInUseCase,
     TelegramWebAppLoginUseCase,
     VerifyEmailCodeUseCase,
 )
@@ -26,6 +27,7 @@ class CabinetAuthProvider(Provider):
         CabinetOAuthAuthorizeUseCase,
         CabinetOAuthCallbackUseCase,
         RequestDeeplinkUseCase,
+        ReviewSignInUseCase,
         GetCabinetMethodsUseCase,
         RequestEmailCodeUseCase,
         TelegramWebAppLoginUseCase,

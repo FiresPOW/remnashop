@@ -17386,6 +17386,36 @@
         "title": "ReviewAccessResponse",
         "type": "object"
       },
+      "ReviewSignInRequest": {
+        "properties": {
+          "legal_locale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "login": {
+            "maxLength": 64,
+            "title": "Login",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "password"
+        ],
+        "title": "ReviewSignInRequest",
+        "type": "object"
+      },
       "RewardTypeCountResponse": {
         "properties": {
           "activations": {

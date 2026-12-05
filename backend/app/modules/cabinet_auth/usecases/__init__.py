@@ -5,6 +5,7 @@ from app.modules.cabinet_auth.usecases.get_cabinet_methods import GetCabinetMeth
 from app.modules.cabinet_auth.usecases.issue_bot_signin_link import IssueBotSignInLinkUseCase
 from app.modules.cabinet_auth.usecases.request_deeplink import RequestDeeplinkUseCase
 from app.modules.cabinet_auth.usecases.request_email_code import RequestEmailCodeUseCase
+from app.modules.cabinet_auth.usecases.review_sign_in import ReviewSignInUseCase
 from app.modules.cabinet_auth.usecases.telegram_webapp_login import TelegramWebAppLoginUseCase
 from app.modules.cabinet_auth.usecases.verify_email_code import VerifyEmailCodeUseCase
 
@@ -16,6 +17,7 @@ __all__ = [
     "IssueBotSignInLinkUseCase",
     "RequestDeeplinkUseCase",
     "RequestEmailCodeUseCase",
+    "ReviewSignInUseCase",
     "TelegramWebAppLoginUseCase",
     "VerifyEmailCodeUseCase",
 ]
