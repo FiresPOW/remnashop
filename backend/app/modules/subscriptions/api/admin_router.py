@@ -16,6 +16,7 @@ from app.modules.subscriptions.api.schemas import (
     DeviceListResponse,
     DeviceResponse,
     GrantSubscriptionRequest,
+    LinkPanelUserRequest,
     MissingSquadListResponse,
     MissingSquadResponse,
     PanelCandidateResponse,
@@ -39,6 +40,7 @@ from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
     ChangeSubscriptionPlanDto,
     GrantSubscriptionDto,
+    LinkPanelUserDto,
     ListSubscriptionsDto,
     LookupPanelUserDto,
     PushSubscriptionToPanelDto,
@@ -63,6 +65,7 @@ from app.modules.subscriptions.usecases import (
     GetSubscriptionUseCase,
     GetUserPanelCandidatesUseCase,
     GrantSubscriptionUseCase,
+    LinkPanelUserUseCase,
     ListMissingPanelSquadsUseCase,
     ListPanelSquadsUseCase,
     ListSubscriptionsUseCase,
@@ -320,6 +323,32 @@ async def lookup_panel_user(
 ) -> PanelCandidateResponse:
     return PanelCandidateResponse.model_validate(
         await use_case(actor, LookupPanelUserDto(user_id=user_id, query=query)),
+        from_attributes=True,
+    )
+
+
+@user_router.post(
+    "/{user_id:int}/actions/link-panel-user",
+    response_model=SubscriptionResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(400, 404, 409, 503),
+)
+@inject
+async def link_panel_user(
+    user_id: int,
+    body: LinkPanelUserRequest,
+    use_case: FromDishka[LinkPanelUserUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionResponse:
+    return SubscriptionResponse.model_validate(
+        await use_case(
+            actor,
+            LinkPanelUserDto(
+                user_id=user_id,
+                remnawave_user_id=body.remnawave_user_id,
+                respect_subscription_limit=body.respect_subscription_limit,
+            ),
+        ),
         from_attributes=True,
     )
 

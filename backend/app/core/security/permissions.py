@@ -173,6 +173,7 @@ class Permission(UpperStrEnum):
     SUBSCRIPTIONS_PANEL_MISSING_SQUADS_VIEW = auto()
     SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW = auto()
     SUBSCRIPTIONS_PANEL_USER_LOOKUP = auto()
+    SUBSCRIPTIONS_LINK_PANEL_USER = auto()
     ADDONS_VIEW = auto()
     ADDONS_DETAIL_VIEW = auto()
     ADDONS_CREATE = auto()
@@ -442,6 +443,9 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     ),
     Permission.SUBSCRIPTIONS_PANEL_USER_LOOKUP: PermissionMeta(
         resource="subscriptions", kind="read"
+    ),
+    Permission.SUBSCRIPTIONS_LINK_PANEL_USER: PermissionMeta(
+        resource="subscriptions", kind="write"
     ),
     Permission.SUBSCRIPTIONS_PANEL_SQUADS_VIEW: PermissionMeta(
         resource="subscriptions", kind="read"

@@ -617,6 +617,13 @@ class UserPanelCandidatesDto(BaseDto):
 
 
 @dataclass(frozen=True, kw_only=True)
+class LinkPanelUserDto:
+    user_id: int
+    remnawave_user_id: int
+    respect_subscription_limit: bool
+
+
+@dataclass(frozen=True, kw_only=True)
 class LookupPanelUserDto:
     user_id: int
     query: str

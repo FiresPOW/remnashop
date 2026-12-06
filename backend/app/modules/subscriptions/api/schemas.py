@@ -336,6 +336,11 @@ class PanelSyncPushRequest(BaseModel):
     squad_replacements: dict[UUID, Optional[UUID]] = Field(default_factory=dict)
 
 
+class LinkPanelUserRequest(BaseModel):
+    remnawave_user_id: int
+    respect_subscription_limit: bool = True
+
+
 class PushToPanelRequest(BaseModel):
     # a squad gone from the panel -> its replacement, null drops it
     squad_replacements: dict[UUID, Optional[UUID]] = Field(default_factory=dict)

@@ -8020,7 +8020,9 @@
           "OAUTH_STATE_INVALID",
           "OWNER_ALREADY_EXISTS",
           "PANEL_SYNC_RUNNING",
+          "PANEL_USER_ALREADY_LINKED",
           "PANEL_USER_NOT_FOUND",
+          "PANEL_USER_TOO_RECENT",
           "PASSKEYS_DISABLED",
           "PASSKEYS_NOT_CONFIGURED",
           "PASSKEY_CHALLENGE_EXPIRED",
@@ -10043,6 +10045,24 @@
           "state"
         ],
         "title": "LinkOAuthCallbackRequest",
+        "type": "object"
+      },
+      "LinkPanelUserRequest": {
+        "properties": {
+          "remnawave_user_id": {
+            "title": "Remnawave User Id",
+            "type": "integer"
+          },
+          "respect_subscription_limit": {
+            "default": true,
+            "title": "Respect Subscription Limit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "remnawave_user_id"
+        ],
+        "title": "LinkPanelUserRequest",
         "type": "object"
       },
       "LinkResultResponse": {
@@ -13053,6 +13073,7 @@
           "SUBSCRIPTIONS_PANEL_MISSING_SQUADS_VIEW",
           "SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW",
           "SUBSCRIPTIONS_PANEL_USER_LOOKUP",
+          "SUBSCRIPTIONS_LINK_PANEL_USER",
           "ADDONS_VIEW",
           "ADDONS_DETAIL_VIEW",
           "ADDONS_CREATE",

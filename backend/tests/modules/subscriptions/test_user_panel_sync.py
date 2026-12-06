@@ -1,16 +1,25 @@
+import asyncio
+import contextlib
 from datetime import timedelta
 from typing import Any
 
 import pytest
 from remnapy import RemnawaveSDK
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.core.db.models import Subscription, User
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, Role
+from app.core.enums import Locale, PlanType, Role
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import NotFoundError
+from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.core.security.permissions import TOKEN_GRANTABLE_PERMISSIONS, Permission
 from app.core.utils.time import datetime_now
+from app.modules.plans.dto import CreatePlanDto
 from app.modules.plans.repository import PlanRepository
 from app.modules.subscriptions.dto import (
+    CreateSubscriptionDto,
+    LinkPanelUserDto,
     LookupPanelUserDto,
     PanelCandidateState,
     PanelMatch,
@@ -18,13 +27,15 @@ from app.modules.subscriptions.dto import (
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import (
     GetUserPanelCandidatesUseCase,
+    LinkPanelUserUseCase,
     LookupPanelUserUseCase,
 )
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
+from tests.fakes.events import RecordingEventPublisher
 from tests.fakes.panel_squads import FixedPanelSquads
 from tests.fakes.remnawave import FakeUserStore, _user_payload, unused_sdk
-from tests.modules.subscriptions.factories import create_subscription
+from tests.modules.subscriptions.factories import create_subscription, make_eligibility
 
 OWNER = UserDto(login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 
@@ -80,9 +91,7 @@ async def test_candidates_match_by_telegram_id_and_email_once(
     customer = await user_repository.create(
         CreateUserDto(name="c", telegram_id=92_001, email="c92001@example.com")
     )
-    remnawave_store[92_001] = _panel_user(
-        92_001, telegramId=92_001, email="c92001@example.com"
-    )
+    remnawave_store[92_001] = _panel_user(92_001, telegramId=92_001, email="c92001@example.com")
 
     result = await _candidates(
         subscription_repository, user_repository, plan_repository, remnawave_sdk, uow
@@ -307,3 +316,263 @@ async def test_candidates_hide_staff_from_admin(
         await _candidates(
             subscription_repository, user_repository, plan_repository, remnawave_sdk, uow
         )(admin, staff.id)
+
+
+def _link(
+    session: AsyncSession, remnawave_sdk: RemnawaveSDK, publisher: RecordingEventPublisher
+) -> LinkPanelUserUseCase:
+    return LinkPanelUserUseCase(
+        SubscriptionRepository(session),
+        UserRepository(session),
+        PlanRepository(session),
+        remnawave_sdk,
+        make_eligibility(session),
+        publisher,
+        UnitOfWork(session),
+    )
+
+
+async def test_link_creates_a_subscription_on_the_tagged_plan(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+) -> None:
+    plan = await plan_repository.create(
+        CreatePlanDto(
+            public_code="link-pro",
+            name="Link Pro",
+            type=PlanType.BOTH,
+            traffic_limit=10,
+            device_limit=1,
+            tag="LINK_PRO",
+        )
+    )
+    customer = await user_repository.create(CreateUserDto(name="c", telegram_id=93_001))
+    remnawave_store[93_001] = _panel_user(93_001, tag="LINK_PRO", hwidDeviceLimit=4)
+    publisher = RecordingEventPublisher()
+
+    created = await _link(session, remnawave_sdk, publisher)(
+        OWNER,
+        LinkPanelUserDto(
+            user_id=customer.id, remnawave_user_id=93_001, respect_subscription_limit=True
+        ),
+    )
+
+    assert created.user_id == customer.id
+    assert created.remnawave_user_id == 93_001
+    assert created.plan_snapshot.plan_id == plan.id
+    assert created.device_limit == 4
+    [event] = publisher.events
+    assert event.event_type == "SubscriptionEditedEvent"
+    assert event.action == "link_panel_user"
+    assert event.subscription_id == created.id
+
+
+async def test_link_without_matching_contacts_is_allowed(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+) -> None:
+    customer = await user_repository.create(CreateUserDto(name="c", telegram_id=93_002))
+    remnawave_store[93_002] = _panel_user(93_002, telegramId=777_777)
+
+    created = await _link(session, remnawave_sdk, RecordingEventPublisher())(
+        OWNER,
+        LinkPanelUserDto(
+            user_id=customer.id, remnawave_user_id=93_002, respect_subscription_limit=True
+        ),
+    )
+
+    assert created.plan_snapshot.public_code == "imported"
+
+
+async def test_link_refuses_an_already_linked_panel_user(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+) -> None:
+    await create_subscription(
+        subscription_repository, user_repository, telegram_id=93_013, remnawave_user_id=93_003
+    )
+    customer = await user_repository.create(CreateUserDto(name="c", telegram_id=93_003))
+    remnawave_store[93_003] = _panel_user(93_003)
+
+    with pytest.raises(ConflictError) as caught:
+        await _link(session, remnawave_sdk, RecordingEventPublisher())(
+            OWNER,
+            LinkPanelUserDto(
+                user_id=customer.id, remnawave_user_id=93_003, respect_subscription_limit=True
+            ),
+        )
+
+    assert caught.value.code is ErrorCode.PANEL_USER_ALREADY_LINKED
+
+
+async def test_link_refuses_a_recent_panel_user(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+) -> None:
+    customer = await user_repository.create(CreateUserDto(name="c", telegram_id=93_004))
+    remnawave_store[93_004] = _panel_user(
+        93_004, createdAt=(datetime_now() - timedelta(minutes=5)).isoformat()
+    )
+
+    with pytest.raises(ConflictError) as caught:
+        await _link(session, remnawave_sdk, RecordingEventPublisher())(
+            OWNER,
+            LinkPanelUserDto(
+                user_id=customer.id, remnawave_user_id=93_004, respect_subscription_limit=True
+            ),
+        )
+
+    assert caught.value.code is ErrorCode.PANEL_USER_TOO_RECENT
+    assert await subscription_repository.find_by_remnawave_user_id(93_004) is None
+
+
+async def test_link_refuses_an_unknown_panel_user(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+) -> None:
+    customer = await user_repository.create(CreateUserDto(name="c", telegram_id=93_008))
+
+    with pytest.raises(NotFoundError) as caught:
+        await _link(session, remnawave_sdk, RecordingEventPublisher())(
+            OWNER,
+            LinkPanelUserDto(
+                user_id=customer.id, remnawave_user_id=93_008, respect_subscription_limit=True
+            ),
+        )
+
+    assert caught.value.code is ErrorCode.PANEL_USER_NOT_FOUND
+
+
+@pytest.mark.parametrize("respect_limit", [True, False])
+async def test_link_respects_the_subscription_cap_only_when_asked(
+    session: AsyncSession,
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    respect_limit: bool,
+) -> None:
+    # default cap is 3
+    first = await create_subscription(
+        subscription_repository, user_repository, telegram_id=93_005, remnawave_user_id=93_050
+    )
+    for remnawave_user_id in (93_051, 93_052):
+        await subscription_repository.create(
+            CreateSubscriptionDto(
+                user_id=first.user_id,
+                remnawave_user_id=remnawave_user_id,
+                status=first.status,
+                is_trial=False,
+                traffic_limit=first.traffic_limit,
+                device_limit=first.device_limit,
+                expire_at=first.expire_at,
+                url=f"https://example.com/sub/{remnawave_user_id}",
+                plan_snapshot=first.plan_snapshot,
+            )
+        )
+    remnawave_store[93_053] = _panel_user(93_053)
+    link = _link(session, remnawave_sdk, RecordingEventPublisher())
+    data = LinkPanelUserDto(
+        user_id=first.user_id, remnawave_user_id=93_053, respect_subscription_limit=respect_limit
+    )
+
+    if respect_limit:
+        with pytest.raises(ValidationError):
+            await link(OWNER, data)
+    else:
+        assert (await link(OWNER, data)).remnawave_user_id == 93_053
+
+
+async def test_link_refuses_an_unmanageable_target(
+    session: AsyncSession,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+) -> None:
+    admin = await user_repository.create(
+        CreateUserDto(name="admin", telegram_id=93_006, role=Role.ADMIN)
+    )
+    peer = await user_repository.create(
+        CreateUserDto(name="peer", telegram_id=93_007, role=Role.ADMIN)
+    )
+    remnawave_store[93_007] = _panel_user(93_007)
+
+    with pytest.raises(NotFoundError):
+        await _link(session, remnawave_sdk, RecordingEventPublisher())(
+            admin,
+            LinkPanelUserDto(
+                user_id=peer.id, remnawave_user_id=93_007, respect_subscription_limit=True
+            ),
+        )
+
+
+def test_panel_link_permissions_are_token_grantable() -> None:
+    assert Permission.SUBSCRIPTIONS_LINK_PANEL_USER in TOKEN_GRANTABLE_PERMISSIONS
+    assert Permission.SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW in TOKEN_GRANTABLE_PERMISSIONS
+    assert Permission.SUBSCRIPTIONS_PANEL_USER_LOOKUP in TOKEN_GRANTABLE_PERMISSIONS
+
+
+async def test_concurrent_links_create_one_subscription(
+    engine: AsyncEngine, remnawave_sdk: RemnawaveSDK, remnawave_store: FakeUserStore
+) -> None:
+    remnawave_store[93_100] = _panel_user(93_100)
+    telegram_ids = (93_101, 93_102)
+
+    async def one_link(conn: object, user_id: int) -> str:
+        session = AsyncSession(bind=conn, expire_on_commit=False)  # type: ignore[arg-type]
+        try:
+            await _link(session, remnawave_sdk, RecordingEventPublisher())(
+                OWNER,
+                LinkPanelUserDto(
+                    user_id=user_id, remnawave_user_id=93_100, respect_subscription_limit=False
+                ),
+            )
+            return "ok"
+        except ConflictError as error:
+            assert error.code is ErrorCode.PANEL_USER_ALREADY_LINKED
+            return "conflict"
+        finally:
+            await session.close()
+
+    try:
+        async with contextlib.AsyncExitStack() as stack:
+            conns = [await stack.enter_async_context(engine.connect()) for _ in range(3)]
+            setup = AsyncSession(bind=conns[0], expire_on_commit=False)
+            customers = [
+                await UserRepository(setup).create(CreateUserDto(name="race", telegram_id=tg))
+                for tg in telegram_ids
+            ]
+            await setup.commit()
+            await setup.close()
+
+            results = await asyncio.gather(
+                *(one_link(conns[i + 1], customer.id) for i, customer in enumerate(customers))
+            )
+
+            assert sorted(results) == ["conflict", "ok"]
+            check = AsyncSession(bind=conns[0])
+            rows = (
+                await check.execute(
+                    select(Subscription.id).where(Subscription.remnawave_user_id == 93_100)
+                )
+            ).all()
+            assert len(rows) == 1
+            await check.close()
+    finally:
+        async with engine.begin() as cleanup:
+            await cleanup.execute(
+                delete(Subscription).where(Subscription.remnawave_user_id == 93_100)
+            )
+            await cleanup.execute(delete(User).where(User.telegram_id.in_(telegram_ids)))
