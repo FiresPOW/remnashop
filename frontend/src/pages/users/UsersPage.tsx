@@ -49,7 +49,7 @@ const KPIS: Kpi[] = ["all", "subscribed", "churned", "blocked"];
 const FILTER_DEBOUNCE_MS = 200;
 
 const ROW_GRID_CLASSNAME =
-  "grid grid-cols-[32px_minmax(0,1fr)_100px_90px_130px_130px_32px] items-center gap-3";
+  "grid grid-cols-[32px_minmax(0,1fr)_100px_110px_130px_130px_32px] items-center gap-3";
 
 const YES_DOT = dotIcon("bg-success");
 const NO_DOT = dotIcon("bg-muted-foreground");
