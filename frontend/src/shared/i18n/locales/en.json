@@ -1362,7 +1362,8 @@
         "saved": "Saved.",
         "error": "Failed to change the loyalty program.",
         "loadError": "Failed to load the loyalty data."
-      }
+      },
+      "lastSeen": "Last active"
     },
     "kpi": {
       "all": "Total",
@@ -1377,7 +1378,8 @@
       "user": "User",
       "channels": "Channels",
       "subscriptions": "Subscriptions",
-      "registered": "Registered"
+      "registered": "Registered",
+      "lastSeen": "Activity"
     },
     "status": {
       "blocked": "Blocked"
@@ -1492,6 +1494,10 @@
         "RECURRING_CONSENT": "Auto-renewal turned on"
       },
       "order": "Order #{{id}}"
+    },
+    "lastSeenChannel": {
+      "BOT": "Bot",
+      "CABINET": "Cabinet"
     }
   },
   "announcements": {

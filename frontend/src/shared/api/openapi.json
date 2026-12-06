@@ -989,6 +989,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -1109,6 +1131,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "permission_grants",
@@ -1254,6 +1278,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -1374,6 +1420,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "permission_grants",
@@ -23168,6 +23216,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limited_subscriptions": {
             "title": "Limited Subscriptions",
             "type": "integer"
@@ -23271,6 +23341,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "active_subscriptions",
@@ -23562,6 +23634,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -23661,6 +23755,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at"
         ],
@@ -23674,7 +23770,8 @@
           "discount",
           "name",
           "channels",
-          "subscriptions"
+          "subscriptions",
+          "last_seen"
         ],
         "title": "UserSort",
         "type": "string"

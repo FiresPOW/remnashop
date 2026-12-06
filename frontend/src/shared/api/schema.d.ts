@@ -318,6 +318,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Login */
             login: string | null;
             /** Loyalty Discount */
@@ -392,6 +395,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Login */
             login: string | null;
             /** Loyalty Discount */
@@ -6808,6 +6814,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Limited Subscriptions */
             limited_subscriptions: number;
             /** Login */
@@ -6930,6 +6939,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Login */
             login: string | null;
             /** Loyalty Discount */
@@ -6960,7 +6972,7 @@ export interface components {
          * UserSort
          * @enum {string}
          */
-        UserSort: "created_at" | "points" | "discount" | "name" | "channels" | "subscriptions";
+        UserSort: "created_at" | "points" | "discount" | "name" | "channels" | "subscriptions" | "last_seen";
         /** VerifyEmailCodeRequest */
         VerifyEmailCodeRequest: {
             /** Code */
