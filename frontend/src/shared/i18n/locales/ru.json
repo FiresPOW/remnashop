@@ -38,6 +38,13 @@
     "urlPlaceholder": "https://"
   },
   "errors": {
+    "pageCrashEyebrow": "Сбой страницы",
+    "crashEyebrow": "Сбой интерфейса",
+    "serverErrorEyebrow": "Сбой сервера",
+    "serverUnreachableEyebrow": "Нет соединения",
+    "back": "Назад",
+    "notFoundSections": "Разделы",
+    "notFoundEyebrow": "Ошибка 404",
     "notFoundTitle": "Страница не найдена",
     "notFoundDescription": "Такой страницы не существует или она была перемещена.",
     "notFoundButton": "На главную",
@@ -96,6 +103,7 @@
       "or": "или",
       "invalidCallback": "Некорректный ответ OAuth-провайдера.",
       "completingSignIn": "Завершаем вход…",
+      "completingSignInHint": "Проверяем ответ провайдера — это займёт пару секунд.",
       "passkeySignIn": "Войти с помощью Passkey",
       "passkeyShort": "Passkey",
       "passkeyCancelled": "Вход через Passkey отменён.",

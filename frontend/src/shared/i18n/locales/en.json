@@ -38,6 +38,13 @@
     "urlPlaceholder": "https://"
   },
   "errors": {
+    "pageCrashEyebrow": "Page failure",
+    "crashEyebrow": "Interface failure",
+    "serverErrorEyebrow": "Server failure",
+    "serverUnreachableEyebrow": "No connection",
+    "back": "Back",
+    "notFoundSections": "Sections",
+    "notFoundEyebrow": "Error 404",
     "notFoundTitle": "Page not found",
     "notFoundDescription": "The page you’re looking for doesn’t exist or was moved.",
     "notFoundButton": "Go home",
@@ -96,6 +103,7 @@
       "or": "or",
       "invalidCallback": "Invalid OAuth callback.",
       "completingSignIn": "Completing sign-in…",
+      "completingSignInHint": "Checking the provider’s answer — this takes a couple of seconds.",
       "passkeySignIn": "Sign in with a passkey",
       "passkeyShort": "Passkey",
       "passkeyCancelled": "Passkey sign-in was canceled.",
