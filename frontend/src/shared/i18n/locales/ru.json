@@ -958,6 +958,7 @@
       "PasswordChangedEvent": "Пароль изменён",
       "SecuritySettingsChangedEvent": "Настройки безопасности изменены",
       "BackupChangedEvent": "Настройки резервного копирования изменены",
+      "BlacklistSettingsChangedEvent": "Настройки чёрного списка изменены",
       "BlacklistSourceChangedEvent": "Источник чёрного списка изменён",
       "TranslationChangedEvent": "Переводы изменены",
       "GatewayTestPaymentCreatedEvent": "Тестовый платёж создан",
@@ -1053,6 +1054,11 @@
         "upload": "Баннер загружен",
         "delete": "Баннер удалён",
         "reset": "Баннер сброшен"
+      },
+      "BlacklistSettingsChangedEvent": {
+        "NONE": "Подписки заблокированных: оставлять",
+        "DISABLE": "Подписки заблокированных: отключать",
+        "DELETE": "Подписки заблокированных: удалять"
       },
       "BlacklistSourceChangedEvent": {
         "create": "Источник чёрного списка добавлен",
@@ -2746,6 +2752,8 @@
     "BLACKLIST_SOURCE_UPDATE": "Изменение источников чёрного списка",
     "BLACKLIST_SYNC": "Синхронизация источников чёрного списка",
     "BLACKLIST_MATCHES_VIEW": "Просмотр пользователей из чёрного списка",
+    "BLACKLIST_SETTINGS_VIEW": "Просмотр настроек чёрного списка",
+    "BLACKLIST_SETTINGS_UPDATE": "Выбор действия с подписками заблокированных",
     "USERS_BLOCK": "Блокировка пользователей",
     "USERS_BOT_MENU_RESET": "Сброс меню бота у клиента",
     "USERS_EMAIL_UNDELIVERABLE_CLEAR": "Снятие отметки о недоставке почты",
@@ -3017,6 +3025,21 @@
     }
   },
   "blacklist": {
+    "subscriptions": {
+      "label": "Подписки",
+      "hints": {
+        "NONE": "Подписки новых заблокированных продолжают работать",
+        "DISABLE": "Новым заблокированным подписки отключаются, при разблокировке не включаются",
+        "DELETE": "Новым заблокированным подписки удаляются вместе с пользователем в панели"
+      },
+      "NONE": "Оставлять",
+      "DISABLE": "Отключать",
+      "DELETE": "Удалять",
+      "saveError": "Не удалось сохранить настройку.",
+      "deleteConfirmTitle": "Удалять подписки?",
+      "deleteConfirm": "Каждый новый заблокированный клиент лишится подписок насовсем, в панели тоже. Отменить это нельзя.",
+      "deleteConfirmButton": "Удалять подписки"
+    },
     "manual": {
       "title": "Ручные записи",
       "description": "Telegram ID и email, заблокированные вручную",

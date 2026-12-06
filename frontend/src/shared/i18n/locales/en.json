@@ -886,6 +886,7 @@
       "PasswordChangedEvent": "Password changed",
       "SecuritySettingsChangedEvent": "Security settings changed",
       "BackupChangedEvent": "Backup settings changed",
+      "BlacklistSettingsChangedEvent": "Blacklist settings changed",
       "BlacklistSourceChangedEvent": "Blacklist source changed",
       "TranslationChangedEvent": "Translations changed",
       "GatewayTestPaymentCreatedEvent": "Test payment created",
@@ -979,6 +980,11 @@
         "upload": "Banner uploaded",
         "delete": "Banner deleted",
         "reset": "Banner reset"
+      },
+      "BlacklistSettingsChangedEvent": {
+        "NONE": "Blocked customers' subscriptions: keep",
+        "DISABLE": "Blocked customers' subscriptions: disable",
+        "DELETE": "Blocked customers' subscriptions: delete"
       },
       "BlacklistSourceChangedEvent": {
         "create": "Blacklist source added",
@@ -2658,6 +2664,8 @@
     "BLACKLIST_SOURCE_UPDATE": "Edit blacklist sources",
     "BLACKLIST_SYNC": "Sync blacklist sources",
     "BLACKLIST_MATCHES_VIEW": "View users matched by the blacklist",
+    "BLACKLIST_SETTINGS_VIEW": "View the blacklist settings",
+    "BLACKLIST_SETTINGS_UPDATE": "Choose what happens to blocked customers' subscriptions",
     "USERS_BLOCK": "Block users",
     "USERS_BOT_MENU_RESET": "Reset a customer’s bot menu",
     "USERS_EMAIL_UNDELIVERABLE_CLEAR": "Clear the undeliverable email mark",
@@ -2923,6 +2931,21 @@
     }
   },
   "blacklist": {
+    "subscriptions": {
+      "label": "Subscriptions",
+      "hints": {
+        "NONE": "Newly blocked customers keep their subscriptions",
+        "DISABLE": "Newly blocked customers' subscriptions are disabled and stay off after unblocking",
+        "DELETE": "Newly blocked customers' subscriptions are deleted along with their panel users"
+      },
+      "NONE": "Keep",
+      "DISABLE": "Disable",
+      "DELETE": "Delete",
+      "saveError": "Failed to save the setting.",
+      "deleteConfirmTitle": "Delete subscriptions?",
+      "deleteConfirm": "Every newly blocked customer will lose their subscriptions for good, in the panel too. This can't be undone.",
+      "deleteConfirmButton": "Delete subscriptions"
+    },
     "manual": {
       "title": "Manual entries",
       "description": "Telegram IDs and emails blocked by hand",

@@ -214,6 +214,12 @@ class AccessMode(UpperStrEnum):
     RESTRICTED = auto()
 
 
+class BlacklistSubscriptionAction(UpperStrEnum):
+    NONE = auto()
+    DISABLE = auto()
+    DELETE = auto()
+
+
 class CaptchaProvider(UpperStrEnum):
     TURNSTILE = auto()
     HCAPTCHA = auto()

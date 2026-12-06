@@ -7,6 +7,9 @@ from app.modules.subscriptions.usecases.admin_list_devices import AdminListDevic
 from app.modules.subscriptions.usecases.admin_reissue_subscription import (
     AdminReissueSubscriptionUseCase,
 )
+from app.modules.subscriptions.usecases.apply_blacklist_subscription_action import (
+    ApplyBlacklistSubscriptionActionUseCase,
+)
 from app.modules.subscriptions.usecases.apply_channel_membership import (
     ApplyChannelMembershipUseCase,
 )
@@ -99,6 +102,7 @@ __all__ = [
     "AdminDeleteDeviceUseCase",
     "AdminListDevicesUseCase",
     "AdminReissueSubscriptionUseCase",
+    "ApplyBlacklistSubscriptionActionUseCase",
     "ApplyChannelMembershipUseCase",
     "ChangeSubscriptionPlanUseCase",
     "DeleteAllDevicesUseCase",
