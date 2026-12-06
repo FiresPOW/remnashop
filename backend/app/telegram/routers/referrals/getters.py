@@ -121,8 +121,6 @@ async def referrals_getter(
         if stats.referral_code and config.cabinet.url
         else ""
     )
-    data["copy_text"] = label_with_icon(runner, "btn-referrals.copy")
-    data["copy_cabinet_text"] = label_with_icon(runner, "btn-referrals.copy-cabinet")
     # referral_url reaches the text through resolve_variable_kwargs
     data["window_text"] = render_window_text(
         runner,
