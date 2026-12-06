@@ -2427,7 +2427,7 @@
         "testSent": "Test notification sent.",
         "iosInstall": "Add the dashboard to the Home Screen to get push on iPhone",
         "unsupported": "This browser doesn’t support push",
-        "notConfigured": "Unavailable",
+        "notConfigured": "Not configured",
         "notConfiguredError": "Push notifications aren’t set up.",
         "denied": "Notifications are blocked in the browser settings.",
         "failed": "Failed to turn on push."
