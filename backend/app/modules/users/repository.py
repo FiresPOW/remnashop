@@ -323,6 +323,14 @@ class UserRepository:
         await self.session.flush()
         return cast(CursorResult, result).rowcount == 1
 
+    async def count_trial_spent(self, user_ids: list[int]) -> int:
+        if not user_ids:
+            return 0
+        stmt = select(func.count()).where(
+            in_ids(User.id, user_ids), User.is_trial_available.is_(False)
+        )
+        return await self.session.scalar(stmt) or 0
+
     async def spend_purchase_discount(self, user_id: int, percent: int) -> bool:
         # Atomic claim, like spend_trial: of two checkouts quoted against the
         # same one-shot discount only one sees rowcount 1.
