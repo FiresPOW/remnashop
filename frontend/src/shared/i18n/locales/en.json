@@ -1698,7 +1698,6 @@
     "grace": {
       "title": "Grace period",
       "description": "Temporary access for a customer whose subscription has just ended",
-      "enabledLabel": "Enable the grace period",
       "enabledHint": "When a subscription ends, the customer keeps access with the limits below instead of losing it at once.",
       "trafficLabel": "Traffic limit",
       "unit": {
@@ -1709,17 +1708,24 @@
       "internalSquadsHint": "Leave empty to keep the subscription’s own squads.",
       "externalSquadHint": "“None” keeps the subscription’s own external squad.",
       "tagHint": "Leave empty to keep the subscription’s tag. Capital Latin letters, digits and “_”.",
-      "durationUnlimited": "No end"
+      "durationUnlimited": "No end",
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      }
     },
     "expiryDisable": {
       "title": "Switching off expired subscriptions",
       "description": "Cuts access off completely when a subscription stays unrenewed",
-      "enabledLabel": "Switch off expired subscriptions",
       "enabledHint": "The given number of days after a subscription ends (after the grace period, if there was one), the customer’s panel profile is disabled. The panel may still give an expired profile limited access; a disabled one gets nothing. The link and devices stay: a renewal or plan change turns the profile back on.\n\nTo the customer the subscription stays expired, with a renew button. A renewal doesn’t turn on a subscription an admin disabled. A subscription the rule switched off and an admin turned back on is left alone until it expires again.",
       "afterDaysLabel": "Switch off after",
       "afterDaysHint": "Counted from the subscription’s end, or from the grace period’s end if there was one.",
       "warnDaysLabel": "Warn the customer before",
-      "warnDaysHint": "The customer gets a Telegram or email message with the date and a renew button. 0 means no warning. Subscriptions already past their switch-off date when the rule is turned on get no warning: they are switched off at once."
+      "warnDaysHint": "The customer gets a Telegram or email message with the date and a renew button. 0 means no warning. Subscriptions already past their switch-off date when the rule is turned on get no warning: they are switched off at once.",
+      "status": {
+        "enabled": "Enabled",
+        "disabled": "Disabled"
+      }
     },
     "shop": {
       "title": "Subscriptions and limits",
@@ -2050,7 +2056,12 @@
       "reissueMessage": "A new login and password will be generated. The current ones will stop working and the reviewer’s active sessions will be ended.",
       "revokeTitle": "Disable review access?",
       "revokeMessage": "The login and password will stop working and the reviewer’s active sessions will be ended.",
-      "revokeAction": "Disable"
+      "revokeAction": "Disable",
+      "issueAction": "Issue",
+      "status": {
+        "issued": "Issued",
+        "notIssued": "Not issued"
+      }
     },
     "cabinetAuth": {
       "title": "Cabinet sign-in",
@@ -2994,12 +3005,10 @@
       "FAILED": "Failed"
     },
     "schedule": {
-      "title": "Scheduled backups",
-      "description": "Backup schedule and retention",
+      "title": "Backups",
+      "description": "Schedule, retention and one-off copies",
       "badgeOn": "Enabled",
       "badgeOff": "Disabled",
-      "enabledLabel": "Back up on a schedule",
-      "enabledHint": "The database is backed up on schedule. Files are also backed up when selected for S3.",
       "intervalLabel": "Interval, h",
       "preset": "{{hours}}h",
       "maxFilesLabel": "Copies to keep",
@@ -3012,12 +3021,13 @@
       "resetError": "Failed to reset settings.",
       "intervalHint": "The new interval counts from the last successful backup.",
       "saved": "Settings saved.",
-      "error": "Failed to save settings."
+      "error": "Failed to save settings.",
+      "lastBackupSize": "Size",
+      "lastBackupSizeHint": "of the last backup"
     },
     "s3": {
       "title": "S3 storage",
       "description": "Backups in external storage and restores from them",
-      "enabled": "Upload backups to S3",
       "addressingStyle": "Addressing style",
       "addressingStyleHint": "Cloud providers usually use virtual-hosted, a self-hosted server (MinIO, RustFS and the like) uses path",
       "virtual": "Virtual-hosted",
@@ -3062,15 +3072,14 @@
       }
     },
     "manual": {
-      "title": "Manual run",
-      "description": "One-off backup outside the schedule",
       "runNow": "Run now",
       "runHint": "At most one backup of each kind runs at a time.",
       "runStarted": "Backup started.",
       "runError": "Failed to start the backup.",
       "statCompleted": "Copies",
       "statSize": "Size",
-      "statFailed": "Failures"
+      "statFailed": "Failed",
+      "statFailedHint": "in 30 days"
     },
     "runs": {
       "title": "Backup history",
@@ -3500,7 +3509,6 @@
     },
     "title": "Referrals",
     "settings": {
-      "enabledLabel": "Invites and rewards",
       "maxLevelLabel": "Levels in the chain",
       "accrualLabel": "When to reward",
       "accrual": {
@@ -4636,7 +4644,9 @@
         "typeScale": "The type scale: every text size in the app is one of these steps. text-sm/text-xs set their own line height, so inside a leading-* block they override it.",
         "typeExceptions": "The only arbitrary sizes left, each with its reason.",
         "followHeightNodes": "Nodes take the online card’s height; a long list scrolls inside. Stacked on a narrow screen, each card grows.",
-        "followHeightApps": "Client apps take the recent payments’ height; a long list scrolls inside. Stacked on a narrow screen, each card grows."
+        "followHeightApps": "Client apps take the recent payments’ height; a long list scrolls inside. Stacked on a narrow screen, each card grows.",
+        "statusSwitch": "The whole card’s on/off in its header: the status and the switch as one capsule; changes the draft, Save stores it.",
+        "actionMenuHeader": "Action menu in a card’s header: 36px glass, like the buttons and the icon beside it."
       },
       "s": {
         "openCarousel": "Open carousel",
@@ -4765,7 +4775,9 @@
           "avatar": "Avatar initials — 18px, sized to the 56px circle",
           "recap": "RecapCard — rendered to a shared image, its own layout"
         },
-        "backupFile": "DATABASE backup"
+        "backupFile": "DATABASE backup",
+        "featureOn": "Enabled",
+        "featureOff": "Disabled"
       },
       "sections": {
         "typography": {
@@ -5209,7 +5221,6 @@
     "settings": {
       "title": "Loyalty program",
       "description": "Automatic discount for the purchase total",
-      "enabledLabel": "Enable the loyalty program",
       "status": {
         "enabled": "Enabled",
         "disabled": "Disabled"

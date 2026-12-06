@@ -15,7 +15,6 @@ import { Field } from "@shared/ui/glass/Field";
 import { CopyInput } from "@shared/ui/glass/Input";
 import { Section, SectionFields } from "@shared/ui/glass/Section";
 import { StatusPill } from "@shared/ui/glass/StatusPill";
-import { Switch } from "@shared/ui/glass/Switch";
 import { Spinner } from "@shared/ui/Spinner";
 
 type Confirming = "reissue" | "revoke" | null;
@@ -59,10 +58,30 @@ export function ReviewAccessSection() {
     }
   };
 
-  const toggle = (next: boolean) => {
-    if (next) void issue();
-    else setConfirming("revoke");
-  };
+  const actions =
+    state.kind === "ready" &&
+    (enabled ? canIssue || canRevoke : canIssue) && (
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {enabled ? (
+          <>
+            {canIssue && (
+              <Button variant="glass" icon={RefreshCw} disabled={isBusy} onClick={() => setConfirming("reissue")}>
+                {t("settings.reviewAccess.reissue")}
+              </Button>
+            )}
+            {canRevoke && (
+              <Button variant="glassDanger" disabled={isBusy} onClick={() => setConfirming("revoke")}>
+                {t("settings.reviewAccess.revokeAction")}
+              </Button>
+            )}
+          </>
+        ) : (
+          <Button variant="glassAccent" isLoading={isBusy} onClick={() => void issue()}>
+            {t("settings.reviewAccess.issueAction")}
+          </Button>
+        )}
+      </div>
+    );
 
   return (
     <Section
@@ -71,9 +90,12 @@ export function ReviewAccessSection() {
       description={t("settings.reviewAccess.description")}
       aside={
         state.kind === "ready" && (
-          <Switch checked={enabled} disabled={isBusy || (enabled ? !canRevoke : !canIssue)} onChange={toggle} />
+          <StatusPill tone={enabled ? "success" : "warning"}>
+            {t(enabled ? "settings.reviewAccess.status.issued" : "settings.reviewAccess.status.notIssued")}
+          </StatusPill>
         )
       }
+      footer={actions}
     >
       {state.kind === "loading" && <Spinner size="card" />}
       {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
@@ -110,13 +132,6 @@ export function ReviewAccessSection() {
               disabled={!enabled}
             />
           </Field>
-          {enabled && canIssue && (
-            <div>
-              <Button variant="secondary" icon={RefreshCw} disabled={isBusy} onClick={() => setConfirming("reissue")}>
-                {t("settings.reviewAccess.reissue")}
-              </Button>
-            </div>
-          )}
         </SectionFields>
       )}
 

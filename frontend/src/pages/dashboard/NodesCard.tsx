@@ -87,6 +87,7 @@ export function NodesCard({ state }: { state: AsyncState<NodesOverview | null> }
       description={t("dashboard.nodes.description")}
       aside={
         <SegmentedPills
+          compact
           value={view}
           onChange={setView}
           options={[
