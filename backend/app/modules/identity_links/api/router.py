@@ -203,7 +203,7 @@ async def request_telegram_link(
     dependencies=[
         Depends(rate_limit(key="cabinet_link_telegram_check", limit=60, window_seconds=TIME_1M))
     ],
-    responses=error_responses(400, 403, 409),
+    responses=error_responses(400, 403, 404, 409),
 )
 @inject
 async def check_telegram_link(
