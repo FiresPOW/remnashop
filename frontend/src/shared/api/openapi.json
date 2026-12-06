@@ -1912,6 +1912,10 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_enabled": {
+            "title": "Snow Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1920,6 +1924,7 @@
           "shader_base",
           "shader_tones",
           "shader_enabled",
+          "snow_enabled",
           "has_logo",
           "has_favicon",
           "has_app_icon"
@@ -21051,6 +21056,17 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow Enabled"
           }
         },
         "title": "UpdateAppearanceRequest",

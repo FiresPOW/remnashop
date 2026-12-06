@@ -260,6 +260,7 @@ class AppearanceResponse(ResponseModel):
     shader_base: Optional[str] = None
     shader_tones: Optional[list[Optional[str]]] = None
     shader_enabled: bool
+    snow_enabled: bool
     has_logo: bool
     has_favicon: bool
     has_app_icon: bool
@@ -274,6 +275,7 @@ class UpdateAppearanceRequest(BaseModel):
         Field(default=None, min_length=3, max_length=3)
     )
     shader_enabled: Optional[bool] = None
+    snow_enabled: Optional[bool] = None
 
 
 class AccessSettingsResponse(ResponseModel):

@@ -535,6 +535,7 @@ async def update_appearance_settings(
             shader_base=payload.shader_base,
             shader_tones=payload.shader_tones,
             shader_enabled=payload.shader_enabled,
+            snow_enabled=payload.snow_enabled,
         ),
     )
     return AppearanceResponse.model_validate(settings, from_attributes=True)
