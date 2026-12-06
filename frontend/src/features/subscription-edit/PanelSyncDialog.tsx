@@ -162,7 +162,7 @@ function PanelSyncBody({ subscription, onApplied }: Omit<PanelSyncDialogProps, "
 }
 
 /** The fields that differ: Remnashop's value beside Remnawave's, squads marked by where they are. */
-function PanelDiffTable({ diff, replacements }: { diff: SubscriptionPanelDiff; replacements: ReactNode }) {
+export function PanelDiffTable({ diff, replacements }: { diff: SubscriptionPanelDiff; replacements: ReactNode }) {
   const { t, i18n } = useTranslation();
   // a squad the panel doesn't name is shown whole, so it can be looked up
   const squadName = useSquadName((uuid) => uuid);

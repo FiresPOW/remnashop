@@ -5792,5 +5792,55 @@
     "leaveConfirmTitle": "Leave without saving?",
     "leaveConfirmText": "Unsaved changes to this guide will be lost.",
     "leaveConfirmButton": "Leave"
+  },
+  "userPanelSync": {
+    "title": "Sync with the panel",
+    "subscriptions": "Subscriptions in the shop",
+    "noSubscriptions": "The customer has no subscriptions.",
+    "candidates": "Found in the panel",
+    "noCandidates": "No other panel users share this customer’s Telegram ID or email.",
+    "inSync": "Matches the panel",
+    "missingInPanel": "No user in the panel",
+    "squadsGone": "It has squads the panel no longer has: choose replacements in the subscription.",
+    "openSubscription": "Open subscription",
+    "choice": {
+      "keep": "Leave",
+      "pull": "From the panel",
+      "push": "To the panel",
+      "recreate": "Recreate in the panel"
+    },
+    "chosen": {
+      "pull": "Will take the panel’s data",
+      "push": "Will send to the panel"
+    },
+    "match": {
+      "TELEGRAM_ID": "Telegram ID",
+      "EMAIL": "Email",
+      "MANUAL": "Found by search"
+    },
+    "state": {
+      "RECENT": "Created less than an hour ago, a purchase may be in progress",
+      "LINKED_ELSEWHERE": "Linked to customer #{{id}}"
+    },
+    "until": "until {{date}}",
+    "plan": "plan “{{name}}”",
+    "respectLimit": "Respect the subscription limit",
+    "respectLimitHint": "A panel user is not linked if the customer already has the maximum of active subscriptions.",
+    "lookup": {
+      "title": "Find in the panel",
+      "placeholder": "Username, ID or short UUID",
+      "submit": "Find",
+      "alreadyListed": "This panel user is already in the list.",
+      "error": "Failed to find the panel user."
+    },
+    "outcome": {
+      "pending": "Applying",
+      "done": "Done"
+    },
+    "apply": "Apply",
+    "applied": "Changes applied.",
+    "appliedWithErrors_one": "Applied with {{count}} error: see the marked row.",
+    "appliedWithErrors_other": "Applied with {{count}} errors: see the marked rows.",
+    "error": "Failed to apply."
   }
 }
