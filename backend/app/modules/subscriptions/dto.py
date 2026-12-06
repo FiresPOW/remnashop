@@ -668,6 +668,11 @@ class AdminDeleteDeviceDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ApplyBlacklistSubscriptionActionDto:
+    user_ids: list[int]
+
+
+@dataclass(frozen=True, kw_only=True)
 class SetSubscriptionEnabledDto:
     subscription_id: int
     enabled: bool

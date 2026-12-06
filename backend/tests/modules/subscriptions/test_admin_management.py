@@ -15,7 +15,15 @@ from app.core.db.models import EventOutboxEntry
 from app.core.db.models.subscription import Subscription
 from app.core.db.models.user import User
 from app.core.db.uow import UnitOfWork
-from app.core.enums import AddOnType, CreditSegmentKind, Locale, PlanType, Role, SubscriptionStatus
+from app.core.enums import (
+    AddOnType,
+    BlacklistSubscriptionAction,
+    CreditSegmentKind,
+    Locale,
+    PlanType,
+    Role,
+    SubscriptionStatus,
+)
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import (
     NotFoundError,
@@ -26,6 +34,8 @@ from app.core.exceptions import (
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.utils.time import datetime_now
+from app.modules.blacklist.dto import UpdateBlacklistSettingsDto
+from app.modules.blacklist.repository import BlacklistRepository
 from app.modules.plans.addon_repository import AddOnRepository
 from app.modules.plans.dto import (
     CreateAddOnDto,
@@ -41,6 +51,7 @@ from app.modules.subscriptions.credit_segment_repository import CreditSegmentRep
 from app.modules.subscriptions.device_name_repository import DeviceNameRepository
 from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
+    ApplyBlacklistSubscriptionActionDto,
     ChangeSubscriptionPlanDto,
     ChannelMembershipDto,
     GrantSubscriptionDto,
@@ -62,6 +73,7 @@ from app.modules.subscriptions.usecases import (
     AdminDeleteDeviceUseCase,
     AdminListDevicesUseCase,
     AdminReissueSubscriptionUseCase,
+    ApplyBlacklistSubscriptionActionUseCase,
     ApplyChannelMembershipUseCase,
     ChangeSubscriptionPlanUseCase,
     DeleteSubscriptionUseCase,
@@ -1465,3 +1477,105 @@ async def test_a_plan_change_keeps_the_paid_status(
 
     assert changed.plan_snapshot.price_paid == Decimal(0)
     assert await _is_paid(subscription_repository, changed.user_id) == [paid]
+
+
+def _blacklist_action(
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> ApplyBlacklistSubscriptionActionUseCase:
+    session = subscription_repository.session
+    return ApplyBlacklistSubscriptionActionUseCase(
+        BlacklistRepository(session),
+        UserRepository(session),
+        subscription_repository,
+        _set_enabled(subscription_repository, remnawave_sdk, event_publisher, uow),
+        _delete_all(subscription_repository, remnawave_sdk, event_publisher, uow),
+        uow,
+    )
+
+
+async def _blacklisted(
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    telegram_id: int,
+    *,
+    action: BlacklistSubscriptionAction,
+) -> SubscriptionDto:
+    await BlacklistRepository(session).update_settings(
+        UpdateBlacklistSettingsDto(subscription_action=action)
+    )
+    granted = await _granted(
+        grant_use_case, user_repository, plan_repository, telegram_id, f"bl-{telegram_id}"
+    )
+    await session.execute(update(User).where(User.id == granted.user_id).values(is_blocked=True))
+    return granted
+
+
+@pytest.mark.parametrize(
+    ("action", "status", "in_panel"),
+    [
+        (BlacklistSubscriptionAction.NONE, SubscriptionStatus.ACTIVE, True),
+        (BlacklistSubscriptionAction.DISABLE, SubscriptionStatus.DISABLED, True),
+        (BlacklistSubscriptionAction.DELETE, SubscriptionStatus.DELETED, False),
+    ],
+)
+async def test_blacklist_action_applies_to_a_blocked_customers_subscriptions(
+    action: BlacklistSubscriptionAction,
+    status: SubscriptionStatus,
+    in_panel: bool,
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> None:
+    granted = await _blacklisted(
+        session, grant_use_case, user_repository, plan_repository, 9951, action=action
+    )
+    use_case = _blacklist_action(subscription_repository, remnawave_sdk, event_publisher, uow)
+
+    await use_case.system(ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id]))
+
+    row = await subscription_repository.get_by_id(granted.id)
+    assert row.status is status
+    assert (granted.remnawave_user_id in remnawave_store) is in_panel
+    # a retry finds nothing left to do
+    await use_case.system(ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id]))
+    assert (await subscription_repository.get_by_id(granted.id)).status is status
+
+
+async def test_blacklist_action_spares_a_customer_unblocked_since(
+    session: AsyncSession,
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> None:
+    granted = await _blacklisted(
+        session,
+        grant_use_case,
+        user_repository,
+        plan_repository,
+        9952,
+        action=BlacklistSubscriptionAction.DELETE,
+    )
+    await session.execute(update(User).where(User.id == granted.user_id).values(is_blocked=False))
+
+    await _blacklist_action(subscription_repository, remnawave_sdk, event_publisher, uow).system(
+        ApplyBlacklistSubscriptionActionDto(user_ids=[granted.user_id])
+    )
+
+    assert (await subscription_repository.get_by_id(granted.id)).status is SubscriptionStatus.ACTIVE
+    assert granted.remnawave_user_id in remnawave_store

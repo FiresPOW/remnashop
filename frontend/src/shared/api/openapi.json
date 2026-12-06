@@ -2699,6 +2699,18 @@
         "title": "BlacklistResponse",
         "type": "object"
       },
+      "BlacklistSettingsResponse": {
+        "properties": {
+          "subscription_action": {
+            "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+          }
+        },
+        "required": [
+          "subscription_action"
+        ],
+        "title": "BlacklistSettingsResponse",
+        "type": "object"
+      },
       "BlacklistSourceListResponse": {
         "properties": {
           "items": {
@@ -2784,6 +2796,15 @@
         ],
         "title": "BlacklistSourceResponse",
         "type": "object"
+      },
+      "BlacklistSubscriptionAction": {
+        "enum": [
+          "NONE",
+          "DISABLE",
+          "DELETE"
+        ],
+        "title": "BlacklistSubscriptionAction",
+        "type": "string"
       },
       "BonusDaysBalanceResponse": {
         "properties": {
@@ -12979,6 +13000,8 @@
           "BLACKLIST_SOURCE_UPDATE",
           "BLACKLIST_SYNC",
           "BLACKLIST_MATCHES_VIEW",
+          "BLACKLIST_SETTINGS_VIEW",
+          "BLACKLIST_SETTINGS_UPDATE",
           "USERS_BLOCK",
           "USERS_EMAIL_UNDELIVERABLE_CLEAR",
           "USERS_BOT_MENU_RESET",
@@ -21080,6 +21103,18 @@
           }
         },
         "title": "UpdateBackupSettingsRequest",
+        "type": "object"
+      },
+      "UpdateBlacklistSettingsRequest": {
+        "properties": {
+          "subscription_action": {
+            "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+          }
+        },
+        "required": [
+          "subscription_action"
+        ],
+        "title": "UpdateBlacklistSettingsRequest",
         "type": "object"
       },
       "UpdateBotCommandsRequest": {
