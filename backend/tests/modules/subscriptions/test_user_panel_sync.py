@@ -5,12 +5,14 @@ from typing import Any
 
 import pytest
 from remnapy import RemnawaveSDK
+from remnapy.models import UserResponseDto
+from remnapy.models.users import GetUsersStreamResponseDto
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from app.core.db.models import Subscription, User
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, PlanType, Role
+from app.core.enums import Locale, PlanType, Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
 from app.core.security.permissions import TOKEN_GRANTABLE_PERMISSIONS, Permission
@@ -24,6 +26,7 @@ from app.modules.subscriptions.dto import (
     PanelCandidateState,
     PanelMatch,
 )
+from app.modules.subscriptions.panel_sync import import_snapshot
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.subscriptions.usecases import (
     GetUserPanelCandidatesUseCase,
@@ -601,3 +604,73 @@ async def test_create_refuses_a_second_live_row_for_one_panel_user(
         )
 
     assert caught.value.code is ErrorCode.PANEL_USER_ALREADY_LINKED
+
+
+async def test_lookup_hides_a_panel_user_of_hidden_staff(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+) -> None:
+    admin = await user_repository.create(
+        CreateUserDto(name="admin", telegram_id=93_300, role=Role.ADMIN)
+    )
+    owner = await user_repository.create(
+        CreateUserDto(name="boss", telegram_id=93_301, role=Role.OWNER)
+    )
+    customer = await user_repository.create(CreateUserDto(name="c", telegram_id=93_302))
+    await subscription_repository.create(
+        CreateSubscriptionDto(
+            user_id=owner.id,
+            remnawave_user_id=93_301,
+            status=SubscriptionStatus.ACTIVE,
+            is_trial=False,
+            traffic_limit=0,
+            device_limit=0,
+            expire_at=datetime_now() + timedelta(days=30),
+            url="https://example.com/sub/boss",
+            plan_snapshot=import_snapshot(UserResponseDto.model_validate(_panel_user(93_301)), []),
+        )
+    )
+    remnawave_store[93_301] = _panel_user(93_301, telegramId=93_302)
+
+    with pytest.raises(NotFoundError) as caught:
+        await _lookup(
+            subscription_repository, user_repository, plan_repository, remnawave_sdk, uow
+        )(admin, LookupPanelUserDto(user_id=customer.id, query="panel_93301"))
+    assert caught.value.code is ErrorCode.PANEL_USER_NOT_FOUND
+
+    result = await _candidates(
+        subscription_repository, user_repository, plan_repository, remnawave_sdk, uow
+    )(admin, customer.id)
+    assert result.candidates == []
+
+
+async def test_candidates_drop_panel_users_matching_no_contact(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    uow: UnitOfWork,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    customer = await user_repository.create(CreateUserDto(name="c", telegram_id=93_400))
+    remnawave_store[93_400] = _panel_user(93_400, telegramId=93_400)
+    remnawave_store[93_401] = _panel_user(93_401, telegramId=1)
+
+    # a panel whose filter lets through more than the exact value
+    async def loose_stream(**_: Any) -> Any:
+        return GetUsersStreamResponseDto.model_validate(
+            {"users": list(remnawave_store.values()), "nextCursor": None, "hasMore": False}
+        )
+
+    monkeypatch.setattr(remnawave_sdk.users, "get_users_stream", loose_stream)
+
+    result = await _candidates(
+        subscription_repository, user_repository, plan_repository, remnawave_sdk, uow
+    )(OWNER, customer.id)
+
+    assert [c.remnawave_user_id for c in result.candidates] == [93_400]

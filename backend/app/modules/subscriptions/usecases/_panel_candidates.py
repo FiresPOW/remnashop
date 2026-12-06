@@ -5,13 +5,14 @@ from typing import Optional
 from remnapy import RemnawaveSDK
 from remnapy.models import UserResponseDto
 
+from app.core.actor import Actor
 from app.core.enums import SubscriptionStatus
 from app.modules.plans import PlanDto
 from app.modules.subscriptions.dto import PanelCandidateDto, PanelCandidateState, PanelMatch
 from app.modules.subscriptions.panel_config import panel_config
 from app.modules.subscriptions.panel_sync import import_snapshot, is_recent_panel_user
 from app.modules.subscriptions.repository import SubscriptionRepository
-from app.modules.users import UserDto
+from app.modules.users import UserDto, UserRepository, visible_user
 
 
 async def panel_users_where(
@@ -43,16 +44,23 @@ def contact_matches(user: UserResponseDto, customer: UserDto) -> list[PanelMatch
 
 async def panel_candidate(
     subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    actor: Actor,
     user: UserResponseDto,
     customer: UserDto,
     matched_by: list[PanelMatch],
     plans: Sequence[PlanDto],
     now: datetime,
-) -> PanelCandidateDto:
-    """A panel user as the per-customer sync shows it; call inside a unit of work."""
+) -> Optional[PanelCandidateDto]:
+    """A panel user as the per-customer sync shows it, None when it belongs to
+    staff the actor can't see; call inside a unit of work."""
     linked = await subscription_repository.find_by_remnawave_user_id(user.id)
     if linked is not None and linked.status is SubscriptionStatus.DELETED:
         linked = None
+    if linked is not None and linked.user_id != customer.id:
+        holder = await user_repository.find_by_id(linked.user_id)
+        if visible_user(actor, holder) is None:
+            return None
     if linked is not None:
         state = (
             PanelCandidateState.LINKED_HERE

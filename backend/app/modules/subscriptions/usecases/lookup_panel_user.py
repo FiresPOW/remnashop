@@ -42,14 +42,19 @@ class LookupPanelUserUseCase(UseCase[LookupPanelUserDto, PanelCandidateDto]):
             plans = await self._plan_repository.list_all()
         user = await self._find(data.query.strip())
         async with self._uow:
-            return await panel_candidate(
+            candidate = await panel_candidate(
                 self._subscription_repository,
+                self._user_repository,
+                actor,
                 user,
                 customer,
                 [PanelMatch.MANUAL, *contact_matches(user, customer)],
                 plans,
                 datetime_now(),
             )
+        if candidate is None:
+            raise self._not_found(data.query)
+        return candidate
 
     async def _find(self, query: str) -> UserResponseDto:
         keys = [
@@ -64,4 +69,8 @@ class LookupPanelUserUseCase(UseCase[LookupPanelUserDto, PanelCandidateDto]):
                 return await self._remnawave_sdk.users.get_user_by_id(resolved.id)
             except RemnawaveNotFoundError:
                 continue
-        raise NotFoundError(f"Panel user '{query}' not found", code=ErrorCode.PANEL_USER_NOT_FOUND)
+        raise self._not_found(query)
+
+    def _not_found(self, query: str) -> NotFoundError:
+        # a panel user of hidden staff answers like a missing one
+        return NotFoundError(f"Panel user '{query}' not found", code=ErrorCode.PANEL_USER_NOT_FOUND)
