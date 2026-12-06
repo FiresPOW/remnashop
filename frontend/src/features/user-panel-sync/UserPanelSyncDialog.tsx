@@ -1,4 +1,4 @@
-import { CircleCheck, Loader2, RefreshCw, Search, Server, Store } from "lucide-react";
+import { CircleCheck, Layers, RefreshCw, Server, Store, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,14 +21,14 @@ import { Badge } from "@shared/ui/Badge";
 import { Button } from "@shared/ui/Button";
 import { GLASS_DIALOG_BODY_CLASS, GLASS_DIALOG_FOOTER_CLASS } from "@shared/ui/classes";
 import { DialogTabs, type DialogTabItem } from "@shared/ui/DialogTabs";
+import { AnimatedHeight } from "@shared/ui/glass/AnimatedHeight";
 import { DialogCard } from "@shared/ui/glass/DialogCard";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
-import { Input } from "@shared/ui/glass/Input";
 import { Row } from "@shared/ui/glass/Row";
 import { Switch } from "@shared/ui/glass/Switch";
-import { IconButton } from "@shared/ui/IconButton";
 import { Modal } from "@shared/ui/Modal";
+import { SearchField } from "@shared/ui/SearchField";
 import { SegmentedPills } from "@shared/ui/SegmentedPills";
 import { Spinner } from "@shared/ui/Spinner";
 import { Tag } from "@shared/ui/Tag";
@@ -104,7 +104,7 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
   const lookup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = query.trim();
-    if (!value) return;
+    if (!value || isLookingUp) return;
     setIsLookingUp(true);
     try {
       const candidate = await lookupPanelUser(userId, value);
@@ -189,6 +189,97 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
     { key: "panel", label: t("userPanelSync.tabs.panel"), icon: Server },
   ];
 
+  const subscriptionRows = data?.subscriptions.map(({ subscription, diff }) => {
+    const inSync = !diff.missing_in_panel && diff.fields.length === 0;
+    const squadsGone = diff.missing_squads.length > 0;
+    const options = [
+      { value: "keep" as const, label: t("userPanelSync.choice.keep") },
+      ...(canPull && !diff.missing_in_panel ? [{ value: "pull" as const, label: t("userPanelSync.choice.pull") }] : []),
+      ...(canPush && !squadsGone
+        ? [{ value: "push" as const, label: t(diff.missing_in_panel ? "userPanelSync.choice.recreate" : "userPanelSync.choice.push") }]
+        : []),
+    ];
+    const choice = choices[subscription.id] ?? "keep";
+    const chosen = choice === "push" && diff.missing_in_panel ? "recreate" : choice;
+    return (
+      <Row
+        key={subscription.id}
+        icon={Layers}
+        label={`#${subscription.id} · ${subscription.plan_snapshot.name}`}
+        description={
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className={inSync ? undefined : diff.missing_in_panel ? "text-error" : "text-warning"}>
+              {inSync
+                ? t("userPanelSync.inSync")
+                : diff.missing_in_panel
+                  ? t("userPanelSync.missingInPanel")
+                  : t("userPanelSync.differs", { count: diff.fields.length })}
+            </span>
+            {chosen !== "keep" && <span className="text-foreground">{t(`userPanelSync.chosen.${chosen}`)}</span>}
+            {outcomeBadge(subscription.remnawave_user_id)}
+          </span>
+        }
+        onClick={inSync ? undefined : () => setExpanded(expanded === subscription.id ? null : subscription.id)}
+        expanded={expanded === subscription.id}
+        chevron={!inSync}
+        panel={
+          inSync ? undefined : (
+            <div className="flex flex-col gap-3 text-foreground">
+              {diff.fields.length > 0 && <PanelDiffTable diff={diff} replacements={null} summary={false} />}
+              {squadsGone && (
+                <div className="flex flex-wrap items-center gap-2 text-sm leading-relaxed text-foreground/80">
+                  <span>{t("userPanelSync.squadsGone")}</span>
+                  <Button variant="secondary" size="sm" onClick={() => openSubscription(subscription.id)}>
+                    {t("userPanelSync.openSubscription")}
+                  </Button>
+                </div>
+              )}
+              {options.length > 1 && (
+                <SegmentedPills
+                  value={choice}
+                  onChange={(value) => setChoices((current) => ({ ...current, [subscription.id]: value }))}
+                  options={options}
+                  disabled={isApplying}
+                />
+              )}
+            </div>
+          )
+        }
+      />
+    );
+  });
+
+  const candidateRows = candidates.map((candidate) => (
+    <Row
+      key={candidate.remnawave_user_id}
+      icon={UserRound}
+      label={
+        <span className="flex flex-wrap items-center gap-1.5">
+          {candidate.username}
+          {candidate.matched_by.map((match) => (
+            <Tag key={match}>{t(`userPanelSync.match.${match}`)}</Tag>
+          ))}
+        </span>
+      }
+      description={candidateDescription(candidate)}
+    >
+      {candidate.state === "FREE" && canLink && (
+        <Switch
+          checked={links.has(candidate.remnawave_user_id)}
+          disabled={isApplying}
+          onChange={(checked) =>
+            setLinks((current) => {
+              const next = new Set(current);
+              if (checked) next.add(candidate.remnawave_user_id);
+              else next.delete(candidate.remnawave_user_id);
+              return next;
+            })
+          }
+        />
+      )}
+    </Row>
+  ));
+
   return (
     <>
       <DialogHeader icon={RefreshCw} title={t("userPanelSync.title")} />
@@ -199,136 +290,47 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
         </div>
       )}
 
-      <div className={`${GLASS_DIALOG_BODY_CLASS} flex flex-col gap-3`}>
+      <div className={`${GLASS_DIALOG_BODY_CLASS} max-h-[440px]`}>
         {state.kind === "loading" && <Spinner size="card" />}
         {state.kind === "error" && <ErrorState text={t("common.loadError")} />}
-        {data && tab === "subscriptions" && (
-          <DialogCard>
-            {data.subscriptions.length === 0 && <EmptyState text={t("userPanelSync.noSubscriptions")} />}
-            {data.subscriptions.map(({ subscription, diff }) => {
-              const inSync = !diff.missing_in_panel && diff.fields.length === 0;
-              const squadsGone = diff.missing_squads.length > 0;
-              const options = [
-                { value: "keep" as const, label: t("userPanelSync.choice.keep") },
-                ...(canPull && !diff.missing_in_panel ? [{ value: "pull" as const, label: t("userPanelSync.choice.pull") }] : []),
-                ...(canPush && !squadsGone
-                  ? [{ value: "push" as const, label: t(diff.missing_in_panel ? "userPanelSync.choice.recreate" : "userPanelSync.choice.push") }]
-                  : []),
-              ];
-              const choice = choices[subscription.id] ?? "keep";
-              const chosen = choice === "push" && diff.missing_in_panel ? "recreate" : choice;
-              return (
-                <Row
-                  key={subscription.id}
-                  label={`#${subscription.id} · ${subscription.plan_snapshot.name}`}
-                  description={
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className={inSync ? undefined : diff.missing_in_panel ? "text-error" : "text-warning"}>
-                        {inSync
-                          ? t("userPanelSync.inSync")
-                          : diff.missing_in_panel
-                            ? t("userPanelSync.missingInPanel")
-                            : t("userPanelSync.differs", { count: diff.fields.length })}
-                      </span>
-                      {chosen !== "keep" && <span className="text-foreground">{t(`userPanelSync.chosen.${chosen}`)}</span>}
-                      {outcomeBadge(subscription.remnawave_user_id)}
-                    </span>
-                  }
-                  onClick={inSync ? undefined : () => setExpanded(expanded === subscription.id ? null : subscription.id)}
-                  expanded={expanded === subscription.id}
-                  chevron={!inSync}
-                  panel={
-                    inSync ? undefined : (
-                      <div className="flex flex-col gap-3 px-3.5 pb-3.5 text-foreground">
-                        {diff.fields.length > 0 && <PanelDiffTable diff={diff} replacements={null} summary={false} />}
-                        {squadsGone && (
-                          <div className="flex flex-wrap items-center gap-2 text-sm text-foreground/80">
-                            <span>{t("userPanelSync.squadsGone")}</span>
-                            <Button variant="secondary" size="sm" onClick={() => openSubscription(subscription.id)}>
-                              {t("userPanelSync.openSubscription")}
-                            </Button>
-                          </div>
-                        )}
-                        {options.length > 1 && (
-                          <SegmentedPills
-                            value={choice}
-                            onChange={(value) => setChoices((current) => ({ ...current, [subscription.id]: value }))}
-                            options={options}
-                            disabled={isApplying}
-                          />
-                        )}
-                      </div>
-                    )
-                  }
-                />
-              );
-            })}
-          </DialogCard>
-        )}
-        {data && tab === "panel" && canLookup && (
-          <form className="shrink-0" onSubmit={(event) => void lookup(event)}>
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t("userPanelSync.lookup.placeholder")}
-              end={
-                <IconButton size="7" type="submit" disabled={!query.trim() || isLookingUp}>
-                  {isLookingUp ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
-                </IconButton>
-              }
-            />
-          </form>
-        )}
-        {data && tab === "panel" && (
-          <DialogCard>
-            {candidates.length === 0 && <EmptyState text={t("userPanelSync.noCandidates")} icon={CircleCheck} />}
-            {candidates.map((candidate) => (
-              <Row
-                key={candidate.remnawave_user_id}
-                label={
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {candidate.username}
-                    {candidate.matched_by.map((match) => (
-                      <Tag key={match}>{t(`userPanelSync.match.${match}`)}</Tag>
-                    ))}
-                  </span>
-                }
-                description={candidateDescription(candidate)}
-              >
-                {candidate.state === "FREE" && canLink && (
-                  <Switch
-                    checked={links.has(candidate.remnawave_user_id)}
-                    disabled={isApplying}
-                    onChange={(checked) =>
-                      setLinks((current) => {
-                        const next = new Set(current);
-                        if (checked) next.add(candidate.remnawave_user_id);
-                        else next.delete(candidate.remnawave_user_id);
-                        return next;
-                      })
-                    }
-                  />
+        {data && (
+          <AnimatedHeight>
+            {tab === "subscriptions" && (
+              <DialogCard>
+                {data.subscriptions.length === 0 && <EmptyState text={t("userPanelSync.noSubscriptions")} />}
+                {subscriptionRows}
+              </DialogCard>
+            )}
+            {tab === "panel" && (
+              <div className="flex flex-col gap-3">
+                {canLookup && (
+                  <form onSubmit={(event) => void lookup(event)}>
+                    <SearchField
+                      id={`user-panel-lookup-${userId}`}
+                      value={query}
+                      onChange={setQuery}
+                      placeholder={t("userPanelSync.lookup.placeholder")}
+                    />
+                  </form>
                 )}
-              </Row>
-            ))}
-          </DialogCard>
+                <DialogCard>
+                  {candidates.length === 0 && <EmptyState text={t("userPanelSync.noCandidates")} icon={CircleCheck} />}
+                  {candidateRows}
+                </DialogCard>
+              </div>
+            )}
+          </AnimatedHeight>
         )}
       </div>
 
-      <div className={`${GLASS_DIALOG_FOOTER_CLASS} items-center`}>
+      <div className={`${GLASS_DIALOG_FOOTER_CLASS} shrink-0 items-center justify-end`}>
         {data && tab === "panel" && canLink && (
-          <div className="flex flex-1 items-center gap-2.5 text-sm text-foreground">
+          <div className="mr-auto flex items-center gap-2.5 text-sm text-foreground">
             <Switch checked={respectLimit} onChange={setRespectLimit} disabled={isApplying} />
             {t("userPanelSync.respectLimit")}
           </div>
         )}
-        <Button
-          variant="glassAccent"
-          className={data && tab === "panel" && canLink ? undefined : "flex-1"}
-          disabled={selected === 0 || isApplying}
-          isLoading={isApplying}
-          onClick={() => void apply()}
-        >
+        <Button variant="glassAccent" disabled={selected === 0 || isApplying} isLoading={isApplying} onClick={() => void apply()}>
           {t("userPanelSync.apply")}
         </Button>
       </div>
