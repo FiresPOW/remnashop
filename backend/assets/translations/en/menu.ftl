@@ -104,6 +104,8 @@ msg-menu-devices-confirm-reissue = Reissue the connection link? The old link wil
 btn-menu =
     .connect = Connect
     .connect-icon = 🚀
+    .connect-choice = Connect
+    .connect-choice-icon = 🚀
     .connect-not-available = { $subscription_problem ->
         [LIMITED] TRAFFIC LIMIT REACHED
         [EXPIRED] SUBSCRIPTION EXPIRED
@@ -174,6 +176,12 @@ msg-subscriptions-list =
 
     <blockquote>
     Pick a subscription to connect, renew it or change its plan.
+    </blockquote>
+msg-subscriptions-connect =
+    <b>🚀 Connect</b>
+
+    <blockquote>
+    Pick the subscription to connect.
     </blockquote>
 msg-subscription-card =
     { $is_trial ->
@@ -307,8 +315,10 @@ msg-referrals-redeem-target = Choose which subscription gets your { $bonus_days 
 btn-referrals =
     .about = How does it work?
     .about-icon = ❓
-    .copy = Copy link
+    .copy = Link for Telegram
     .copy-icon = 📋
+    .copy-cabinet = Link for a browser
+    .copy-cabinet-icon = 🌐
     .share = Share link
     .share-icon = 📩
     .withdraw = Withdraw points

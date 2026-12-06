@@ -60,7 +60,7 @@ async def dispatch_fulfillment(
         user_id=order.user_id,
         plan_snapshot=order.plan_snapshot.to_json(),
         duration_days=order.duration_days,
-        price_paid=str(order.final_price),
+        price_paid=str(order.plan_paid),
         base_price=str(order.base_price),
         change_credit=str(order.change_credit),
         currency=order.currency.value,

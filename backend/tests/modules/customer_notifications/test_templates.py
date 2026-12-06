@@ -1,3 +1,4 @@
+from functools import cache
 from pathlib import Path
 from typing import Union
 
@@ -62,6 +63,7 @@ _ARGS: dict[str, dict[str, Union[str, int]]] = {
 }
 
 
+@cache
 def _bundle(locale: Locale) -> FluentBundle:
     text = (_TRANSLATIONS_DIR / locale.value / "notifications.ftl").read_text()
     return FluentBundle.from_string(locale.value, text, use_isolating=False)  # type: ignore[no-untyped-call]

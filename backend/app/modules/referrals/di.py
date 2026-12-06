@@ -3,14 +3,16 @@ from typing import cast
 from dishka import Provider, Scope, alias, provide, provide_all
 
 from app.modules.referrals.bonus_targets import BonusDaysTargets
-from app.modules.referrals.dispatch import BonusRenewalDispatch
+from app.modules.referrals.dispatch import AssignReferralRewardsDispatch, BonusRenewalDispatch
 from app.modules.referrals.repository import ReferralRepository
-from app.modules.referrals.tasks import resume_bonus_renewal_task
+from app.modules.referrals.tasks import assign_referral_rewards_task, resume_bonus_renewal_task
 from app.modules.referrals.usecases import (
     AdjustUserBonusDaysUseCase,
     AdjustUserPointsUseCase,
     AssignReferralRewardsUseCase,
+    AttachInvitedUserUseCase,
     AttachReferralOnRegistrationUseCase,
+    DetachInvitedUserUseCase,
     GetOwnReferralStatsUseCase,
     GetReferralSettingsUseCase,
     GetReferralSummaryUseCase,
@@ -21,6 +23,8 @@ from app.modules.referrals.usecases import (
     ListOwnInvitedUsersUseCase,
     ListReferralsUseCase,
     ListUserReferralRewardsUseCase,
+    PreviewAttachInvitedUserUseCase,
+    PreviewDetachInvitedUserUseCase,
     RedeemBonusDaysUseCase,
     ResetOwnReferralCodeUseCase,
     ResetReferralCodeUseCase,
@@ -59,12 +63,20 @@ class ReferralsProvider(Provider):
         RedeemBonusDaysUseCase,
         ListBonusDaysTargetsUseCase,
         ResumeBonusRenewalUseCase,
+        AttachInvitedUserUseCase,
+        DetachInvitedUserUseCase,
+        PreviewAttachInvitedUserUseCase,
+        PreviewDetachInvitedUserUseCase,
     )
     referrer_lookup = alias(source=ReferralRepository, provides=ReferrerLookup)
 
     @provide(scope=Scope.APP)
     def bonus_renewal_dispatch(self) -> BonusRenewalDispatch:
         return cast(BonusRenewalDispatch, resume_bonus_renewal_task)
+
+    @provide(scope=Scope.APP)
+    def assign_referral_rewards_dispatch(self) -> AssignReferralRewardsDispatch:
+        return cast(AssignReferralRewardsDispatch, assign_referral_rewards_task)
 
 
 def get_referrals_providers() -> list[Provider]:

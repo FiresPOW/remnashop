@@ -2,7 +2,7 @@ from typing import Optional
 
 from app.core.actor import Actor
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import NotFoundError, PermissionDeniedError
+from app.core.exceptions import NotFoundError
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
@@ -35,8 +35,7 @@ def assert_own_or_manageable(actor: Actor, target: UserDto) -> None:
     """For a write to a user's subscriptions or balance: one's own account takes
     a permission of its own, another one the usual reach."""
     if target.id == actor.id:
-        if not PermissionPolicy.has_permission(actor, Permission.STAFF_SELF_MANAGE):
-            raise PermissionDeniedError
+        PermissionPolicy.require(actor, Permission.STAFF_SELF_MANAGE)
         return
     assert_manageable(actor, target)
 

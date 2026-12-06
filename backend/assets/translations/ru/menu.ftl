@@ -104,6 +104,8 @@ msg-menu-devices-confirm-reissue = Перевыпустить ссылку по�
 btn-menu =
     .connect = Подключиться
     .connect-icon = 🚀
+    .connect-choice = Подключиться
+    .connect-choice-icon = 🚀
     .connect-not-available = { $subscription_problem ->
         [LIMITED] ПРЕВЫШЕН ЛИМИТ ТРАФИКА
         [EXPIRED] СРОК ДЕЙСТВИЯ ИСТЁК
@@ -174,6 +176,12 @@ msg-subscriptions-list =
 
     <blockquote>
     Выберите подписку, чтобы подключиться, продлить её или сменить план.
+    </blockquote>
+msg-subscriptions-connect =
+    <b>🚀 Подключение</b>
+
+    <blockquote>
+    Выберите подписку, которую хотите подключить.
     </blockquote>
 msg-subscription-card =
     { $is_trial ->
@@ -315,8 +323,10 @@ msg-referrals-redeem-target = Выберите подписку, к которо
 btn-referrals =
     .about = Как это работает?
     .about-icon = ❓
-    .copy = Скопировать ссылку
+    .copy = Ссылка для Telegram
     .copy-icon = 📋
+    .copy-cabinet = Ссылка для браузера
+    .copy-cabinet-icon = 🌐
     .share = Поделиться ссылкой
     .share-icon = 📩
     .withdraw = Вывести баллы

@@ -14,6 +14,7 @@ from sqlalchemy import text, update
 import app.modules.recurring_payments.debit as worker_module
 import app.modules.recurring_payments.repository as recurring_repository_module
 from app.core.db.models import (
+    RecurringConsent,
     RecurringPayment,
     Subscription,
     Transaction,
@@ -22,6 +23,7 @@ from app.core.enums import (
     Currency,
     DiscountSource,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     SubscriptionStatus,
@@ -30,7 +32,6 @@ from app.core.enums import (
 from app.core.utils.time import datetime_now
 from app.modules.plans.dto import (
     SetPlanDurationDto,
-    SetPlanDurationsDto,
 )
 from app.modules.recurring_payments.dto import (
     SetRecurringPaymentDto,
@@ -133,10 +134,8 @@ async def test_disabled_gateway_never_starts_a_charge(
 async def test_a_price_above_the_agreed_limit_stops_auto_renew(case, plan_repository, uow) -> None:
     async with uow:
         await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=case.source.plan_id,
-                durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("600"))],
-            )
+            case.source.plan_id,
+            [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("600"))],
         )
     await case.worker.system()
     assert not case.provider.posts
@@ -442,10 +441,7 @@ async def test_one_day_plan_does_not_charge_again_at_purchase(case, session, uow
     expiry = datetime_now() + timedelta(days=1)
     async with uow:
         await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=snapshot.plan_id,
-                durations=[SetPlanDurationDto(days=1, order_index=0, base_price=Decimal("500"))],
-            )
+            snapshot.plan_id, [SetPlanDurationDto(days=1, order_index=0, base_price=Decimal("500"))]
         )
         terms = await build_recurring_terms(
             texts=ShippedRecurringTermsTexts(),
@@ -811,3 +807,25 @@ async def test_webhook_before_record_settles_once(
     assert len(case.dispatch.messages) == 1
     await tick_again(case, uow)
     assert len(case.provider.posts) == 1 and len(case.dispatch.messages) == 1
+
+
+async def test_reservation_uses_consent_markup_not_current(
+    case, session, gateway_repository, transaction_repository, uow
+) -> None:
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        consent.terms = {**consent.terms, "method_markup_percent": "3.5", "amount_limit": "600"}
+        # raised since the customer agreed: the agreed percent still applies
+        await gateway_repository.set_markup(
+            PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("10")
+        )
+        await gateway_repository.set_markup(PaymentGatewayType.YOOKASSA, None, Decimal("10"))
+
+    await case.worker.system()
+
+    mandate = await case.repository.get(case.subscription.id)
+    order = await transaction_repository.get_by_id(mandate.pending_transaction_id)
+    assert order.method_markup_percent == Decimal("3.50")
+    assert Decimal("500") < order.final_price < Decimal("550")
+    assert order.plan_snapshot.price_paid == Decimal("500")

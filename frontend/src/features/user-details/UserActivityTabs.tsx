@@ -124,7 +124,7 @@ export function AnalyticsTab({ userId }: { userId: number }) {
   const { t, i18n } = useTranslation();
   const none = t("common.none");
   const permissions = usePermissions();
-  const canViewSummary = permissions.includes("TRANSACTIONS_SUMMARY_VIEW");
+  const canViewSummary = permissions.includes("TRANSACTIONS_VIEW");
   const canViewOrders = permissions.includes("TRANSACTIONS_VIEW");
   const [summary] = useAsyncResource((signal) =>
     canViewSummary ? getTransactionSummary({ userId }, signal) : Promise.resolve(null),

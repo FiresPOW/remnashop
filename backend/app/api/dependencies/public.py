@@ -215,6 +215,13 @@ def get_cabinet_customer(user: UserDto = Depends(get_cabinet_user)) -> UserDto:
             "This endpoint is available to customers only",
             code=ErrorCode.PERMISSION_DENIED,
         )
+    # the site-review account signs in with its issued login only
+    if user.is_review_account:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "Not available to the site review account",
+            code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED,
+        )
     return user
 
 

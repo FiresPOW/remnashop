@@ -24,7 +24,6 @@ from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
 )
 from app.modules.plans.repository import PlanRepository
@@ -164,10 +163,7 @@ async def _paid_plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 
@@ -817,10 +813,7 @@ async def test_sweep_reaches_an_eligible_row_past_a_batch_of_free_and_closed_pla
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=free.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0"))],
-        )
+        free.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0"))]
     )
     closed = await _paid_plan(plan_repository)
     closed = await plan_repository.update(UpdatePlanDto(plan_id=closed.id, allow_renewal=False))

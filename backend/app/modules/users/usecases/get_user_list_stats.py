@@ -14,7 +14,7 @@ TOTAL_GROWTH_WINDOW: Final[timedelta] = timedelta(days=30)
 
 
 class GetUserListStatsUseCase(UseCase[GetUserListStatsDto, UserListStatsDto]):
-    required_permission = Permission.USERS_STATS_VIEW
+    required_permission = Permission.USERS_VIEW
 
     def __init__(self, user_stats: UserStatsRepository, uow: UnitOfWork) -> None:
         self._user_stats = user_stats

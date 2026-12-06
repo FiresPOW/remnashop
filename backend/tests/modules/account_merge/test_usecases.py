@@ -387,3 +387,17 @@ async def test_preview_reports_no_cycle_for_plain_or_mutual_referrers(
 
     assert shared_result.referrer_cycles == []
     assert mutual_result.referrer_cycles == []
+
+
+@pytest.mark.parametrize("review_is_target", [True, False])
+async def test_admin_merge_refuses_the_review_account(
+    preview, user_repository, owner, review_is_target: bool
+) -> None:
+    review = await user_repository.create(CreateUserDto(name="review", is_review_account=True))
+    other = await user_repository.create(CreateUserDto(name="other", telegram_id=77))
+    target, source = (review, other) if review_is_target else (other, review)
+
+    with pytest.raises(PermissionDeniedError) as error:
+        await preview(owner, GetMergePreviewDto(target_id=target.id, source_id=source.id))
+
+    assert error.value.code is ErrorCode.REVIEW_ACCOUNT_RESTRICTED

@@ -63,6 +63,7 @@ class CurrentUserResponse(ResponseModel):
     role: RoleName
     effective_permissions: list[Permission]
     password_change_required: bool
+    is_review_account: bool
     language: str
     email: Optional[str]
     telegram_id: Optional[int]

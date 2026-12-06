@@ -1,15 +1,10 @@
-from decimal import Decimal
-
-from loguru import logger
-
 from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
-from app.core.enums import ReferralRewardType
 from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.modules.referrals.dto import ReverseReferralRewardsDto
-from app.modules.referrals.events import ReferralRewardReversedEvent
 from app.modules.referrals.repository import ReferralRepository
+from app.modules.referrals.reversal import reverse_reward
 from app.modules.users import UserRepository
 
 
@@ -35,33 +30,9 @@ class ReverseReferralRewardsUseCase(UseCase[ReverseReferralRewardsDto, None]):
             )
         for reward in rewards:
             async with self._uow:
-                if not await self._referral_repository.mark_reversed(reward.id):
-                    continue
-                if reward.referrer_id is None:
-                    continue
-                referrer = await self._user_repository.find_by_id(reward.referrer_id)
-                if referrer is None:
-                    continue
-                taken: Decimal
-                if reward.type is ReferralRewardType.EXTRA_DAYS:
-                    taken = Decimal(
-                        await self._user_repository.debit_bonus_days_floor(
-                            reward.referrer_id, int(reward.amount)
-                        )
-                    )
-                else:
-                    taken = await self._user_repository.debit_points_floor(
-                        reward.referrer_id, reward.amount
-                    )
-                logger.info(
-                    f"Referral reward '{reward.id}' reversed: took '{taken}' of "
-                    f"'{reward.amount}' from referrer '{reward.referrer_id}'"
-                )
-                await self._event_publisher.publish(
-                    ReferralRewardReversedEvent(
-                        user=referrer,
-                        amount=str(taken),
-                        reward_type=reward.type,
-                        payment_key=data.payment_key,
-                    )
+                await reverse_reward(
+                    self._referral_repository,
+                    self._user_repository,
+                    self._event_publisher,
+                    reward,
                 )

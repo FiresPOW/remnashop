@@ -14,7 +14,11 @@ from app.modules.legal.api.schemas import (
     PendingLegalDocumentResponse,
     PendingLegalResponse,
 )
-from app.modules.legal.dto import AcceptLegalDocumentsDto, PendingLegalDocumentsDto
+from app.modules.legal.dto import (
+    AcceptLegalDocumentsDto,
+    GetPendingLegalDocumentsDto,
+    PendingLegalDocumentsDto,
+)
 from app.modules.legal.usecases import (
     AcceptLegalDocumentsUseCase,
     GetPendingLegalDocumentsUseCase,
@@ -54,7 +58,10 @@ async def list_pending_legal_documents(
     locale: str = "",
     user: UserDto = Depends(get_cabinet_user),
 ) -> PendingLegalResponse:
-    return _response(await use_case.execute(user, PurchaseChannel.CABINET, _locale(locale)))
+    pending = await use_case(
+        user, GetPendingLegalDocumentsDto(channel=PurchaseChannel.CABINET, locale=_locale(locale))
+    )
+    return _response(pending)
 
 
 @router.post(
@@ -69,13 +76,13 @@ async def accept_legal_documents(
     use_case: FromDishka[AcceptLegalDocumentsUseCase],
     user: UserDto = Depends(get_cabinet_user),
 ) -> PendingLegalResponse:
-    pending = await use_case.execute(
+    pending = await use_case(
+        user,
         AcceptLegalDocumentsDto(
-            user=user,
             channel=PurchaseChannel.CABINET,
             locale=_locale(payload.locale),
             revision_ids=payload.revision_ids,
             client_ip=resolve_client_ip(request),
-        )
+        ),
     )
     return _response(pending)

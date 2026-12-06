@@ -5,8 +5,14 @@ from typing import Optional
 import pytest
 
 from app.core.exceptions import ValidationError
-from app.modules.loyalty.dto import LoyaltyTierDto
-from app.modules.loyalty.tiers import months_before, next_tier, resolve_percent, validate_tiers
+from app.modules.loyalty.dto import LoyaltySettingsDto, LoyaltyTierDto
+from app.modules.loyalty.tiers import (
+    months_before,
+    next_tier,
+    paid_since,
+    resolve_percent,
+    validate_tiers,
+)
 
 TIERS = [
     LoyaltyTierDto(threshold=Decimal("1000"), percent=3),
@@ -65,3 +71,26 @@ def test_validate_tiers_rejects(tiers: list[LoyaltyTierDto], window: Optional[in
 def test_validate_tiers_accepts_increasing_tiers() -> None:
     validate_tiers(TIERS, 12)
     validate_tiers([], None)
+
+
+_NOW = datetime(2026, 12, 5, 12, tzinfo=timezone.utc)
+_DEC_1 = datetime(2026, 11, 30, 21, tzinfo=timezone.utc)
+_WINDOW_START = datetime(2026, 11, 5, 12, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize(
+    ("window", "since", "expected"),
+    [
+        (None, None, None),
+        (1, None, _WINDOW_START),
+        (None, _DEC_1, _DEC_1),
+        (1, _DEC_1, _DEC_1),
+        (1, datetime(2026, 10, 1, tzinfo=timezone.utc), _WINDOW_START),
+    ],
+)
+def test_paid_since_takes_the_later_start(
+    window: Optional[int], since: Optional[datetime], expected: Optional[datetime]
+) -> None:
+    settings = LoyaltySettingsDto(window_months=window, counted_since=since)
+
+    assert paid_since(settings, _NOW) == expected

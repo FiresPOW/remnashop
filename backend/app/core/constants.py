@@ -27,6 +27,7 @@ REMNAWAVE_MIN_VERSION: Final[Version] = Version("3.0.0")
 REMNAWAVE_MAX_VERSION: Final[Version] = Version("4.0.0")
 
 REPOSITORY: Final[str] = "https://github.com/remnashop/remnashop"
+CABINET_REPOSITORY: Final[str] = "https://github.com/remnashop/cabinet"
 T_ME: Final[str] = "https://t.me/"
 API_V1: Final[str] = "/api/v1"
 BOT_WEBHOOK_PATH: Final[str] = "/telegram"
@@ -50,6 +51,28 @@ REFERRAL_START_PREFIX: Final[str] = "ref_"
 PLAN_START_PREFIX: Final[str] = "plan_"
 AD_LINK_START_PREFIX: Final[str] = "ad_"
 PROMOCODE_START_PREFIX: Final[str] = "promo_"
+# t.me/<bot>?start=<section>: what the menu's own buttons open, for posts, support replies
+# and broadcast buttons
+BUY_START_PAYLOAD: Final[str] = "buy"
+SUBSCRIPTIONS_START_PAYLOAD: Final[str] = "sub"
+DEVICES_START_PAYLOAD: Final[str] = "devices"
+REFERRALS_START_PAYLOAD: Final[str] = "referrals"
+PROMOCODE_INPUT_START_PAYLOAD: Final[str] = "promocode"
+LEGAL_START_PAYLOAD: Final[str] = "terms"
+RENEW_START_PAYLOAD: Final[str] = "renew"
+BOT_SECTION_START_PAYLOADS: Final[frozenset[str]] = frozenset(
+    {
+        BUY_START_PAYLOAD,
+        SUBSCRIPTIONS_START_PAYLOAD,
+        DEVICES_START_PAYLOAD,
+        RENEW_START_PAYLOAD,
+        REFERRALS_START_PAYLOAD,
+        PROMOCODE_INPUT_START_PAYLOAD,
+        LEGAL_START_PAYLOAD,
+    }
+)
+# a broadcast button opening a bot section in a private chat: <prefix><start payload>
+BROADCAST_SECTION_CALLBACK_PREFIX: Final[str] = "bc:open:"
 # callback data under a customer's Telegram notification
 CUSTOMER_NOTIFICATION_CLOSE_CALLBACK: Final[str] = "cn:close"
 CUSTOMER_NOTIFICATION_RENEW_PREFIX: Final[str] = "cn:renew:"
@@ -99,6 +122,10 @@ DOCS_COOKIE_NAME: Final[str] = "docs_access"
 # Set by the web cabinet's nginx, which overwrites both on every request.
 CABINET_CLIENT_IP_HEADER: Final[str] = "x-cabinet-client-ip"
 CABINET_PROXY_SECRET_HEADER: Final[str] = "x-cabinet-proxy-secret"
+CABINET_VERSION_HEADER: Final[str] = "x-cabinet-version"
+CABINET_COMMIT_HEADER: Final[str] = "x-cabinet-commit"
+CABINET_BRANCH_HEADER: Final[str] = "x-cabinet-branch"
+CABINET_BUILD_TIME_HEADER: Final[str] = "x-cabinet-build-time"
 CABINET_OAUTH_PROVIDERS: Final[frozenset[OAuthProvider]] = frozenset(
     {OAuthProvider.TELEGRAM, OAuthProvider.GOOGLE, OAuthProvider.YANDEX}
 )

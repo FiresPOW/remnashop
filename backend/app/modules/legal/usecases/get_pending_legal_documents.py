@@ -1,11 +1,12 @@
-from typing import Final, Optional
+from typing import Final
 
 from redis.asyncio import Redis
 
 from app.core.constants import REDIS_KEY_PREFIX, TIME_1D
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, PurchaseChannel
-from app.modules.legal.dto import PendingLegalDocumentsDto
+from app.core.security.permissions import Permission
+from app.core.usecase import UseCase
+from app.modules.legal.dto import GetPendingLegalDocumentsDto, PendingLegalDocumentsDto
 from app.modules.legal.pending import pending_for_user
 from app.modules.legal.repository import LegalRepository
 from app.modules.translations import TranslationRepository
@@ -15,7 +16,11 @@ from app.modules.users import UserDto
 _NOTHING_PENDING_TTL_S: Final[int] = TIME_1D
 
 
-class GetPendingLegalDocumentsUseCase:
+class GetPendingLegalDocumentsUseCase(
+    UseCase[GetPendingLegalDocumentsDto, PendingLegalDocumentsDto, UserDto]
+):
+    required_permission = Permission.PUBLIC
+
     def __init__(
         self,
         legal_repository: LegalRepository,
@@ -28,9 +33,10 @@ class GetPendingLegalDocumentsUseCase:
         self._redis = redis
         self._uow = uow
 
-    async def execute(
-        self, user: UserDto, channel: PurchaseChannel, locale: Optional[Locale]
+    async def _execute(
+        self, user: UserDto, data: GetPendingLegalDocumentsDto
     ) -> PendingLegalDocumentsDto:
+        channel, locale = data.channel, data.locale
         async with self._uow:
             version = await self._legal_repository.documents_version()
             key = f"{REDIS_KEY_PREFIX}legal_ok:{user.id}:{channel}:{locale}:{version}"

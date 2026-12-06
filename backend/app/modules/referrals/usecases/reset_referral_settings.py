@@ -12,7 +12,7 @@ from app.modules.referrals.repository import ReferralRepository
 
 
 class ResetReferralSettingsUseCase(UseCase[None, ReferralSettingsDto]):
-    required_permission = Permission.REFERRALS_SETTINGS_RESET
+    required_permission = Permission.REFERRALS_SETTINGS_MANAGE
 
     def __init__(
         self,

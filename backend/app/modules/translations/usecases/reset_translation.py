@@ -11,7 +11,7 @@ from app.modules.translations.serializer import join_message_key
 
 
 class ResetTranslationUseCase(UseCase[ResetTranslationDto, TranslationEntryDto]):
-    required_permission = Permission.TRANSLATIONS_RESET
+    required_permission = Permission.TRANSLATIONS_UPDATE
 
     def __init__(
         self,

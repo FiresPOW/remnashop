@@ -3,9 +3,7 @@ from dishka import Provider, Scope, provide, provide_all
 from app.modules.settings.bot_commands_sync import BotCommandsPusher
 from app.modules.settings.repository import SettingsRepository
 from app.modules.settings.usecases import (
-    DeleteAppearanceAppIconUseCase,
-    DeleteAppearanceFaviconUseCase,
-    DeleteAppearanceLogoUseCase,
+    DeleteAppearanceImageUseCase,
     GetAccessSettingsUseCase,
     GetBotCommandsUseCase,
     GetBotLogsUseCase,
@@ -19,15 +17,18 @@ from app.modules.settings.usecases import (
     GetOAuthSettingsUseCase,
     GetPublicAppearanceImageUseCase,
     GetPublicAppearanceUseCase,
+    GetReviewAccessUseCase,
     GetShopContactsUseCase,
     GetShopSettingsUseCase,
     GetShopTimezoneUseCase,
+    IssueReviewAccessUseCase,
     RemoveBotProxyUseCase,
     ReportBotStatusUseCase,
     ResetAppearanceSettingsUseCase,
     ResetBulkEmailSettingsUseCase,
     ResetEmailSettingsUseCase,
     RestartBotUseCase,
+    RevokeReviewAccessUseCase,
     SetBotProxyUseCase,
     UpdateAccessSettingsUseCase,
     UpdateAppearanceSettingsUseCase,
@@ -39,9 +40,7 @@ from app.modules.settings.usecases import (
     UpdateGraceSettingsUseCase,
     UpdateOAuthSettingsUseCase,
     UpdateShopSettingsUseCase,
-    UploadAppearanceAppIconUseCase,
-    UploadAppearanceFaviconUseCase,
-    UploadAppearanceLogoUseCase,
+    UploadAppearanceImageUseCase,
 )
 from app.modules.translations import BotCommandsSync
 
@@ -51,6 +50,9 @@ class SettingsProvider(Provider):
 
     settings_repository = provide(SettingsRepository)
     use_cases = provide_all(
+        GetReviewAccessUseCase,
+        IssueReviewAccessUseCase,
+        RevokeReviewAccessUseCase,
         GetBotSettingsUseCase,
         GetBotStatusUseCase,
         GetBotLogsUseCase,
@@ -82,14 +84,10 @@ class SettingsProvider(Provider):
         GetPublicAppearanceImageUseCase,
         UpdateAppearanceSettingsUseCase,
         ResetAppearanceSettingsUseCase,
+        UploadAppearanceImageUseCase,
+        DeleteAppearanceImageUseCase,
         ResetBulkEmailSettingsUseCase,
         ResetEmailSettingsUseCase,
-        UploadAppearanceLogoUseCase,
-        UploadAppearanceFaviconUseCase,
-        UploadAppearanceAppIconUseCase,
-        DeleteAppearanceLogoUseCase,
-        DeleteAppearanceFaviconUseCase,
-        DeleteAppearanceAppIconUseCase,
     )
     bot_commands_sync = provide(BotCommandsPusher, provides=BotCommandsSync)
 

@@ -12,7 +12,7 @@ from app.modules.connect_guide.repository import ConnectGuideRepository
 
 
 class ResetConnectGuideUseCase(UseCase[int, ConnectGuideDetailDto]):
-    required_permission = Permission.CONNECT_GUIDE_RESET
+    required_permission = Permission.CONNECT_GUIDE_MANAGE
 
     def __init__(
         self,

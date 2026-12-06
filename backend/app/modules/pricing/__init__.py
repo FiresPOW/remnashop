@@ -12,7 +12,11 @@ from app.modules.pricing.dto import (
     PricingSettingsDto,
     UpdateCurrencyRateDto,
 )
-from app.modules.pricing.events import AnchorSwitchedEvent, BasePricesAdjustedEvent
+from app.modules.pricing.events import (
+    AnchorSwitchedEvent,
+    BasePricesAdjustedEvent,
+    CurrencyRateChangedEvent,
+)
 from app.modules.pricing.repository import PricingRepository
 from app.modules.pricing.resolver import (
     apply_discounts,
@@ -24,7 +28,6 @@ from app.modules.pricing.resolver import (
     round_amount,
     scale_base_price,
 )
-from app.modules.pricing.usecases import UpdateCurrencyRateUseCase
 
 __all__ = [
     "BASE_PRICE_PRECISION",
@@ -33,6 +36,7 @@ __all__ = [
     "RATE_PRECISION",
     "AnchorSwitchedEvent",
     "BasePricesAdjustedEvent",
+    "CurrencyRateChangedEvent",
     "CurrencyRateDto",
     "CurrencyRateTable",
     "PinnedPriceAction",
@@ -41,7 +45,6 @@ __all__ = [
     "PricingRepository",
     "PricingSettingsDto",
     "UpdateCurrencyRateDto",
-    "UpdateCurrencyRateUseCase",
     "apply_discounts",
     "apply_markup",
     "assert_overridable_currency",

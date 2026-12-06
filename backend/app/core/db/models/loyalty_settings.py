@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Any, Optional
 
-from sqlalchemy import Boolean, SmallInteger
+from sqlalchemy import Boolean, DateTime, SmallInteger
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -16,5 +17,7 @@ class LoyaltySettings(BaseSql, TimestampMixin):
     enabled: Mapped[bool] = mapped_column(Boolean(), default=False, server_default="false")
     # NULL = all time
     window_months: Mapped[Optional[int]] = mapped_column(SmallInteger())
+    # payments before it never count, whatever the window; NULL = no such moment
+    counted_since: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     # [{"threshold": "1000.00", "percent": 3}, ...] in the anchor currency; saved as one bundle
     tiers: Mapped[list[dict[str, Any]]] = mapped_column(JSONB(), default=list)

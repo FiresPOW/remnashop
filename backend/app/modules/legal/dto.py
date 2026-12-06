@@ -4,7 +4,6 @@ from typing import Optional
 
 from app.core.dto import BaseDto
 from app.core.enums import LegalAcceptanceTrigger, LegalDocumentKind, Locale, PurchaseChannel
-from app.modules.users import UserDto
 
 
 class LegalDocumentDto(BaseDto):
@@ -64,8 +63,13 @@ class PendingLegalDocumentsDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class GetPendingLegalDocumentsDto:
+    channel: PurchaseChannel
+    locale: Optional[Locale]
+
+
+@dataclass(frozen=True, kw_only=True)
 class AcceptLegalDocumentsDto:
-    user: UserDto
     channel: PurchaseChannel
     locale: Optional[Locale]
     # the revisions the customer was shown

@@ -91,9 +91,6 @@ from app.modules.subscriptions.usecases.sync_subscription_status import (
     SyncSubscriptionStatusUseCase,
 )
 from app.modules.subscriptions.usecases.update_subscription import UpdateSubscriptionUseCase
-from app.modules.subscriptions.usecases.update_subscription_squads import (
-    UpdateSubscriptionSquadsUseCase,
-)
 from app.modules.subscriptions.usecases.warn_of_expiry_disable import WarnOfExpiryDisableUseCase
 
 __all__ = [
@@ -147,7 +144,6 @@ __all__ = [
     "SyncAllFromPanelUseCase",
     "SyncAllToPanelUseCase",
     "SyncSubscriptionStatusUseCase",
-    "UpdateSubscriptionSquadsUseCase",
     "UpdateSubscriptionUseCase",
     "WarnOfExpiryDisableUseCase",
 ]

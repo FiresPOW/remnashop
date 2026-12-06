@@ -31,13 +31,13 @@ from app.modules.gateways import GatewayRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.subscriptions.dto import CreateSubscriptionDto, PlanSnapshot
+from app.modules.transactions.api.schemas import CheckoutQuoteResponse
 from app.modules.transactions.gateways.base import PaymentHttpClient
 from app.modules.users.dto import CreateUserDto, UpdateUserDto
 from app.modules.users.repository import UserRepository
@@ -139,13 +139,10 @@ async def plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -284,6 +281,31 @@ async def test_quote_returns_the_price_breakdown(
         "currency",
     }
     assert (await client.post(f"{API_V1}/checkout/quote", json=body)).status_code == 401
+
+
+async def test_quote_for_a_method_folds_its_markup_into_the_list_price(
+    client: httpx.AsyncClient,
+    plan: PlanDto,
+    auth_headers: dict[str, str],
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+) -> None:
+    async with uow:
+        await gateway_repository.set_markup(PaymentGatewayType.YOOKASSA, None, Decimal("10"))
+    body = {"plan_id": plan.id, "duration_days": 30, "currency": "RUB"}
+
+    plain = (await client.post(f"{API_V1}/checkout/quote", json=body, headers=auth_headers)).json()
+    marked = (
+        await client.post(
+            f"{API_V1}/checkout/quote",
+            json={**body, "gateway_type": "YOOKASSA"},
+            headers=auth_headers,
+        )
+    ).json()
+
+    assert Decimal(marked["final_price"]) > Decimal(plain["final_price"])
+    assert Decimal(marked["base_price"]) > Decimal(plain["base_price"])
+    assert marked["discount_percent"] == plain["discount_percent"] == 0
 
 
 async def _customer_headers(
@@ -524,7 +546,9 @@ async def test_checkout_records_the_exact_terms_the_customer_accepted(
     assert response.status_code == 201
     order = await session.get(Transaction, response.json()["order_id"])
     recorded = await session.get(RecurringConsent, order.recurring_consent_id)
-    assert recorded.terms == terms
+    # the payment method's markup is kept for the renewals, never shown to the customer
+    assert "method_markup_percent" not in terms
+    assert {k: v for k, v in recorded.terms.items() if k != "method_markup_percent"} == terms
     assert recorded.user_id == order.user_id
     assert recorded.accepted_at is not None and recorded.revoked_at is None
     assert recorded.ip_address == "127.0.0.1"
@@ -680,3 +704,7 @@ async def test_checkout_methods_split_yookassa_only_when_asked(
 
     items = [i for i in response.json()["items"] if i["gateway_type"] == "YOOKASSA"]
     assert [i["method"] for i in items] == methods
+
+
+def test_quote_response_hides_every_markup() -> None:
+    assert not [name for name in CheckoutQuoteResponse.model_fields if "markup" in name]

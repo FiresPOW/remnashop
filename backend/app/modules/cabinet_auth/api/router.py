@@ -45,6 +45,7 @@ from app.modules.cabinet_auth.api.schemas import (
     OAuthCallbackRequest,
     OAuthSignInResponse,
     RequestEmailCodeRequest,
+    ReviewSignInRequest,
     TelegramWebAppLoginRequest,
     VerifyEmailCodeRequest,
 )
@@ -62,6 +63,7 @@ from app.modules.cabinet_auth.usecases import (
     GetCabinetMethodsUseCase,
     RequestDeeplinkUseCase,
     RequestEmailCodeUseCase,
+    ReviewSignInUseCase,
     TelegramWebAppLoginUseCase,
     VerifyEmailCodeUseCase,
 )
@@ -188,6 +190,38 @@ async def cabinet_email_verify(
     except AppError as error:
         if error.code in EMAIL_VERIFY_FAILURES:
             await guard.record_failure()
+        raise
+    set_audience_cookies(response, issued, config.secure_cookies, SessionAudience.CABINET)
+    return CabinetAuthResponse(access_token=issued.access_token, expires_in=TTL_15M)
+
+
+@router.post(
+    "/review",
+    response_model=CabinetAuthResponse,
+    dependencies=[Depends(rate_limit(key="cabinet_review", limit=10, window_seconds=TIME_1M))],
+    responses=error_responses(401, 403),
+)
+@inject
+async def cabinet_review_login(
+    body: ReviewSignInRequest,
+    request: Request,
+    response: Response,
+    use_case: FromDishka[ReviewSignInUseCase],
+    config: FromDishka[AppConfig],
+    guard: FailureLimit = Depends(
+        failure_rate_limit(key="cabinet_review_fail", limit=20, window_seconds=TIME_1M)
+    ),
+) -> CabinetAuthResponse:
+    try:
+        _, issued = await use_case.execute(
+            body.login,
+            body.password,
+            resolve_client_ip(request),
+            request.headers.get("user-agent"),
+            body.legal_locale,
+        )
+    except AuthenticationError:
+        await guard.record_failure()
         raise
     set_audience_cookies(response, issued, config.secure_cookies, SessionAudience.CABINET)
     return CabinetAuthResponse(access_token=issued.access_token, expires_in=TTL_15M)

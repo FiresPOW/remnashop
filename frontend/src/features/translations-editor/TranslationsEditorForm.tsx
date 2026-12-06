@@ -364,7 +364,7 @@ export function TranslationsEditorForm() {
                   html={selectedKey.startsWith("msg-") || selectedKey.startsWith("frg-")}
                   emojiInsert
                   canUpdate={permissions.includes("TRANSLATIONS_UPDATE")}
-                  canReset={permissions.includes("TRANSLATIONS_RESET")}
+                  canReset={permissions.includes("TRANSLATIONS_UPDATE")}
                   save={updateTranslation}
                   onSaved={handleEntrySaved}
                   fieldAction={

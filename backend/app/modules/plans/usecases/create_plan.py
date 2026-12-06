@@ -12,6 +12,7 @@ from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
 from app.modules.plans.dto import CreatePlanDto, PlanDto
 from app.modules.plans.events import PlanChangedEvent
+from app.modules.plans.plan_parts import require_part_permissions, save_parts
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.rules import normalize_new_plan
 
@@ -35,6 +36,7 @@ class CreatePlanUseCase(UseCase[CreatePlanDto, PlanDto]):
         self._event_publisher = event_publisher
 
     async def _execute(self, actor: Actor, data: CreatePlanDto) -> PlanDto:
+        require_part_permissions(actor, data.parts)
         if data.public_code is None:
             data = replace(data, public_code=_generate_public_code())
         data = normalize_new_plan(data)
@@ -42,6 +44,9 @@ class CreatePlanUseCase(UseCase[CreatePlanDto, PlanDto]):
             plan = await self._plan_repository.create(data)
             await self._event_publisher.publish(
                 PlanChangedEvent(actor=actor, action="create", plan_id=plan.id)
+            )
+            plan = await save_parts(
+                self._plan_repository, self._event_publisher, actor, plan, data.parts
             )
         logger.info(f"{actor.log} Created plan '{plan.name}'")
         return plan

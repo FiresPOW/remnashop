@@ -43,10 +43,9 @@ from app.modules.overview.dto import AttentionItemDto
 from app.modules.overview.usecases import GetAttentionUseCase
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.settings import SettingsRepository
@@ -614,13 +613,10 @@ async def test_active_plan_with_a_squad_gone_from_the_panel(
             )
         )
         await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=plan.id,
-                durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1"))],
-            )
+            plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1"))]
         )
         await plan_repository.update_squads(
-            UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=squads, external_squad=None)
+            plan.id, PlanSquadsDto(internal_squads=squads, external_squad=None)
         )
         await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=active))
     use_case = _use_case(

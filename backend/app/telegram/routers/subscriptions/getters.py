@@ -172,6 +172,55 @@ async def subscriptions_list_getter(
     return data
 
 
+@inject
+async def connect_getter(
+    dialog_manager: DialogManager,
+    config: FromDishka[AppConfig],
+    get_banner: FromDishka[GetBannerForDisplayUseCase],
+    list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
+    get_available_trial: FromDishka[GetAvailableTrialUseCase],
+    get_cabinet_auth_settings: FromDishka[GetCabinetAuthSettingsUseCase],
+    get_shop_settings: FromDishka[GetShopSettingsUseCase],
+    get_referral_settings: FromDishka[GetReferralSettingsUseCase],
+    i18n: FromDishka[TranslatorHub],
+    dialog_config_cache: FromDishka[DialogConfigCache],
+    **kwargs: Any,
+) -> dict[str, Any]:
+    user: UserDto = dialog_manager.middleware_data[USER_KEY]
+    runner = get_translator(i18n, user)
+    subscriptions = await list_own_subscriptions(user)
+    active = [s for s in subscriptions if s.customer_status is not SubscriptionStatus.EXPIRED]
+    can_purchase, referral_enabled, single_subscription = await menu_flags(
+        subscriptions, get_shop_settings, get_referral_settings
+    )
+    data: dict[str, Any] = await build_condition_data(
+        user,
+        active,
+        get_available_trial,
+        get_cabinet_auth_settings,
+        cabinet_url=config.cabinet.url,
+        can_purchase=can_purchase,
+        referral_enabled=referral_enabled,
+        single_subscription=single_subscription,
+        owned_count=len(subscriptions),
+    )
+    data["banner"] = await window_banner(
+        "subscriptions.connect", dialog_config_cache, get_banner, config, user
+    )
+    data["subscriptions"] = [
+        {"id": s.id, "label": _subscription_label(runner, s, user), "url": s.url}
+        for s in active
+        if s.status is SubscriptionStatus.ACTIVE and s.url
+    ]
+    data["window_text"] = render_window_text(
+        runner, "msg-subscriptions-connect", **resolve_variable_kwargs(data)
+    )
+    data["buttons"] = await render_dialog_buttons(
+        "subscriptions.connect", dialog_config_cache, runner, data
+    )
+    return data
+
+
 def _auto_renew_state_key(recurring: RecurringPaymentStateDto) -> str:
     # a payment already sent may still complete, even after the customer withdrew
     if recurring.payment_in_flight:

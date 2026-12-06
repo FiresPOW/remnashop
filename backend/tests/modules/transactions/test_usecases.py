@@ -59,13 +59,12 @@ from app.modules.legal.dto import CreateLegalRevisionDto
 from app.modules.legal.repository import LegalRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDiscountDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing import PricingRepository
@@ -200,6 +199,7 @@ def create_checkout_use_case(
             subscription_repository,
             SettingsRepository(plan_repository.session),
             make_change_credit_calculator(plan_repository.session, remnawave_sdk),
+            gateway_repository,
         ),
         user_repository,
         gateway_repository,
@@ -237,13 +237,10 @@ async def plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -488,6 +485,7 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
                 make_change_credit_calculator(
                     session, RemnawaveSDK(client=httpx.AsyncClient(base_url="http://unused"))
                 ),
+                GatewayRepository(session),
             ),
             UserRepository(session),
             GatewayRepository(session),
@@ -567,15 +565,10 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
                 )
             )
             await plans.set_durations(
-                SetPlanDurationsDto(
-                    plan_id=plan.id,
-                    durations=[
-                        SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))
-                    ],
-                )
+                plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
             )
             await plans.update_squads(
-                UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+                plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
             )
             await plans.update_discount(
                 UpdatePlanDiscountDto(
@@ -679,12 +672,10 @@ async def test_an_open_order_counts_as_history_for_a_new_only_plan(
     plan_repository: PlanRepository,
 ) -> None:
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.NEW,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.NEW, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     checkout = CreateCheckoutDto(
         channel=PurchaseChannel.CABINET,
@@ -729,12 +720,10 @@ async def test_create_checkout_link_plan_requires_its_code(
     # LINK plans never show up in the catalog; the link's code is the access
     # control. Without it the plan answers exactly like a missing one.
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.LINK,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.LINK, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
 
     def checkout(code: Optional[str]) -> CreateCheckoutDto:
@@ -766,12 +755,10 @@ async def test_create_checkout_rejects_an_existing_availability_plan_for_a_fresh
     plan_repository: PlanRepository,
 ) -> None:
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.EXISTING,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.EXISTING, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
 
     with pytest.raises(NotFoundError):
@@ -804,12 +791,10 @@ async def test_create_checkout_invited_plan_requires_a_referrer(
     # transaction back, which would otherwise take this setup with it.
     async with uow:
         await plan_repository.update_access(
-            UpdatePlanAccessDto(
-                plan_id=plan.id,
-                availability=PlanAvailability.INVITED,
-                allowed_telegram_ids=[],
-                allowed_emails=[],
-            )
+            plan.id,
+            PlanAccessDto(
+                availability=PlanAvailability.INVITED, allowed_telegram_ids=[], allowed_emails=[]
+            ),
         )
 
     with pytest.raises(NotFoundError):
@@ -1653,13 +1638,11 @@ async def test_create_checkout_refuses_to_renew_a_free_duration(
     transaction_repository: TransactionRepository,
 ) -> None:
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0")),
-                SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("500.00")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("0")),
+            SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("500.00")),
+        ],
     )
     subscription_id = await _seed_subscription(
         subscription_repository, user_id=actor.id, remnawave_user_id=820_103, plan_id=plan.id
@@ -1713,13 +1696,13 @@ async def test_create_checkout_renews_an_owned_plan_its_availability_no_longer_a
         subscription_repository, user_id=actor.id, remnawave_user_id=820_103, plan_id=plan.id
     )
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
+        plan.id,
+        PlanAccessDto(
             availability=availability,
             # someone else's: the buyer was taken off the list
             allowed_telegram_ids=[1] if availability is PlanAvailability.ALLOWED else [],
             allowed_emails=[],
-        )
+        ),
     )
 
     result = await create_checkout_use_case(actor, _renew_dto(plan, subscription_id))
@@ -2224,13 +2207,10 @@ async def _unlimited_plan(plan_repository: PlanRepository, code: str, price: str
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=0, order_index=0, base_price=Decimal(price))],
-        )
+        created.id, [SetPlanDurationDto(days=0, order_index=0, base_price=Decimal(price))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -2714,3 +2694,91 @@ async def test_test_payment_sends_the_chosen_method(
             ),
         )
     assert error.value.code is ErrorCode.GATEWAY_NOT_AVAILABLE
+
+
+async def _set_markup(
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    method: Optional[PaymentMethodKind],
+    percent: str,
+) -> None:
+    async with uow:
+        await gateway_repository.set_markup(PaymentGatewayType.YOOKASSA, method, Decimal(percent))
+
+
+async def test_checkout_applies_method_markup(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    transaction_repository: TransactionRepository,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    _active_yookassa: None,
+    fake_gateway: _FakeGateway,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    await _set_yookassa_methods(gateway_repository, uow, "SBP,BANK_CARD")
+    plain = await create_checkout_use_case(
+        actor, replace(_checkout_dto(actor, plan), payment_method=PaymentMethodKind.SBP)
+    )
+    await _set_markup(gateway_repository, uow, PaymentMethodKind.BANK_CARD, "3.5")
+
+    marked = await create_checkout_use_case(
+        actor,
+        replace(_checkout_dto(actor, plan), payment_method=PaymentMethodKind.BANK_CARD),
+    )
+
+    plain_order = await transaction_repository.get_by_id(plain.order_id)
+    order = await transaction_repository.get_by_id(marked.order_id)
+    assert plain_order.method_markup_percent == 0
+    assert order.method_markup_percent == Decimal("3.50")
+    assert order.final_price > plain_order.final_price
+    assert fake_gateway.create_payment_calls[-1].final_price == order.final_price
+    # the gateway's fee isn't the plan's price: a later change credits what the plan cost
+    assert order.plan_snapshot.price_paid == plain_order.final_price
+    assert order.base_price == plain_order.base_price
+
+
+async def test_checkout_yookassa_without_method_uses_all_methods_row(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    transaction_repository: TransactionRepository,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    _active_yookassa: None,
+    fake_gateway: _FakeGateway,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    await _set_markup(gateway_repository, uow, PaymentMethodKind.BANK_CARD, "3.5")
+    await _set_markup(gateway_repository, uow, None, "2")
+
+    result = await create_checkout_use_case(actor, _checkout_dto(actor, plan))
+
+    order = await transaction_repository.get_by_id(result.order_id)
+    assert order.method_markup_percent == Decimal("2.00")
+
+
+async def test_checkout_refuses_stale_expected_price_after_markup_change(
+    create_checkout_use_case: CreateCheckoutUseCase,
+    transaction_repository: TransactionRepository,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    _active_yookassa: None,
+    fake_gateway: _FakeGateway,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    first = await create_checkout_use_case(actor, _checkout_dto(actor, plan))
+    shown = (await transaction_repository.get_by_id(first.order_id)).final_price
+    await _set_markup(gateway_repository, uow, None, "3.5")
+    calls = len(fake_gateway.create_payment_calls)
+
+    with pytest.raises(ConflictError) as error:
+        await create_checkout_use_case(
+            actor,
+            replace(
+                _checkout_dto(actor, plan), expected_price=shown, replaces_order_id=first.order_id
+            ),
+        )
+
+    assert error.value.code is ErrorCode.PRICE_CHANGED
+    assert len(fake_gateway.create_payment_calls) == calls

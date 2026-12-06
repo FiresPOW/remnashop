@@ -8,7 +8,7 @@ from app.modules.broadcasts.repository import BroadcastRepository
 
 
 class GetBroadcastSummaryUseCase(UseCase[None, BroadcastSummaryDto]):
-    required_permission = Permission.BROADCASTS_SUMMARY_VIEW
+    required_permission = Permission.BROADCASTS_VIEW
 
     def __init__(self, broadcast_repository: BroadcastRepository, uow: UnitOfWork) -> None:
         self._broadcast_repository = broadcast_repository

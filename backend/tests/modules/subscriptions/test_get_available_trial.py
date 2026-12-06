@@ -6,11 +6,10 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Currency, PlanAvailability, PlanType
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.repository import PricingRepository
@@ -41,22 +40,19 @@ async def _create_trial_plan(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=3, order_index=0, base_price=price)],
-        )
+        plan.id, [SetPlanDurationDto(days=3, order_index=0, base_price=price)]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     if availability is not PlanAvailability.ALL:
         await plan_repository.update_access(
-            UpdatePlanAccessDto(
-                plan_id=plan.id,
+            plan.id,
+            PlanAccessDto(
                 availability=availability,
                 allowed_telegram_ids=allowed_telegram_ids or [],
                 allowed_emails=[],
-            )
+            ),
         )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 

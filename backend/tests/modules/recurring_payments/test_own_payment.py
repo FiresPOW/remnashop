@@ -185,7 +185,13 @@ async def test_state_skips_the_lookup_in_a_shop_without_auto_renewal(uow, monkey
         get_raw_settings=AsyncMock(),
     )
     use_case = GetOwnRecurringPaymentUseCase(
-        recurring, transactions, MagicMock(), gateways, uow, ShippedRecurringTermsTexts()
+        recurring,
+        transactions,
+        MagicMock(),
+        gateways,
+        uow,
+        ShippedRecurringTermsTexts(),
+        MagicMock(),
     )
     state = await use_case.system(
         GetOwnRecurringPaymentDto(subscription_id=7, channel=PurchaseChannel.BOT)

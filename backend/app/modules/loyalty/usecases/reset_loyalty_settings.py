@@ -16,7 +16,7 @@ from app.modules.pricing import PricingRepository
 
 
 class ResetLoyaltySettingsUseCase(UseCase[None, LoyaltySettingsDto]):
-    required_permission = Permission.LOYALTY_SETTINGS_RESET
+    required_permission = Permission.LOYALTY_SETTINGS_MANAGE
 
     def __init__(
         self,

@@ -4,7 +4,7 @@ from app.core.actor import Actor
 from app.core.config import AppConfig
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ConflictError, NotFoundError, ValidationError
+from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError, ValidationError
 from app.core.ports import EventPublisher
 from app.core.security import generate_password, hash_password
 from app.core.security.permissions import Permission
@@ -34,6 +34,11 @@ class PromoteToAdminUseCase(UseCase[PromoteToAdminDto, AdminWithPasswordDto]):
             target = await self._user_repository.find_by_id(data.user_id)
             if target is None or target.deleted_at is not None:
                 raise NotFoundError("User not found", code=ErrorCode.USER_NOT_FOUND)
+            if target.is_review_account:
+                raise PermissionDeniedError(
+                    "The site review account can't be promoted",
+                    code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED,
+                )
             if not target.is_customer:
                 raise ConflictError(
                     "User is already privileged", code=ErrorCode.USER_ALREADY_PRIVILEGED

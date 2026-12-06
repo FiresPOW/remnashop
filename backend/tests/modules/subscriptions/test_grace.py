@@ -11,7 +11,6 @@ from app.modules.plans.dto import (
     PlanDto,
     PlanDurationDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.settings.dto import GraceSettingsDto
@@ -196,10 +195,7 @@ async def test_grace_candidates_and_ended(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500"))]
     )
     snapshot = make_plan_snapshot(plan_id=plan.id)
     fresh = await _create(subscription_repository, user_repository, 9002, plan_snapshot=snapshot)
@@ -230,10 +226,7 @@ async def _grace_plan(plans: PlanRepository, code: str, price: str, **overrides:
         )
     )
     return await plans.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal(price))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal(price))]
     )
 
 

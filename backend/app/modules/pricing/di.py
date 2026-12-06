@@ -1,16 +1,12 @@
-from dishka import Provider, Scope, provide, provide_all
+from dishka import Provider, Scope, provide
 
 from app.modules.pricing.repository import PricingRepository
-from app.modules.pricing.usecases import UpdateCurrencyRateUseCase
 
 
 class PricingProvider(Provider):
     scope = Scope.REQUEST
 
     pricing_repository = provide(PricingRepository)
-    use_cases = provide_all(
-        UpdateCurrencyRateUseCase,
-    )
 
 
 def get_pricing_providers() -> list[Provider]:

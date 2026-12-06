@@ -9,7 +9,7 @@ from app.core.usecase import UseCase
 from app.core.utils.time import datetime_now
 from app.modules.loyalty.dto import RecalculateLoyaltyDto
 from app.modules.loyalty.repository import LoyaltyRepository
-from app.modules.loyalty.tiers import months_before, resolve_percent
+from app.modules.loyalty.tiers import paid_since, resolve_percent
 from app.modules.transactions import TransactionRepository
 from app.modules.users import UserRepository
 
@@ -35,13 +35,8 @@ class RecalculateLoyaltyDiscountsUseCase(UseCase[RecalculateLoyaltyDto, int]):
             active = settings.enabled and bool(settings.tiers)
             totals: dict[int, Decimal] = {}
             if active:
-                paid_since = (
-                    months_before(datetime_now(), settings.window_months)
-                    if settings.window_months is not None
-                    else None
-                )
                 totals = await self._transaction_repository.sum_paid_anchor_amount_per_user(
-                    data.user_ids, paid_since=paid_since
+                    data.user_ids, paid_since=paid_since(settings, datetime_now())
                 )
             if data.user_ids is not None:
                 scope = data.user_ids

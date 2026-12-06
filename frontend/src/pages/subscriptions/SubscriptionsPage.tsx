@@ -90,10 +90,9 @@ export function SubscriptionsPage() {
 
   const permissions = usePermissions();
   const canViewDetails = permissions.includes("SUBSCRIPTIONS_DETAIL_VIEW");
-  const canViewStats = permissions.includes("SUBSCRIPTIONS_STATS_VIEW");
   const [statsState, refreshStats] = useAsyncResource(
-    (signal) => (canViewStats ? getSubscriptionListStats(signal) : Promise.resolve(null)),
-    { deps: [canViewStats], keepData: true },
+    (signal) => getSubscriptionListStats(signal),
+    { keepData: true },
   );
   const stats = statsState.kind === "ready" ? statsState.data : null;
 
@@ -215,44 +214,42 @@ export function SubscriptionsPage() {
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || statsState.kind === "loading"} />
       <div className="flex flex-col gap-5">
-      {canViewStats && (
-        <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
-          <KpiTile
-            panel
-            icon={CircleCheck}
-            label={t("subscriptions.kpi.paidActive")}
-            value={stats ? String(stats.paid_active) : t("common.none")}
-            hint={stats?.active_trials ? t("subscriptions.kpi.trialsHint", { count: stats.active_trials }) : undefined}
-          />
-          <KpiTile
-            panel
-            icon={Hourglass}
-            label={t("subscriptions.kpi.expiring")}
-            value={stats ? String(stats.expiring) : t("common.none")}
-            hint={stats ? t("subscriptions.kpi.expiringHint", { count: stats.expiring_urgent }) : undefined}
-          />
-          <KpiTile
-            panel
-            icon={Gauge}
-            label={t("subscriptions.kpi.limited")}
-            value={stats ? String(stats.limited) : t("common.none")}
-            hint={stats ? t("subscriptions.kpi.disabledHint", { count: stats.disabled }) : undefined}
-          />
-          <KpiTile
-            panel
-            icon={Unplug}
-            label={t("subscriptions.kpi.neverConnected")}
-            value={stats ? String(stats.paying_never_connected) : t("common.none")}
-            hint={
-              stats && stats.paying > 0
-                ? t("subscriptions.kpi.neverConnectedHint", {
-                    percent: formatPercent(String(stats.paying_never_connected / stats.paying), i18n.language),
-                  })
-                : undefined
-            }
-          />
-        </div>
-      )}
+      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+        <KpiTile
+          panel
+          icon={CircleCheck}
+          label={t("subscriptions.kpi.paidActive")}
+          value={stats ? String(stats.paid_active) : t("common.none")}
+          hint={stats?.active_trials ? t("subscriptions.kpi.trialsHint", { count: stats.active_trials }) : undefined}
+        />
+        <KpiTile
+          panel
+          icon={Hourglass}
+          label={t("subscriptions.kpi.expiring")}
+          value={stats ? String(stats.expiring) : t("common.none")}
+          hint={stats ? t("subscriptions.kpi.expiringHint", { count: stats.expiring_urgent }) : undefined}
+        />
+        <KpiTile
+          panel
+          icon={Gauge}
+          label={t("subscriptions.kpi.limited")}
+          value={stats ? String(stats.limited) : t("common.none")}
+          hint={stats ? t("subscriptions.kpi.disabledHint", { count: stats.disabled }) : undefined}
+        />
+        <KpiTile
+          panel
+          icon={Unplug}
+          label={t("subscriptions.kpi.neverConnected")}
+          value={stats ? String(stats.paying_never_connected) : t("common.none")}
+          hint={
+            stats && stats.paying > 0
+              ? t("subscriptions.kpi.neverConnectedHint", {
+                  percent: formatPercent(String(stats.paying_never_connected / stats.paying), i18n.language),
+                })
+              : undefined
+          }
+        />
+      </div>
       <div className="glass-panel relative shrink-0 rounded-3xl p-4">
         {state.kind === "ready" && isFetching && <RefetchSpinner />}
         <AnimatedHeight>

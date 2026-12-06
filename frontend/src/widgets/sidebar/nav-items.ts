@@ -84,16 +84,7 @@ export const SETTINGS_TABS: SettingsTab[] = [
     key: "appearance",
     to: "appearance",
     icon: Palette,
-    anyOf: [
-      "APPEARANCE_SETTINGS_MANAGE",
-      "APPEARANCE_SETTINGS_RESET",
-      "APPEARANCE_LOGO_UPLOAD",
-      "APPEARANCE_LOGO_DELETE",
-      "APPEARANCE_FAVICON_UPLOAD",
-      "APPEARANCE_FAVICON_DELETE",
-      "APPEARANCE_APP_ICON_UPLOAD",
-      "APPEARANCE_APP_ICON_DELETE",
-    ],
+    anyOf: ["APPEARANCE_SETTINGS_MANAGE", "APPEARANCE_IMAGE_UPLOAD", "APPEARANCE_IMAGE_DELETE"],
   },
   {
     key: "gateways",

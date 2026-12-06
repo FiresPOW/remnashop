@@ -86,7 +86,7 @@ export function PricingMatrix({ book, onChanged, onSaved }: PricingMatrixProps) 
   const permissions = usePermissions();
   // the dialog previews the change before applying it
   const canBulkAdjust =
-    permissions.includes("PRICING_BASE_ADJUST_MANAGE") && permissions.includes("PRICING_PREVIEW_VIEW");
+    permissions.includes("PRICING_BASE_ADJUST_MANAGE") && permissions.includes("PRICING_VIEW");
 
   const canEditAny =
     permissions.includes("PRICING_MATRIX_MANAGE") &&

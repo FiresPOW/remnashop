@@ -21,8 +21,6 @@ _ALL = {
     Permission.BROADCASTS_RECIPIENTS_VIEW,
     Permission.BROADCASTS_MEDIA_SET,
     Permission.BROADCASTS_MEDIA_DELETE,
-    Permission.BROADCASTS_AUDIENCE_PREVIEW,
-    Permission.BROADCASTS_SUMMARY_VIEW,
 }
 
 
@@ -39,7 +37,6 @@ def test_tokens_cannot_send_recall_retry_or_delete() -> None:
     assert Permission.BROADCASTS_TEST_SEND not in TOKEN_GRANTABLE_PERMISSIONS
     assert Permission.BROADCASTS_DELETE not in TOKEN_GRANTABLE_PERMISSIONS
     assert Permission.BROADCASTS_CREATE in TOKEN_GRANTABLE_PERMISSIONS
-    assert Permission.BROADCASTS_SUMMARY_VIEW in TOKEN_GRANTABLE_PERMISSIONS
 
 
 def test_tokens_cannot_add_or_sync_blacklist_sources() -> None:

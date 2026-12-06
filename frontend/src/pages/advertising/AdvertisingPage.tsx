@@ -32,9 +32,8 @@ import { Badge } from "@shared/ui/Badge";
 import { GLASS_LIST_HEAD_CLASS, LIST_BODY_CLASS, LIST_SCROLL_X_CLASS, PAGE_CLASS, PAGE_SCROLL_UNDER_BAR_CLASS, PAGE_TOOLBAR_CLASS } from "@shared/ui/classes";
 import { ListRow } from "@shared/ui/ListRow";
 
-const STATS_GRID_CLASSNAME =
+const GRID_CLASSNAME =
   "grid grid-cols-[32px_minmax(0,1fr)_88px_80px_104px_104px_80px_104px_16px] items-center gap-3";
-const PLAIN_GRID_CLASSNAME = "grid grid-cols-[32px_minmax(0,1fr)_104px_104px_16px] items-center gap-3";
 
 // mirrors AdLinkRepository.list_paginated: active first, then newest
 function compareAdLinks(a: AdLink, b: AdLink): number {
@@ -57,9 +56,7 @@ export function AdvertisingPage() {
   const canCreate = permissions.includes("AD_LINKS_CREATE");
   const canUpdate = permissions.includes("AD_LINKS_UPDATE");
   const canDelete = permissions.includes("AD_LINKS_DELETE");
-  const canGenerateCode = permissions.includes("AD_LINKS_GENERATE_CODE");
-  const canViewStats = permissions.includes("AD_LINKS_STATS_VIEW");
-  const canViewSummary = permissions.includes("AD_LINKS_SUMMARY_VIEW");
+  const canViewStats = permissions.includes("AD_LINKS_DETAIL_VIEW");
   const canViewUsers = permissions.includes("AD_LINKS_USERS_VIEW");
   const canShare = permissions.includes("AD_LINKS_SHARE_VIEW");
 
@@ -75,13 +72,13 @@ export function AdvertisingPage() {
   );
 
   const [summaryState, reloadSummary] = useAsyncResource(
-    (signal) => (canViewSummary ? getAdvertisingSummary({ isActive, createdFrom }, signal) : Promise.resolve(null)),
-    { deps: [canViewSummary, isActive, createdFrom], keepData: true },
+    (signal) => getAdvertisingSummary({ isActive, createdFrom }, signal),
+    { deps: [isActive, createdFrom], keepData: true },
   );
   const [compareState, reloadCompare] = useAsyncResource(
     (signal) =>
-      canViewSummary ? getAdvertisingSummary({ isActive, ...previousWindow(period) }, signal) : Promise.resolve(null),
-    { deps: [canViewSummary, isActive, period] },
+      getAdvertisingSummary({ isActive, ...previousWindow(period) }, signal),
+    { deps: [isActive, period] },
   );
   const summary = summaryState.kind === "ready" ? summaryState.data : null;
   const compareSummary = compareState.kind === "ready" ? compareState.data : null;
@@ -130,7 +127,6 @@ export function AdvertisingPage() {
     );
   };
 
-  const gridClassName = canViewSummary ? STATS_GRID_CLASSNAME : PLAIN_GRID_CLASSNAME;
   const none = t("common.none");
   const money = (amount: string) => formatMoney(amount, summary?.report_currency ?? "", i18n.language);
   const trendHint = period ? t("advertising.stats.periodTrend", { days: period }) : t("advertising.stats.totalTrend");
@@ -163,24 +159,22 @@ export function AdvertisingPage() {
             ]}
           />
         </div>
-        {canViewSummary && (
-          <div className="min-w-40 flex-1 md:min-w-0">
-            <SelectDropdown
-              id="advertising-period"
-              value={String(period)}
-              onChange={(value) => setPeriod(Number(value) as PeriodDays)}
-              icon={CalendarRange}
-              size="compact"
-              glassPopover
-              placeholder={t("dashboard.periodAll")}
-              options={PERIOD_DAYS.map((days) => ({
-                value: String(days),
-                label: days === 0 ? t("dashboard.periodAll") : t("dashboard.periodDays", { count: days }),
-                icon: CalendarRange,
-              }))}
-            />
-          </div>
-        )}
+        <div className="min-w-40 flex-1 md:min-w-0">
+          <SelectDropdown
+            id="advertising-period"
+            value={String(period)}
+            onChange={(value) => setPeriod(Number(value) as PeriodDays)}
+            icon={CalendarRange}
+            size="compact"
+            glassPopover
+            placeholder={t("dashboard.periodAll")}
+            options={PERIOD_DAYS.map((days) => ({
+              value: String(days),
+              label: days === 0 ? t("dashboard.periodAll") : t("dashboard.periodDays", { count: days }),
+              icon: CalendarRange,
+            }))}
+          />
+        </div>
         {canCreate && (
           <Button variant="glassAccent" type="button" onClick={() => setIsCreateOpen(true)} className="ml-auto">
             <Plus className="size-4" />
@@ -193,63 +187,61 @@ export function AdvertisingPage() {
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
       <div className="flex flex-col gap-5">
-      {canViewSummary && (
-        <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
-          <KpiTile
-            panel
-            icon={UserPlus}
-            label={t("advertising.stats.attributions")}
-            value={summary ? String(summary.attributions_count) : none}
-            trend={countTrend((s) => s.attributions_count)}
-            hint={
-              summary
-                ? t("advertising.stats.channelSplit", {
-                    bot: summary.attributions_by_channel.BOT ?? 0,
-                    web: summary.attributions_by_channel.WEBCABINET ?? 0,
-                  })
-                : undefined
-            }
-          />
-          <KpiTile
-            panel
-            icon={ShoppingCart}
-            label={t("advertising.stats.paidCount")}
-            value={summary ? String(summary.paid_count) : none}
-            trend={countTrend((s) => s.paid_count)}
-            hint={
-              summary
-                ? `${t("advertising.stats.conversionRate")} ${
-                    summary.attributions_count > 0 ? formatPercent(summary.conversion_rate, i18n.language) : none
-                  }`
-                : undefined
-            }
-          />
-          <KpiTile
-            panel
-            icon={Banknote}
-            label={t("advertising.stats.cost")}
-            value={summary ? money(summary.cost) : none}
-            hint={summary ? `${t("advertising.stats.cpa")} ${summary.cpa != null ? money(summary.cpa) : none}` : undefined}
-          />
-          <KpiTile
-            panel
-            icon={Wallet}
-            label={t("advertising.stats.revenue")}
-            value={summary ? money(summary.revenue) : none}
-            trend={revenueTrend}
-            hint={
-              summary ? (
-                <>
-                  {t("advertising.stats.roi")}{" "}
-                  <span className={`font-semibold ${roiClassName(summary.roi)}`}>
-                    {summary.roi != null ? formatPercent(summary.roi, i18n.language, true) : none}
-                  </span>
-                </>
-              ) : undefined
-            }
-          />
-        </div>
-      )}
+      <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
+        <KpiTile
+          panel
+          icon={UserPlus}
+          label={t("advertising.stats.attributions")}
+          value={summary ? String(summary.attributions_count) : none}
+          trend={countTrend((s) => s.attributions_count)}
+          hint={
+            summary
+              ? t("advertising.stats.channelSplit", {
+                  bot: summary.attributions_by_channel.BOT ?? 0,
+                  web: summary.attributions_by_channel.WEBCABINET ?? 0,
+                })
+              : undefined
+          }
+        />
+        <KpiTile
+          panel
+          icon={ShoppingCart}
+          label={t("advertising.stats.paidCount")}
+          value={summary ? String(summary.paid_count) : none}
+          trend={countTrend((s) => s.paid_count)}
+          hint={
+            summary
+              ? `${t("advertising.stats.conversionRate")} ${
+                  summary.attributions_count > 0 ? formatPercent(summary.conversion_rate, i18n.language) : none
+                }`
+              : undefined
+          }
+        />
+        <KpiTile
+          panel
+          icon={Banknote}
+          label={t("advertising.stats.cost")}
+          value={summary ? money(summary.cost) : none}
+          hint={summary ? `${t("advertising.stats.cpa")} ${summary.cpa != null ? money(summary.cpa) : none}` : undefined}
+        />
+        <KpiTile
+          panel
+          icon={Wallet}
+          label={t("advertising.stats.revenue")}
+          value={summary ? money(summary.revenue) : none}
+          trend={revenueTrend}
+          hint={
+            summary ? (
+              <>
+                {t("advertising.stats.roi")}{" "}
+                <span className={`font-semibold ${roiClassName(summary.roi)}`}>
+                  {summary.roi != null ? formatPercent(summary.roi, i18n.language, true) : none}
+                </span>
+              </>
+            ) : undefined
+          }
+        />
+      </div>
 
       <div className="glass-panel relative shrink-0 rounded-3xl p-4">
         {state.kind === "ready" && isFetching && <RefetchSpinner />}
@@ -265,18 +257,16 @@ export function AdvertisingPage() {
         {state.kind === "ready" && state.items.length > 0 && (
           <>
             <div className={LIST_SCROLL_X_CLASS}>
-              <div className={canViewSummary ? "min-w-[900px]" : "min-w-[560px]"}>
-                <div className={`${gridClassName} ${GLASS_LIST_HEAD_CLASS}`}>
+              <div className="min-w-[900px]">
+                <div className={`${GRID_CLASSNAME} ${GLASS_LIST_HEAD_CLASS}`}>
                   <span className="col-span-2">{t("advertising.columns.link")}</span>
-                  {canViewSummary && (
-                    <>
-                      <span className="text-right">{t("advertising.stats.attributions")}</span>
-                      <span className="text-right">{t("advertising.columns.paid")}</span>
-                      <span className="text-right">{t("advertising.stats.conversionRate")}</span>
-                    </>
-                  )}
+                  <>
+                    <span className="text-right">{t("advertising.stats.attributions")}</span>
+                    <span className="text-right">{t("advertising.columns.paid")}</span>
+                    <span className="text-right">{t("advertising.stats.conversionRate")}</span>
+                  </>
                   <span className="text-right">{t("advertising.stats.cost")}</span>
-                  {canViewSummary && <span className="text-right">{t("advertising.stats.roi")}</span>}
+                  <span className="text-right">{t("advertising.stats.roi")}</span>
                   <span>{t("advertising.columns.status")}</span>
                   <span />
                 </div>
@@ -292,41 +282,37 @@ export function AdvertisingPage() {
                         key={link.id}
                         type="button"
                         onClick={() => setDetailsId(link.id)}
-                        className={gridClassName}
+                        className={GRID_CLASSNAME}
                       >
                         <IconCircle icon={Link2} tone={link.is_active ? "success" : "neutral"} />
                         <CellText title={link.name} sub={link.code} mono />
-                        {canViewSummary && (
-                          <>
-                            <span className="text-right text-sm font-semibold tabular-nums text-foreground">
-                              {metrics?.attributions_count ?? none}
+                        <>
+                          <span className="text-right text-sm font-semibold tabular-nums text-foreground">
+                            {metrics?.attributions_count ?? none}
+                          </span>
+                          <span className="text-right text-sm tabular-nums text-foreground">
+                            {metrics?.paid_count ?? none}
+                          </span>
+                          <span className="flex flex-col items-end gap-1">
+                            <span className="text-sm tabular-nums text-foreground">
+                              {conversion !== null ? formatPercent(String(conversion), i18n.language) : none}
                             </span>
-                            <span className="text-right text-sm tabular-nums text-foreground">
-                              {metrics?.paid_count ?? none}
+                            <span className="h-[3px] w-14 overflow-hidden rounded-full glass-track">
+                              <span
+                                className="block h-full rounded-full bg-primary"
+                                style={{ width: `${(conversion ?? 0) * 100}%` }}
+                              />
                             </span>
-                            <span className="flex flex-col items-end gap-1">
-                              <span className="text-sm tabular-nums text-foreground">
-                                {conversion !== null ? formatPercent(String(conversion), i18n.language) : none}
-                              </span>
-                              <span className="h-[3px] w-14 overflow-hidden rounded-full glass-track">
-                                <span
-                                  className="block h-full rounded-full bg-primary"
-                                  style={{ width: `${(conversion ?? 0) * 100}%` }}
-                                />
-                              </span>
-                            </span>
-                          </>
-                        )}
+                          </span>
+                        </>
                         <span className="text-right text-sm tabular-nums text-foreground">
                           {formatMoney(link.cost, link.cost_currency, i18n.language)}
                         </span>
-                        {canViewSummary && (
-                          <span
-                            className={`text-right text-sm font-semibold tabular-nums ${roiClassName(metrics?.roi ?? null)}`}
-                          >
-                            {metrics?.roi != null ? formatPercent(metrics.roi, i18n.language, true) : none}
-                          </span>
-                        )}
+                        <span
+                          className={`text-right text-sm font-semibold tabular-nums ${roiClassName(metrics?.roi ?? null)}`}
+                        >
+                          {metrics?.roi != null ? formatPercent(metrics.roi, i18n.language, true) : none}
+                        </span>
                         <span>
                           <Badge tone={link.is_active ? "success" : "neutral"}>
                             {link.is_active ? t("advertising.status.active") : t("advertising.status.paused")}
@@ -361,7 +347,6 @@ export function AdvertisingPage() {
 
       {isCreateOpen && (
         <AdLinkCreateDialog
-          canGenerateCode={canGenerateCode}
           onClose={() => setIsCreateOpen(false)}
           onSaved={handleSaved}
         />

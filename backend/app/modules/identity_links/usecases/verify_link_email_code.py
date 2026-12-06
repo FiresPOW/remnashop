@@ -2,20 +2,29 @@ from redis.asyncio import Redis
 
 from app.core.db.uow import UnitOfWork
 from app.core.ports import EventPublisher
+from app.core.security.permissions import Permission
+from app.core.usecase import UseCase
 from app.modules.cabinet_auth import (
     assert_code_reached_owner,
     email_key,
     require_email_sign_in,
     verify_email_code,
 )
-from app.modules.identity_links.dto import IdentityClaimDto, IdentityKind, LinkResultDto
+from app.modules.identity_links.dto import (
+    IdentityClaimDto,
+    IdentityKind,
+    LinkResultDto,
+    VerifyLinkEmailCodeDto,
+)
 from app.modules.identity_links.email_codes import LinkEmailCodeStore, link_fail_key
 from app.modules.identity_links.linker import IdentityLinker
 from app.modules.settings import SettingsRepository
 from app.modules.users import UserDto, UserRepository
 
 
-class VerifyLinkEmailCodeUseCase:
+class VerifyLinkEmailCodeUseCase(UseCase[VerifyLinkEmailCodeDto, LinkResultDto, UserDto]):
+    required_permission = Permission.PUBLIC
+
     def __init__(
         self,
         settings_repository: SettingsRepository,
@@ -34,7 +43,8 @@ class VerifyLinkEmailCodeUseCase:
         self._user_repository = user_repository
         self._uow = uow
 
-    async def execute(self, user: UserDto, email: str, code: str, client_ip: str) -> LinkResultDto:
+    async def _execute(self, user: UserDto, data: VerifyLinkEmailCodeDto) -> LinkResultDto:
+        email, client_ip = data.email, data.client_ip
         async with self._uow:
             await require_email_sign_in(self._settings_repository)
         grant = await verify_email_code(
@@ -43,7 +53,7 @@ class VerifyLinkEmailCodeUseCase:
             self._event_publisher,
             self._uow,
             email,
-            code,
+            data.code,
             client_ip,
             budget=link_fail_key(user.id, email_key(email)),
         )

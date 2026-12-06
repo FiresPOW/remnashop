@@ -247,6 +247,11 @@ function TransactionDetailsDialogBody({
                   {order.markup_percent > 0 && (
                     <span className="block">{t("transactions.details.markup", { percent: order.markup_percent })}</span>
                   )}
+                  {Number(order.method_markup_percent) > 0 && (
+                    <span className="block">
+                      {t("transactions.details.methodMarkup", { percent: Number(order.method_markup_percent) })}
+                    </span>
+                  )}
                   {hasDiscount(order) || hasCredit
                     ? [
                         hasCredit && t("transactions.details.changeCredit", { amount: money(order.change_credit) }),
@@ -260,7 +265,9 @@ function TransactionDetailsDialogBody({
                       ]
                         .filter(Boolean)
                         .join(" + ")
-                    : order.markup_percent === 0 && t("transactions.details.noDiscount")}
+                    : order.markup_percent === 0 &&
+                      Number(order.method_markup_percent) === 0 &&
+                      t("transactions.details.noDiscount")}
                 </>
               }
             />

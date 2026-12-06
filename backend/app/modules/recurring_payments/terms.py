@@ -4,6 +4,7 @@ from typing import Final, Optional
 
 from babel.numbers import format_decimal
 
+from app.core.constants import ZERO_AMOUNT
 from app.core.enums import Currency, Locale, PurchaseChannel, PurchaseType
 from app.modules.recurring_payments.dto import RecurringTerms
 from app.modules.recurring_payments.policy import (
@@ -31,6 +32,7 @@ async def build_recurring_terms(
     duration_days: int,
     locale: Locale,
     channel: PurchaseChannel,
+    method_markup_percent: Decimal = ZERO_AMOUNT,
 ) -> RecurringTerms:
     amount = Decimal(format(amount_limit.normalize(), "f"))
     initial = Decimal(format(initial_amount.normalize(), "f"))
@@ -71,6 +73,7 @@ async def build_recurring_terms(
         amount_limit=amount,
         currency=currency,
         duration_days=duration_days,
+        method_markup_percent=method_markup_percent,
         lead_minutes=lead_minutes,
         retry_minutes=policy.retry_minutes,
         max_overdue_hours=policy.max_overdue_hours,

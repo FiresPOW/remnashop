@@ -10,7 +10,7 @@ Subclass `core.usecase.UseCase[InputDto, OutputDto]`:
 
 - Set `required_permission: Permission` as a class attribute.
 - Implement `async def _execute(self, actor: Actor, data: InputDto) -> OutputDto`. `core.actor.Actor` covers both a session's `UserDto` and an API token's `SyntheticActor`; a usecase acting on the caller's own account (checkout, trial, devices, catalog, promocode activation) declares `UseCase[InputDto, OutputDto, UserDto]` instead, so mypy refuses a token actor and its route resolves the actor through `get_current_user`.
-- The base class's `__call__(actor, data)` runs `_check_permissions(actor)` before `_execute` — the actor is checked against `required_permission`, not assumed valid. See [permissions-roles.md](permissions-roles.md).
+- The base class's `__call__(actor, data)` runs `check_permissions(actor)` before `_execute` — the actor is checked against `required_permission`, not assumed valid. See [permissions-roles.md](permissions-roles.md).
 - A usecase with no `required_permission` set **denies by default** (fails closed), it does not silently allow.
 - `.system` gives a `BoundUseCase` pre-bound to a synthetic system actor (`core.actor.SYSTEM_ACTOR`), for background/internal callers that have no real actor and skip the permission check entirely.
 - `modules/oauth/`'s four OAuth-**connect** classes (`OAuthConnectAuthorizeUseCase`, `OAuthConnectCallbackUseCase`, `OAuthDisconnectUseCase`, `ListOAuthIdentitiesUseCase` — linking/unlinking a provider to an *already-logged-in* user's account, `required_permission = Permission.OWN_ACCOUNT_MANAGE`) are this pattern: they subclass `UseCase` and take a real `actor`. Don't confuse them with the OAuth-**login** classes below, which are a different flow (no existing session) and genuinely pattern 2.
@@ -56,8 +56,6 @@ Plain DI-injected classes with an `execute()` method, no `UseCase` base, no acto
 - `modules/settings/`: `GetPublicAppearanceUseCase`/`GetPublicAppearanceImageUseCase` — the logo/favicon on the pre-login page.
 - `modules/emoji_packs/`: public emoji thumbnails/animations (`/emoji-packs/*`), fetched as plain `<img>` sources that can't carry a bearer token.
 - `modules/legal/` (`ListVisibleLegalDocumentsUseCase`), `modules/connect_guide/` (`GetPublicConnectGuideUseCase`), `modules/users/` (`UnsubscribeMarketingUseCase`, an HMAC-signed link): zero-session reads and writes.
-
-The same plain shape serves cabinet-session usecases that take the signed-in customer as `user: UserDto` (from `get_cabinet_user`) rather than an actor with permissions: `modules/identity_links/` (link/unlink identities, confirm a merge) and `legal`'s pending/accept documents.
 
 There is structurally no actor yet — that's what these usecases produce. Don't force them into `UseCase` with a placeholder actor.
 

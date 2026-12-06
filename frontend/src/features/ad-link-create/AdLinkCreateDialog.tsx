@@ -30,24 +30,22 @@ import { Input, TextArea } from "@shared/ui/glass/Input";
 const FORM_ID = "adlink-create-form";
 
 interface AdLinkCreateDialogProps {
-  canGenerateCode: boolean;
   onClose: () => void;
   onSaved: (adLink: AdLink) => void;
 }
 
 
-export function AdLinkCreateDialog({ canGenerateCode, onClose, onSaved }: AdLinkCreateDialogProps) {
+export function AdLinkCreateDialog({ onClose, onSaved }: AdLinkCreateDialogProps) {
   return (
     <Modal onClose={onClose} size="lg" scrollable>
-      <AdLinkCreateDialogBody canGenerateCode={canGenerateCode} onSaved={onSaved} />
+      <AdLinkCreateDialogBody onSaved={onSaved} />
     </Modal>
   );
 }
 
 function AdLinkCreateDialogBody({
-  canGenerateCode,
   onSaved,
-}: Pick<AdLinkCreateDialogProps, "canGenerateCode" | "onSaved">) {
+}: Pick<AdLinkCreateDialogProps, "onSaved">) {
   const { t } = useTranslation();
   const close = useModalClose();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -173,16 +171,14 @@ function AdLinkCreateDialogBody({
                   mono
                   className="flex-1"
                 />
-                {canGenerateCode && (
-                  <Button
-                    variant="glass"
-                    onClick={() => void handleGenerate()}
-                    icon={Dices}
-                    isLoading={isGenerating}
-                  >
-                    {t("advertising.create.generate")}
-                  </Button>
-                )}
+                <Button
+                  variant="glass"
+                  onClick={() => void handleGenerate()}
+                  icon={Dices}
+                  isLoading={isGenerating}
+                >
+                  {t("advertising.create.generate")}
+                </Button>
               </div>
               {isCodeInvalid && (
                 <p id="adlink-code-hint" className="text-xs text-error">

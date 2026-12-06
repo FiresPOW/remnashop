@@ -340,6 +340,12 @@ class CreateSubscriptionDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SubscriptionSquadsDto:
+    internal_squads: list[UUID]
+    external_squad: Optional[UUID]
+
+
+@dataclass(frozen=True, kw_only=True)
 class UpdateSubscriptionDto:
     subscription_id: int
     tag: Optional[str] = None
@@ -349,6 +355,8 @@ class UpdateSubscriptionDto:
     expire_at: Optional[datetime] = None
     # None above means "leave as is"; these were sent as null to empty them
     cleared: frozenset[str] = frozenset()
+    # needs SUBSCRIPTIONS_SQUADS_MANAGE on top of SUBSCRIPTIONS_UPDATE
+    squads: Optional[SubscriptionSquadsDto] = None
 
 
 @dataclass(frozen=True, kw_only=True)

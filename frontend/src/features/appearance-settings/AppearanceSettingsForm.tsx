@@ -48,13 +48,13 @@ const ACCEPTED_FILE_TYPES = `image/jpeg,image/png,image/webp,${SVG_MIME_TYPE}`;
 const IMAGE_LIMITS: Record<AppearanceImageKind, { minSide: number; maxSide: number; maxKb: number }> = {
   logo: { minSide: 128, maxSide: 1024, maxKb: 1024 },
   favicon: { minSide: 32, maxSide: 512, maxKb: 256 },
-  "app-icon": { minSide: 512, maxSide: 1024, maxKb: 1024 },
+  app_icon: { minSide: 512, maxSide: 1024, maxKb: 1024 },
 };
 
 const IMAGE_FLAGS: Record<AppearanceImageKind, "has_logo" | "has_favicon" | "has_app_icon"> = {
   logo: "has_logo",
   favicon: "has_favicon",
-  "app-icon": "has_app_icon",
+  app_icon: "has_app_icon",
 };
 
 const ACCENT_COLOR_PRESETS: readonly string[] = [
@@ -356,14 +356,14 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     setIsResetting(true);
     try {
       // Each image goes through its own delete endpoint so its permission still applies.
-      if (state.kind === "ready" && state.data.has_logo && permissions.includes("APPEARANCE_LOGO_DELETE")) {
+      if (state.kind === "ready" && state.data.has_logo && permissions.includes("APPEARANCE_IMAGE_DELETE")) {
         await deleteAppearanceImage(target, "logo");
       }
-      if (state.kind === "ready" && state.data.has_favicon && permissions.includes("APPEARANCE_FAVICON_DELETE")) {
+      if (state.kind === "ready" && state.data.has_favicon && permissions.includes("APPEARANCE_IMAGE_DELETE")) {
         await deleteAppearanceImage(target, "favicon");
       }
-      if (state.kind === "ready" && state.data.has_app_icon && permissions.includes("APPEARANCE_APP_ICON_DELETE")) {
-        await deleteAppearanceImage(target, "app-icon");
+      if (state.kind === "ready" && state.data.has_app_icon && permissions.includes("APPEARANCE_IMAGE_DELETE")) {
+        await deleteAppearanceImage(target, "app_icon");
       }
       const data = await resetAppearanceSettings(target);
       seedBranding(data);
@@ -385,12 +385,12 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   };
 
   const canManage = permissions.includes("APPEARANCE_SETTINGS_MANAGE");
-  const canReset = permissions.includes("APPEARANCE_SETTINGS_RESET");
-  const canLogo = permissions.includes("APPEARANCE_LOGO_UPLOAD") || permissions.includes("APPEARANCE_LOGO_DELETE");
+  const canReset = permissions.includes("APPEARANCE_SETTINGS_MANAGE");
+  const canLogo = permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canFavicon =
-    permissions.includes("APPEARANCE_FAVICON_UPLOAD") || permissions.includes("APPEARANCE_FAVICON_DELETE");
+    permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canAppIcon =
-    permissions.includes("APPEARANCE_APP_ICON_UPLOAD") || permissions.includes("APPEARANCE_APP_ICON_DELETE");
+    permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canImages = canLogo || canFavicon || canAppIcon;
 
   const dirty =
@@ -456,8 +456,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                           hasImage={state.data.has_logo}
                           label={t("settings.appearance.logoLabel")}
                           hint={t("settings.appearance.logoHint")}
-                          canUpload={permissions.includes("APPEARANCE_LOGO_UPLOAD")}
-                          canDelete={permissions.includes("APPEARANCE_LOGO_DELETE")}
+                          canUpload={permissions.includes("APPEARANCE_IMAGE_UPLOAD")}
+                          canDelete={permissions.includes("APPEARANCE_IMAGE_DELETE")}
                           onChanged={(hasImage) => handleImageChanged("logo", hasImage)}
                         />
                         </div>
@@ -470,8 +470,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                           hasImage={state.data.has_favicon}
                           label={t("settings.appearance.faviconLabel")}
                           hint={t("settings.appearance.faviconHint")}
-                          canUpload={permissions.includes("APPEARANCE_FAVICON_UPLOAD")}
-                          canDelete={permissions.includes("APPEARANCE_FAVICON_DELETE")}
+                          canUpload={permissions.includes("APPEARANCE_IMAGE_UPLOAD")}
+                          canDelete={permissions.includes("APPEARANCE_IMAGE_DELETE")}
                           onChanged={(hasImage) => handleImageChanged("favicon", hasImage)}
                         />
                         </div>
@@ -480,13 +480,13 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                         <div className="min-w-0 flex-1">
                         <ImageSlot
                           target={target}
-                          kind="app-icon"
+                          kind="app_icon"
                           hasImage={state.data.has_app_icon}
                           label={t("settings.appearance.appIconLabel")}
                           hint={t("settings.appearance.appIconHint")}
-                          canUpload={permissions.includes("APPEARANCE_APP_ICON_UPLOAD")}
-                          canDelete={permissions.includes("APPEARANCE_APP_ICON_DELETE")}
-                          onChanged={(hasImage) => handleImageChanged("app-icon", hasImage)}
+                          canUpload={permissions.includes("APPEARANCE_IMAGE_UPLOAD")}
+                          canDelete={permissions.includes("APPEARANCE_IMAGE_DELETE")}
+                          onChanged={(hasImage) => handleImageChanged("app_icon", hasImage)}
                         />
                         </div>
                       )}

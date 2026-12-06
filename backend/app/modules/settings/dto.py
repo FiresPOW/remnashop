@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import tzinfo
+from datetime import datetime, tzinfo
 from enum import StrEnum, auto
 from typing import Optional
 from uuid import UUID
@@ -332,8 +332,15 @@ class UpdateAppearanceSettingsDto:
 @dataclass(frozen=True, kw_only=True)
 class UploadAppearanceImageDto:
     target: AppearanceTarget
+    kind: AppearanceImageKind
     content_type: str
     data: bytes
+
+
+@dataclass(frozen=True, kw_only=True)
+class DeleteAppearanceImageDto:
+    target: AppearanceTarget
+    kind: AppearanceImageKind
 
 
 class AccessSettingsDto(BaseDto, TimestampMixin):
@@ -463,6 +470,17 @@ class CabinetAuthSettingsDto(BaseDto, TimestampMixin):
     captcha_provider: CaptchaProvider = CaptchaProvider.TURNSTILE
     captcha_site_key: Optional[str] = None
     captcha_secret_key: Optional[SecretStr] = None
+    review_login: Optional[str] = None
+    review_password: Optional[SecretStr] = None
+    review_expires_at: Optional[datetime] = None
+
+    def is_review_access_active(self, now: datetime) -> bool:
+        return (
+            self.review_login is not None
+            and self.review_password is not None
+            and self.review_expires_at is not None
+            and self.review_expires_at > now
+        )
 
     @property
     def is_captcha_configured(self) -> bool:
@@ -486,6 +504,16 @@ class CabinetAuthSettingsDto(BaseDto, TimestampMixin):
         if provider is OAuthProvider.YANDEX:
             return self.yandex_enabled
         return False
+
+
+@dataclass(frozen=True, kw_only=True)
+class ReviewAccessDto:
+    enabled: bool
+    # None while CABINET_DOMAIN is unset
+    url: Optional[str]
+    login: Optional[str]
+    password: Optional[str]
+    expires_at: Optional[datetime]
 
 
 @dataclass(frozen=True, kw_only=True)

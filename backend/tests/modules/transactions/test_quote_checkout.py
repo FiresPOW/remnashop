@@ -12,6 +12,7 @@ from app.core.enums import (
     Currency,
     DiscountSource,
     PaymentGatewayType,
+    PaymentMethodKind,
     PlanAvailability,
     PlanType,
 )
@@ -24,12 +25,11 @@ from app.modules.legal import LegalAcceptanceRecorder
 from app.modules.legal.repository import LegalRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing import PricingRepository
@@ -82,6 +82,7 @@ def pricer(
         SubscriptionRepository(plan_repository.session),
         SettingsRepository(plan_repository.session),
         make_change_credit_calculator(plan_repository.session, remnawave_sdk),
+        GatewayRepository(plan_repository.session),
     )
 
 
@@ -155,13 +156,10 @@ async def plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -237,12 +235,10 @@ async def test_quote_refuses_a_hidden_plan_like_a_missing_one(
     plan_repository: PlanRepository,
 ) -> None:
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.LINK,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.LINK, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
 
     with pytest.raises(NotFoundError) as error:
@@ -411,3 +407,41 @@ async def test_quote_of_a_fixed_term_change_shows_the_credit_days(
 
     assert quote.change_credit_days in expected
     assert quote.final_price == Decimal("500.00")
+
+
+async def test_quote_with_method_includes_markup(
+    quote_use_case: QuoteCheckoutUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+    plan: PlanDto,
+) -> None:
+    async with uow:
+        await gateway_repository.set_markup(
+            PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("3.5")
+        )
+    data = QuoteCheckoutDto(plan_id=plan.id, duration_days=30, currency=Currency.RUB)
+
+    plain = await quote_use_case(actor, data)
+    card = await quote_use_case(
+        actor,
+        replace(
+            data,
+            gateway_type=PaymentGatewayType.YOOKASSA,
+            payment_method=PaymentMethodKind.BANK_CARD,
+        ),
+    )
+    sbp = await quote_use_case(
+        actor,
+        replace(
+            data, gateway_type=PaymentGatewayType.YOOKASSA, payment_method=PaymentMethodKind.SBP
+        ),
+    )
+
+    assert plain.method_markup_percent == 0
+    assert sbp.final_price == plain.final_price
+    assert card.final_price > plain.final_price
+    assert card.plan_price == plain.final_price
+    assert (
+        card.method_base_price - card.method_change_credit > plain.base_price - plain.change_credit
+    )

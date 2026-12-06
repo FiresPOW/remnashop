@@ -12,7 +12,7 @@ from app.modules.dialogs.repository import DialogRepository
 
 
 class ResetDialogWindowUseCase(UseCase[str, DialogWindowDto]):
-    required_permission = Permission.DIALOGS_WINDOWS_RESET
+    required_permission = Permission.DIALOGS_WINDOWS_UPDATE
 
     def __init__(
         self,

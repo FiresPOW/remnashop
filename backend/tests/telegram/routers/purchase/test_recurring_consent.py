@@ -49,6 +49,7 @@ def _checkout_manager():
             "plan_name": "Plan 10",
             "currency": "RUB",
             "gateway_type": "YOOKASSA",
+            "price_key": "YOOKASSA",
             "recurring_available": True,
         }
     )

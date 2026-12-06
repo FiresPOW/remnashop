@@ -21,7 +21,7 @@ export function BackupsPage() {
   const canCreateRun = permissions.includes("BACKUPS_RUN_CREATE");
   const canViewRuns = permissions.includes("BACKUPS_VIEW");
   const canViewSettings = permissions.includes("BACKUPS_SETTINGS_VIEW");
-  const canViewStats = permissions.includes("BACKUPS_STATS_VIEW");
+  const canViewStats = permissions.includes("BACKUPS_VIEW");
 
   const [settingsState, , setSaved] = useAsyncResource(
     (signal) => canViewSettings ? getBackupSettings(signal) : Promise.resolve(null),

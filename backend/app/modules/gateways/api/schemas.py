@@ -1,9 +1,11 @@
+from decimal import Decimal
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.core.constants import MAX_MARKUP_PERCENT
 from app.core.dto import ResponseModel
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 
 
 class GatewayResponse(ResponseModel):
@@ -16,6 +18,8 @@ class GatewayResponse(ResponseModel):
     splits_channels: bool
     telegram_enabled: bool
     cabinet_enabled: bool
+    is_recommended: bool
+    recommended_method: Optional[PaymentMethodKind]
 
 
 class UpdateGatewaySettingsRequest(BaseModel):
@@ -25,6 +29,33 @@ class UpdateGatewaySettingsRequest(BaseModel):
 class UpdateGatewayRequest(BaseModel):
     telegram_enabled: Optional[bool] = None
     cabinet_enabled: Optional[bool] = None
+
+
+class SetRecommendedGatewayRequest(BaseModel):
+    gateway_type: PaymentGatewayType
+    # YooKassa's row of that method; None: its full payment page or another gateway's one row
+    method: Optional[PaymentMethodKind] = None
+
+
+class GatewayMarkupRequest(BaseModel):
+    # null: the gateway as a whole, YooKassa's full payment page included
+    method: Optional[PaymentMethodKind] = None
+    percent: Decimal = Field(gt=0, le=MAX_MARKUP_PERCENT, decimal_places=2)
+
+
+class SetGatewayMarkupsRequest(BaseModel):
+    items: list[GatewayMarkupRequest]
+
+
+class GatewayMarkupResponse(ResponseModel):
+    gateway_type: PaymentGatewayType
+    method: Optional[PaymentMethodKind]
+    percent: Decimal
+
+
+class GatewayMarkupListResponse(ResponseModel):
+    items: list[GatewayMarkupResponse]
+    total: int
 
 
 class ReorderGatewaysRequest(BaseModel):

@@ -5,8 +5,8 @@ from app.modules.settings import AppearanceSettingsDto
 from app.modules.settings.branding import (
     appearance_manifest,
     link_preview_html,
-    link_preview_image,
     push_icon_path,
+    raster_image,
 )
 from app.modules.settings.dto import AppearanceImageDto, AppearanceTarget
 
@@ -129,7 +129,7 @@ def test_preview_image_renders_svg_to_png() -> None:
         b'<rect width="10" height="10"/></svg>'
     )
 
-    image = link_preview_image(AppearanceImageDto(data=svg, content_type="image/svg+xml"))
+    image = raster_image(AppearanceImageDto(data=svg, content_type="image/svg+xml"))
 
     assert image is not None
     assert image.content_type == "image/png"
@@ -142,4 +142,4 @@ def test_preview_image_refuses_svg_reading_files() -> None:
         b'<image href="/etc/hosts" width="10" height="10"/></svg>'
     )
 
-    assert link_preview_image(AppearanceImageDto(data=svg, content_type="image/svg+xml")) is None
+    assert raster_image(AppearanceImageDto(data=svg, content_type="image/svg+xml")) is None

@@ -1,3 +1,4 @@
+from functools import cache
 from typing import Union
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,21 +31,27 @@ async def fulfil(session: AsyncSession, order_id: int, subscription_id: int) -> 
         await make_recurring_lifecycle(session).on_fulfilled(marked, subscription_id)
 
 
+@cache
+def _shipped_renderer() -> NotificationRenderer:
+    # compiling both locales costs ~0.6 s, and almost every recurring test renders the terms
+    return NotificationRenderer(
+        {
+            shipped: (
+                AppConfig.get().translations_dir / shipped.value / "notifications.ftl"
+            ).read_text(encoding="utf-8")
+            for shipped in (Locale.RU, Locale.EN)
+        },
+        default_locale=Locale.EN,
+    )
+
+
 class ShippedRecurringTermsTexts:
     """RecurringTermsTexts over the shipped notifications.ftl files, no terms document."""
 
     async def render(
         self, locale: Locale, channel: PurchaseChannel, args: dict[str, Union[str, int]]
     ) -> RecurringTermsTextDto:
-        renderer = NotificationRenderer(
-            {
-                shipped: (
-                    AppConfig.get().translations_dir / shipped.value / "notifications.ftl"
-                ).read_text(encoding="utf-8")
-                for shipped in (Locale.RU, Locale.EN)
-            },
-            default_locale=Locale.EN,
-        )
+        renderer = _shipped_renderer()
         return RecurringTermsTextDto(
             summary=renderer.render_message(locale, "recurring-terms-summary", args).strip(),
             text=renderer.render_message(locale, "recurring-terms-text", args).strip(),

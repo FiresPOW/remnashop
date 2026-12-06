@@ -139,6 +139,7 @@ class UserRepository:
             permission_grants=data.permission_grants,
             permission_revokes=data.permission_revokes,
             ip_allowlist=data.ip_allowlist,
+            is_review_account=data.is_review_account,
             referral_code=await self._generate_referral_code(),
             points=ZERO_AMOUNT,
             bonus_days=0,
@@ -169,6 +170,11 @@ class UserRepository:
                 raise
             message, code = violation
             raise ConflictError(message, code=code) from error
+
+    async def find_review_account(self) -> Optional[UserDto]:
+        stmt = select(User).where(User.is_review_account.is_(True), User.deleted_at.is_(None))
+        db_user = await self.session.scalar(stmt)
+        return self._to_dto(db_user) if db_user else None
 
     async def find_by_id(self, user_id: int) -> Optional[UserDto]:
         stmt = select(User).where(User.id == user_id)
@@ -316,6 +322,14 @@ class UserRepository:
         result = await self.session.execute(stmt)
         await self.session.flush()
         return cast(CursorResult, result).rowcount == 1
+
+    async def count_trial_spent(self, user_ids: list[int]) -> int:
+        if not user_ids:
+            return 0
+        stmt = select(func.count()).where(
+            in_ids(User.id, user_ids), User.is_trial_available.is_(False)
+        )
+        return await self.session.scalar(stmt) or 0
 
     async def spend_purchase_discount(self, user_id: int, percent: int) -> bool:
         # Atomic claim, like spend_trial: of two checkouts quoted against the

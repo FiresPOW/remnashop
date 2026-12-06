@@ -6,9 +6,10 @@ from loguru import logger
 
 from app.core.constants import ZERO_AMOUNT
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Currency, PlanAvailability
+from app.core.enums import Currency, PaymentGatewayType, PaymentMethodKind, PlanAvailability
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
+from app.modules.gateways import GatewayRepository, markup_method
 from app.modules.plans import PlanDto, PlanRepository
 from app.modules.pricing import PricingRepository
 from app.modules.settings import SettingsRepository
@@ -47,6 +48,7 @@ class CheckoutPricer:
         subscription_repository: SubscriptionRepository,
         settings_repository: SettingsRepository,
         change_credit_calculator: ChangeCreditCalculator,
+        gateway_repository: GatewayRepository,
     ) -> None:
         self._plan_repository = plan_repository
         self._user_repository = user_repository
@@ -57,6 +59,7 @@ class CheckoutPricer:
         self._subscription_repository = subscription_repository
         self._settings_repository = settings_repository
         self._change_credit_calculator = change_credit_calculator
+        self._gateway_repository = gateway_repository
 
     async def load_purchasable_plan(
         self,
@@ -134,9 +137,26 @@ class CheckoutPricer:
         user: UserDto,
         *,
         change_credit: Decimal = ZERO_AMOUNT,
+        method_markup_percent: Decimal = ZERO_AMOUNT,
     ) -> PriceQuote:
         async with self._uow:
             rates = await self._pricing_repository.get_rate_table()
             return quote_price(
-                plan, duration_days, currency, user, rates, change_credit=change_credit
+                plan,
+                duration_days,
+                currency,
+                user,
+                rates,
+                change_credit=change_credit,
+                method_markup_percent=method_markup_percent,
+            )
+
+    async def method_markup(
+        self, gateway_type: Optional[PaymentGatewayType], method: Optional[PaymentMethodKind]
+    ) -> Decimal:
+        if gateway_type is None:
+            return ZERO_AMOUNT
+        async with self._uow:
+            return await self._gateway_repository.find_markup_percent(
+                gateway_type, markup_method(gateway_type, method)
             )

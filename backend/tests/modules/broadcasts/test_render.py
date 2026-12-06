@@ -1,7 +1,9 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Final
 from zoneinfo import ZoneInfo
 
+from app.core.constants import BOT_SECTION_START_PAYLOADS
 from app.core.enums import BroadcastCategory, BroadcastMediaType, BroadcastStatus, Locale
 from app.modules.broadcasts.dto import (
     BroadcastAudienceDto,
@@ -226,3 +228,42 @@ def test_without_referral_link_the_share_button_is_dropped() -> None:
 def test_channel_post_has_no_share_button() -> None:
     renderer = BroadcastRenderer(_referral_broadcast(), promocode_code=None, referral_bases=_BASES)
     assert renderer.render_channel("shop_bot").reply_markup is None
+
+
+_SECTION_PAYLOADS: Final[dict[BroadcastButtonKind, str]] = {
+    BroadcastButtonKind.BUY: "buy",
+    BroadcastButtonKind.SUBSCRIPTIONS: "sub",
+    BroadcastButtonKind.DEVICES: "devices",
+    BroadcastButtonKind.RENEW: "renew",
+    BroadcastButtonKind.REFERRALS: "referrals",
+    BroadcastButtonKind.ENTER_PROMOCODE: "promocode",
+    BroadcastButtonKind.LEGAL_DOCUMENTS: "terms",
+}
+
+
+def test_section_buttons_open_the_section_link_in_a_chat_and_a_channel() -> None:
+    kinds = list(_SECTION_PAYLOADS)
+    broadcast = _broadcast(
+        contents={
+            Locale.EN: BroadcastContentDto(text="Hi", button_labels=[k.value for k in kinds])
+        },
+        buttons=[BroadcastButtonDto(kind=kind) for kind in kinds],
+        promocode_id=None,
+    )
+    renderer = BroadcastRenderer(broadcast, promocode_code=None)
+
+    chat = renderer.render(_ctx(), NOW).reply_markup
+    channel = renderer.render_channel("shop_bot").reply_markup
+
+    assert chat is not None and channel is not None
+    payloads = list(_SECTION_PAYLOADS.values())
+    assert [row[0]["callback_data"] for row in chat["inline_keyboard"]] == [
+        f"bc:open:{p}" for p in payloads
+    ]
+    assert [row[0]["url"] for row in channel["inline_keyboard"]] == [
+        f"https://t.me/shop_bot?start={p}" for p in payloads
+    ]
+
+
+def test_section_buttons_cover_every_section_the_bot_answers() -> None:
+    assert set(_SECTION_PAYLOADS.values()) == BOT_SECTION_START_PAYLOADS

@@ -110,7 +110,7 @@ export function ScheduleCard({
   const permissions = usePermissions();
   const canManageSettings = permissions.includes("BACKUPS_SETTINGS_MANAGE");
   const canResetSettings = permissions.includes("BACKUPS_SETTINGS_RESET");
-  const canViewStats = permissions.includes("BACKUPS_STATS_VIEW");
+  const canViewStats = permissions.includes("BACKUPS_VIEW");
 
   const saved = settingsState.kind === "ready" ? settingsState.data : null;
   const intervalHours = draftIntervalHours ?? String(saved?.interval_hours ?? 24);

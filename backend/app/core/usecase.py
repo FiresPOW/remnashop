@@ -50,12 +50,12 @@ class UseCase(ABC, Generic[InputDto, OutputDto, ActorT]):
         return await self._run(actor, data)
 
     async def _run(self, actor: ActorT, data: Optional[InputDto] = None) -> OutputDto:
-        self._check_permissions(actor)
+        self.check_permissions(actor)
         # a data-less usecase comes through the no-data overload and never reads
         # `data`; mypy can't tie the two together
         return await self._execute(actor, data)  # type: ignore[arg-type]
 
-    def _check_permissions(self, actor: Actor) -> None:
+    def check_permissions(self, actor: Actor) -> None:
         if actor.is_system:
             logger.debug(
                 f"Skipping permission check for system actor in '{self.__class__.__name__}'"
@@ -66,9 +66,7 @@ class UseCase(ABC, Generic[InputDto, OutputDto, ActorT]):
             logger.warning(f"Permission not configured for use case '{self.__class__.__name__}'")
             raise PermissionDeniedError
 
-        if not PermissionPolicy.has_permission(actor, self.required_permission):
-            logger.warning(f"Permission denied for actor {actor.log}")
-            raise PermissionDeniedError
+        PermissionPolicy.require(actor, self.required_permission)
 
     @abstractmethod
     async def _execute(self, actor: ActorT, data: InputDto) -> OutputDto:

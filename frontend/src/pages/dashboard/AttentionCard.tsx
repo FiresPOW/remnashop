@@ -410,8 +410,17 @@ function AttentionDialog({ item, onClose }: { item: AttentionItem; onClose: () =
   );
 }
 
+// figures shift every hour, so a hidden one stays hidden until the item goes away
+const ROLLING_KINDS: ReadonlySet<AttentionKind> = new Set(["expiring_paid"]);
+
 // a hidden item comes back once its object or start time changes, or its count grows
-const fingerprint = (item: AttentionItem) => `${item.kind}|${item.subject ?? ""}|${item.since ?? ""}`;
+const fingerprint = (item: AttentionItem) =>
+  ROLLING_KINDS.has(item.kind) ? item.kind : `${item.kind}|${item.subject ?? ""}|${item.since ?? ""}`;
+
+const isHidden = (item: AttentionItem, hidden: Record<string, number>) => {
+  const key = fingerprint(item);
+  return key in hidden && (ROLLING_KINDS.has(item.kind) || item.count <= hidden[key]);
+};
 
 // fingerprint → count when hidden
 function readDismissed(): Record<string, number> {
@@ -454,7 +463,7 @@ export function AttentionCard({ refreshKey }: { refreshKey: number }) {
   // an item that went away is forgotten, so the same problem shows again when it returns
   const live = new Set(all.map(fingerprint));
   const active = Object.fromEntries(Object.entries(dismissed).filter(([key]) => live.has(key)));
-  const items = all.filter((item) => !(fingerprint(item) in active && item.count <= active[fingerprint(item)]));
+  const items = all.filter((item) => !isHidden(item, active));
   const critical = items.filter((item) => item.severity === "critical").length;
   const warning = items.length - critical;
   const activeJson = JSON.stringify(active);

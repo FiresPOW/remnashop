@@ -72,7 +72,6 @@ export function ReferralsListPage() {
 
   const permissions = usePermissions();
   const canViewStats = permissions.includes("REFERRALS_VIEW");
-  const canViewSummary = permissions.includes("REFERRALS_SUMMARY_VIEW");
 
   const baseFilters = useMemo<ReferralListFilters>(
     () => ({
@@ -91,15 +90,13 @@ export function ReferralsListPage() {
   );
 
   const [summaryState] = useAsyncResource(
-    (signal) => (canViewSummary ? getReferralSummary(baseFilters, signal) : Promise.resolve(null)),
-    { deps: [canViewSummary, baseFilters], keepData: true },
+    (signal) => getReferralSummary(baseFilters, signal),
+    { deps: [baseFilters], keepData: true },
   );
   const [compareState] = useAsyncResource(
     (signal) =>
-      canViewSummary
-        ? getReferralSummary({ ...baseFilters, ...previousWindow(period) }, signal)
-        : Promise.resolve(null),
-    { deps: [canViewSummary, baseFilters, period] },
+      getReferralSummary({ ...baseFilters, ...previousWindow(period) }, signal),
+    { deps: [baseFilters, period] },
   );
   const summary = summaryState.kind === "ready" ? summaryState.data : null;
   const compareSummary = compareState.kind === "ready" ? compareState.data : null;
@@ -215,7 +212,6 @@ export function ReferralsListPage() {
       <LoadGate>
       <LoadGateHold isLoading={state.kind === "loading" || summaryState.kind === "loading"} />
       <div className="flex flex-col gap-5">
-      {canViewSummary && (
       <div className="grid shrink-0 grid-cols-2 gap-5 lg:grid-cols-4">
         <KpiTile
           panel
@@ -252,7 +248,6 @@ export function ReferralsListPage() {
           trend={trend((s) => rewardAmount(s, "POINTS"))}
         />
       </div>
-      )}
 
       <div className="glass-panel relative shrink-0 rounded-3xl p-4">
         {state.kind === "ready" && isFetching && <RefetchSpinner />}

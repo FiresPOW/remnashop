@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -8,6 +9,7 @@ from app.core.enums import Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
+from app.core.utils.time import datetime_now
 from app.modules.loyalty.dto import LoyaltyTierDto, UpdateLoyaltySettingsDto
 from app.modules.loyalty.repository import DEFAULT_TIERS, LoyaltyRepository
 from app.modules.loyalty.usecases import (
@@ -44,15 +46,19 @@ async def test_settings_round_trip_and_default(
         None,
         list(DEFAULT_TIERS),
     )
+    assert default.counted_since is not None
+    assert datetime_now() - default.counted_since < timedelta(minutes=1)
 
     data = UpdateLoyaltySettingsDto(
         enabled=True,
         window_months=12,
+        counted_since=datetime(2026, 11, 30, 21, tzinfo=timezone.utc),
         tiers=[LoyaltyTierDto(threshold=Decimal("1000"), percent=3)],
     )
     saved = await _update_use_case(session, uow, event_publisher, RecordingDispatch())(OWNER, data)
 
     assert (saved.enabled, saved.window_months, saved.tiers) == (True, 12, data.tiers)
+    assert (await get(OWNER)).counted_since == datetime(2026, 11, 30, 21, tzinfo=timezone.utc)
     assert saved.anchor_currency is not None
     assert (await get(OWNER)).tiers == data.tiers
 
@@ -66,6 +72,7 @@ async def test_update_rejects_invalid_tiers(
             UpdateLoyaltySettingsDto(
                 enabled=True,
                 window_months=None,
+                counted_since=None,
                 tiers=[LoyaltyTierDto(threshold=Decimal("1000"), percent=0)],
             ),
         )
@@ -76,7 +83,8 @@ async def test_update_dispatches_a_full_recalculation(
 ) -> None:
     dispatch = RecordingDispatch()
     await _update_use_case(session, uow, event_publisher, dispatch)(
-        OWNER, UpdateLoyaltySettingsDto(enabled=False, window_months=None, tiers=[])
+        OWNER,
+        UpdateLoyaltySettingsDto(enabled=False, window_months=None, counted_since=None, tiers=[]),
     )
 
     assert dispatch.messages == [{"user_ids": None}]
@@ -87,7 +95,10 @@ async def test_update_requires_a_tier_to_enable(
 ) -> None:
     with pytest.raises(ValidationError) as caught:
         await _update_use_case(session, uow, event_publisher, RecordingDispatch())(
-            OWNER, UpdateLoyaltySettingsDto(enabled=True, window_months=None, tiers=[])
+            OWNER,
+            UpdateLoyaltySettingsDto(
+                enabled=True, window_months=None, counted_since=None, tiers=[]
+            ),
         )
     assert caught.value.code is ErrorCode.LOYALTY_TIERS_REQUIRED
 
@@ -100,6 +111,7 @@ async def test_reset_restores_defaults_and_recalculates(
         UpdateLoyaltySettingsDto(
             enabled=True,
             window_months=12,
+            counted_since=None,
             tiers=[LoyaltyTierDto(threshold=Decimal("1000"), percent=3)],
         ),
     )

@@ -9,7 +9,7 @@ from app.modules.settings.repository import SettingsRepository
 
 
 class ResetAppearanceSettingsUseCase(UseCase[AppearanceTarget, AppearanceSettingsDto]):
-    required_permission = Permission.APPEARANCE_SETTINGS_RESET
+    required_permission = Permission.APPEARANCE_SETTINGS_MANAGE
 
     def __init__(
         self,

@@ -77,6 +77,7 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                     and yookassa_recurring_enabled(gateway.values),
                     recurring_required=gateway.type is PaymentGatewayType.YOOKASSA
                     and yookassa_recurring_required(gateway.values),
+                    is_recommended=gateway.is_recommended,
                 )
                 kinds = (
                     yookassa_payment_methods(settings)
@@ -90,10 +91,17 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                 if method_names is None:
                     method_names = await self._names(_METHOD_NAME_MESSAGE, actor.language)
                 methods.extend(
-                    replace(row, method=kind, name=_method_name(method_names, kind))
+                    replace(
+                        row,
+                        method=kind,
+                        name=_method_name(method_names, kind),
+                        is_recommended=gateway.is_recommended
+                        and kind == gateway.recommended_method,
+                    )
                     for kind in kinds
                 )
-        return methods
+        # the recommended one leads; the rest keep the shop's gateway order
+        return sorted(methods, key=lambda method: not method.is_recommended)
 
     async def _names(self, message: str, language: Locale) -> dict[str, str]:
         default_locale = await self._translation_repository.get_default_locale()
