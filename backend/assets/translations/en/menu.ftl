@@ -516,7 +516,10 @@ btn-purchase =
     .back-duration-icon = ⬅️
     .back-method = Change payment method
     .back-method-icon = ⬅️
-    .method = { $gateway } — { $price } { $currency_symbol }
+    .method = { $gateway } — { $price } { $currency_symbol }{ $markup ->
+        [0] {""}
+       *[other] {" "}(+{ $markup }%)
+    }
     .pay = Pay
     .pay-icon = 💳
     .go-to-payment = Go to payment

@@ -524,7 +524,10 @@ btn-purchase =
     .back-duration-icon = ⬅️
     .back-method = Изменить способ оплаты
     .back-method-icon = ⬅️
-    .method = { $gateway } — { $price } { $currency_symbol }
+    .method = { $gateway } — { $price } { $currency_symbol }{ $markup ->
+        [0] {""}
+       *[other] {" "}(+{ $markup }%)
+    }
     .pay = Оплатить
     .pay-icon = 💳
     .go-to-payment = Перейти к оплате

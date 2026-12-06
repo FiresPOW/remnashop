@@ -4674,6 +4674,10 @@
             "title": "Final Price",
             "type": "string"
           },
+          "method_markup_percent": {
+            "title": "Method Markup Percent",
+            "type": "string"
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -4687,7 +4691,8 @@
           "discount_percent",
           "discount_source",
           "final_price",
-          "currency"
+          "currency",
+          "method_markup_percent"
         ],
         "title": "CheckoutQuoteResponse",
         "type": "object"
