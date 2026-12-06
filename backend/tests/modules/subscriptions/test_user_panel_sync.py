@@ -576,3 +576,28 @@ async def test_concurrent_links_create_one_subscription(
                 delete(Subscription).where(Subscription.remnawave_user_id == 93_100)
             )
             await cleanup.execute(delete(User).where(User.telegram_id.in_(telegram_ids)))
+
+
+async def test_create_refuses_a_second_live_row_for_one_panel_user(
+    subscription_repository: SubscriptionRepository, user_repository: UserRepository
+) -> None:
+    first = await create_subscription(
+        subscription_repository, user_repository, telegram_id=93_200, remnawave_user_id=93_200
+    )
+
+    with pytest.raises(ConflictError) as caught:
+        await subscription_repository.create(
+            CreateSubscriptionDto(
+                user_id=first.user_id,
+                remnawave_user_id=93_200,
+                status=first.status,
+                is_trial=False,
+                traffic_limit=first.traffic_limit,
+                device_limit=first.device_limit,
+                expire_at=first.expire_at,
+                url="https://example.com/sub/dup",
+                plan_snapshot=first.plan_snapshot,
+            )
+        )
+
+    assert caught.value.code is ErrorCode.PANEL_USER_ALREADY_LINKED

@@ -1,12 +1,8 @@
-from typing import Final
-
 from loguru import logger
 from remnapy import RemnawaveSDK
 from remnapy.exceptions import NotFoundError as RemnawaveNotFoundError
-from sqlalchemy.exc import IntegrityError
 
 from app.core.actor import Actor
-from app.core.db.errors import constraint_name
 from app.core.db.uow import UnitOfWork
 from app.core.enums import SubscriptionStatus
 from app.core.error_codes import ErrorCode
@@ -22,8 +18,6 @@ from app.modules.subscriptions.events import SubscriptionEditedEvent
 from app.modules.subscriptions.panel_sync import imported_row, is_recent_panel_user
 from app.modules.subscriptions.repository import SubscriptionRepository
 from app.modules.users import UserRepository, assert_own_or_manageable, get_visible_target
-
-_LIVE_PANEL_USER_INDEX: Final[str] = "ux_subscriptions_remnawave_user_id_live"
 
 
 class LinkPanelUserUseCase(UseCase[LinkPanelUserDto, SubscriptionDto]):
@@ -64,37 +58,31 @@ class LinkPanelUserUseCase(UseCase[LinkPanelUserDto, SubscriptionDto]):
                 code=ErrorCode.PANEL_USER_TOO_RECENT,
             )
 
-        try:
-            async with self._uow:
-                owner = await get_visible_target(
-                    self._user_repository, actor, data.user_id, for_update=True
+        async with self._uow:
+            owner = await get_visible_target(
+                self._user_repository, actor, data.user_id, for_update=True
+            )
+            assert_own_or_manageable(actor, owner)
+            linked = await self._subscription_repository.find_by_remnawave_user_id_for_update(
+                panel_user.id
+            )
+            if linked is not None and linked.status is not SubscriptionStatus.DELETED:
+                raise self._already_linked(panel_user.id)
+            if data.respect_subscription_limit:
+                await self._subscription_repository.acquire_purchase_cap_lock(owner.id)
+                await self._eligibility.assert_below_cap(owner.id, lock=True)
+            plans = await self._plan_repository.list_all()
+            created = await self._subscription_repository.create(
+                imported_row(panel_user, owner, plans)
+            )
+            await self._event_publisher.publish(
+                SubscriptionEditedEvent(
+                    actor=actor,
+                    target=owner,
+                    action="link_panel_user",
+                    subscription_id=created.id,
                 )
-                assert_own_or_manageable(actor, owner)
-                linked = await self._subscription_repository.find_by_remnawave_user_id_for_update(
-                    panel_user.id
-                )
-                if linked is not None and linked.status is not SubscriptionStatus.DELETED:
-                    raise self._already_linked(panel_user.id)
-                if data.respect_subscription_limit:
-                    await self._subscription_repository.acquire_purchase_cap_lock(owner.id)
-                    await self._eligibility.assert_below_cap(owner.id, lock=True)
-                plans = await self._plan_repository.list_all()
-                created = await self._subscription_repository.create(
-                    imported_row(panel_user, owner, plans)
-                )
-                await self._event_publisher.publish(
-                    SubscriptionEditedEvent(
-                        actor=actor,
-                        target=owner,
-                        action="link_panel_user",
-                        subscription_id=created.id,
-                    )
-                )
-        except IntegrityError as error:
-            # another link or purchase took the panel user meanwhile
-            if constraint_name(error) == _LIVE_PANEL_USER_INDEX:
-                raise self._already_linked(panel_user.id) from error
-            raise
+            )
 
         logger.info(
             f"{actor.log} Linked panel user '{panel_user.id}' to user '{owner.id}' "
