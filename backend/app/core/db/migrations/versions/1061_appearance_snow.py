@@ -14,7 +14,12 @@ def upgrade() -> None:
         "appearance_settings",
         sa.Column("snow_enabled", sa.Boolean(), server_default="false", nullable=False),
     )
+    op.add_column(
+        "appearance_settings",
+        sa.Column("snow_drifts_enabled", sa.Boolean(), server_default="false", nullable=False),
+    )
 
 
 def downgrade() -> None:
+    op.drop_column("appearance_settings", "snow_drifts_enabled")
     op.drop_column("appearance_settings", "snow_enabled")

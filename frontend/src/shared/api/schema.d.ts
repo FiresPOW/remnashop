@@ -600,6 +600,8 @@ export interface components {
             shader_enabled: boolean;
             /** Shader Tones */
             shader_tones: (string | null)[] | null;
+            /** Snow Drifts Enabled */
+            snow_drifts_enabled: boolean;
             /** Snow Enabled */
             snow_enabled: boolean;
         };
@@ -6387,6 +6389,8 @@ export interface components {
             shader_enabled?: boolean | null;
             /** Shader Tones */
             shader_tones?: (string | null)[] | null;
+            /** Snow Drifts Enabled */
+            snow_drifts_enabled?: boolean | null;
             /** Snow Enabled */
             snow_enabled?: boolean | null;
         };

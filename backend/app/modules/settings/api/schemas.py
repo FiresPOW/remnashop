@@ -261,6 +261,7 @@ class AppearanceResponse(ResponseModel):
     shader_tones: Optional[list[Optional[str]]] = None
     shader_enabled: bool
     snow_enabled: bool
+    snow_drifts_enabled: bool
     has_logo: bool
     has_favicon: bool
     has_app_icon: bool
@@ -276,6 +277,7 @@ class UpdateAppearanceRequest(BaseModel):
     )
     shader_enabled: Optional[bool] = None
     snow_enabled: Optional[bool] = None
+    snow_drifts_enabled: Optional[bool] = None
 
 
 class AccessSettingsResponse(ResponseModel):

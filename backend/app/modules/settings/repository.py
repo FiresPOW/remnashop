@@ -316,6 +316,7 @@ class SettingsRepository:
             shader_tones=row.shader_tones,
             shader_enabled=row.shader_enabled,
             snow_enabled=row.snow_enabled,
+            snow_drifts_enabled=row.snow_drifts_enabled,
             has_logo=row.logo_extension is not None,
             has_favicon=row.favicon_extension is not None,
             has_app_icon=row.app_icon_extension is not None,
@@ -358,6 +359,7 @@ class SettingsRepository:
         row.shader_tones = None
         row.shader_enabled = True
         row.snow_enabled = False
+        row.snow_drifts_enabled = False
 
         await self.session.flush()
         await self.session.refresh(row)

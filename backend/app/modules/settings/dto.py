@@ -311,6 +311,7 @@ class AppearanceSettingsDto(BaseDto, TimestampMixin):
     shader_tones: Optional[list[Optional[str]]] = None
     shader_enabled: bool = True
     snow_enabled: bool = False
+    snow_drifts_enabled: bool = False
     has_logo: bool = False
     has_favicon: bool = False
     has_app_icon: bool = False
@@ -329,6 +330,7 @@ class UpdateAppearanceSettingsDto:
     shader_tones: Optional[list[Optional[str]]] = None
     shader_enabled: Optional[bool] = None
     snow_enabled: Optional[bool] = None
+    snow_drifts_enabled: Optional[bool] = None
 
 
 @dataclass(frozen=True, kw_only=True)
