@@ -261,6 +261,7 @@ async def test_get_ad_link_stats_zero_attributions_has_no_division_by_zero(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        UserRepository(pricing_repository.session),
     )
 
     stats = await use_case(OWNER, GetAdLinkStatsDto(ad_link_id=ad_link.id))
@@ -294,6 +295,7 @@ async def test_get_ad_link_stats_zero_cost_has_no_roi(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        UserRepository(pricing_repository.session),
     )
 
     stats = await use_case(OWNER, GetAdLinkStatsDto(ad_link_id=ad_link.id))
@@ -342,6 +344,7 @@ async def test_get_ad_link_stats_computes_conversion_and_revenue(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        UserRepository(pricing_repository.session),
     )
     stats = await use_case(OWNER, GetAdLinkStatsDto(ad_link_id=ad_link.id))
 
@@ -354,7 +357,7 @@ async def test_get_ad_link_stats_computes_conversion_and_revenue(
     assert stats.cpa == Decimal("100")
 
 
-async def test_get_ad_link_stats_counts_a_paid_trial_apart_from_purchases(
+async def test_get_ad_link_stats_counts_free_and_paid_trials(
     ad_link_repository: AdLinkRepository,
     uow: UnitOfWork,
     transaction_repository: TransactionRepository,
@@ -368,21 +371,20 @@ async def test_get_ad_link_stats_counts_a_paid_trial_apart_from_purchases(
         uow,
         RecordingEventPublisher(),
     )(OWNER, CreateAdLinkDto(name="Trial Campaign", code="stats-trial", cost=Decimal("0")))
-    trialist = await user_repository.create(CreateUserDto(name="Trialist", telegram_id=940_102))
+    free_trialist = await user_repository.create(CreateUserDto(name="Free", telegram_id=940_102))
     buyer = await user_repository.create(CreateUserDto(name="Buyer", telegram_id=940_103))
-    for user in (trialist, buyer):
+    visitor = await user_repository.create(CreateUserDto(name="Visitor", telegram_id=940_104))
+    for user in (free_trialist, buyer, visitor):
         await ad_link_repository.create_attribution(
             ad_link_id=ad_link.id, user_id=user.id, channel=AdLinkChannel.BOT
         )
     async with uow:
-        for user, key, is_trial in (
-            (trialist, "stats-trial-1", True),
-            (buyer, "stats-trial-2", True),
-            (buyer, "stats-trial-3", False),
-        ):
+        await user_repository.spend_trial(free_trialist.id)
+        await user_repository.spend_trial(buyer.id)
+        for key, is_trial in (("stats-trial-1", True), ("stats-trial-2", False)):
             order = await transaction_repository.create(
                 _paid_order_dto(
-                    user_id=user.id, plan_id=plan_id, idempotency_key=key, is_trial=is_trial
+                    user_id=buyer.id, plan_id=plan_id, idempotency_key=key, is_trial=is_trial
                 )
             )
             await transaction_repository.mark_status(order.id, TransactionStatus.PAID)
@@ -393,13 +395,15 @@ async def test_get_ad_link_stats_counts_a_paid_trial_apart_from_purchases(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        user_repository,
     )(OWNER, GetAdLinkStatsDto(ad_link_id=ad_link.id))
 
-    # only the buyer converted; both paid for a trial, and every payment is revenue
-    assert stats.paid_count == 1
+    # the paid trial is a trial, not a purchase; its money is still revenue
     assert stats.trial_count == 2
-    assert stats.conversion_rate == Decimal("0.5")
-    assert stats.revenue == Decimal("1500")
+    assert stats.trial_conversion_rate == Decimal(2) / 3
+    assert stats.paid_count == 1
+    assert stats.conversion_rate == Decimal(1) / 3
+    assert stats.revenue == Decimal("1000")
 
 
 async def test_get_ad_link_stats_converts_revenue_with_a_non_unit_rate(
@@ -474,6 +478,7 @@ async def test_get_ad_link_stats_converts_revenue_with_a_non_unit_rate(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        UserRepository(pricing_repository.session),
     )
     stats = await use_case(OWNER, GetAdLinkStatsDto(ad_link_id=ad_link.id))
 
@@ -494,6 +499,7 @@ async def test_get_ad_link_stats_unknown_id_raises_not_found(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        UserRepository(pricing_repository.session),
     )
 
     with pytest.raises(NotFoundError):
@@ -578,6 +584,7 @@ async def test_get_ad_link_stats_created_from_excludes_older_attributions(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        UserRepository(pricing_repository.session),
     )
 
     future = await use_case(
@@ -793,6 +800,7 @@ async def test_revenue_share_is_added_to_the_cost(
         pricing_repository,
         uow,
         SettingsRepository(pricing_repository.session),
+        UserRepository(pricing_repository.session),
     )(OWNER, GetAdLinkStatsDto(ad_link_id=ad_link.id))
     summary = await GetAdvertisingSummaryUseCase(
         ad_link_repository, transaction_repository, pricing_repository, uow

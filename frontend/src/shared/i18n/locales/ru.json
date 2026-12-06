@@ -3234,7 +3234,7 @@
     "stats": {
       "attributions": "Регистрации",
       "paidCount": "Покупки",
-      "trialCount": "платных пробников",
+      "trials": "Пробники",
       "conversionRate": "Конверсия",
       "revenue": "Выручка",
       "cost": "Расходы",

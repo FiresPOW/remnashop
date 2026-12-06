@@ -65,7 +65,7 @@ export function AdLinkStatsPanel({ adLink, periodDays, createdFrom }: AdLinkStat
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 [&>:last-child]:col-span-2">
         <KpiTile
           glass
           label={t("advertising.stats.attributions")}
@@ -77,14 +77,18 @@ export function AdLinkStatsPanel({ adLink, periodDays, createdFrom }: AdLinkStat
         />
         <KpiTile
           glass
+          label={t("advertising.stats.trials")}
+          value={String(stats.trial_count)}
+          hint={`${t("advertising.stats.conversionRate")} ${
+            stats.attributions_count > 0 ? formatPercent(stats.trial_conversion_rate, i18n.language) : none
+          }`}
+        />
+        <KpiTile
+          glass
           label={t("advertising.stats.paidCount")}
           value={String(stats.paid_count)}
           hint={`${t("advertising.stats.conversionRate")} ${
             stats.attributions_count > 0 ? formatPercent(stats.conversion_rate, i18n.language) : none
-          }${
-            stats.trial_count > 0
-              ? ` · ${stats.trial_count.toLocaleString(i18n.language)} ${t("advertising.stats.trialCount")}`
-              : ""
           }`}
         />
         <KpiTile

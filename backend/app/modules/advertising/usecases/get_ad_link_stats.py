@@ -11,6 +11,7 @@ from app.modules.advertising.repository import AdLinkRepository
 from app.modules.pricing import PricingRepository, convert_for_report
 from app.modules.settings import SettingsRepository
 from app.modules.transactions import TransactionRepository
+from app.modules.users import UserRepository
 
 
 class GetAdLinkStatsUseCase(UseCase[GetAdLinkStatsDto, AdLinkStatsDto]):
@@ -23,7 +24,9 @@ class GetAdLinkStatsUseCase(UseCase[GetAdLinkStatsDto, AdLinkStatsDto]):
         pricing_repository: PricingRepository,
         uow: UnitOfWork,
         settings_repository: SettingsRepository,
+        user_repository: UserRepository,
     ) -> None:
+        self._user_repository = user_repository
         self._settings_repository = settings_repository
         self._ad_link_repository = ad_link_repository
         self._transaction_repository = transaction_repository
@@ -44,13 +47,11 @@ class GetAdLinkStatsUseCase(UseCase[GetAdLinkStatsDto, AdLinkStatsDto]):
                 data.ad_link_id, created_from=data.created_from, created_to=data.created_to
             )
 
-            # a paid trial isn't a purchase: it has its own count, its money stays in revenue
+            # a paid trial isn't a purchase: it counts as a trial, its money stays in revenue
             paid_user_ids = await self._transaction_repository.list_user_ids_with_paid_order(
                 user_ids, trial=False
             )
-            trial_user_ids = await self._transaction_repository.list_user_ids_with_paid_order(
-                user_ids, trial=True
-            )
+            trial_count = await self._user_repository.count_trial_spent(user_ids)
             revenue_anchor = await self._transaction_repository.sum_paid_anchor_amount_by_user_ids(
                 user_ids
             )
@@ -74,6 +75,9 @@ class GetAdLinkStatsUseCase(UseCase[GetAdLinkStatsDto, AdLinkStatsDto]):
                 if attributions_count > 0
                 else ZERO_AMOUNT
             )
+            trial_conversion_rate = (
+                Decimal(trial_count) / attributions_count if attributions_count > 0 else ZERO_AMOUNT
+            )
 
             daily = await self._ad_link_repository.daily_attribution_counts(
                 data.ad_link_id,
@@ -86,8 +90,9 @@ class GetAdLinkStatsUseCase(UseCase[GetAdLinkStatsDto, AdLinkStatsDto]):
                 attributions_count=attributions_count,
                 attributions_by_channel=attributions_by_channel,
                 paid_count=len(paid_user_ids),
-                trial_count=len(trial_user_ids),
+                trial_count=trial_count,
                 conversion_rate=conversion_rate,
+                trial_conversion_rate=trial_conversion_rate,
                 revenue=revenue,
                 cost=cost,
                 fixed_cost=fixed_cost,

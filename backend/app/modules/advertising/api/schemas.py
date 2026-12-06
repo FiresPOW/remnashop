@@ -78,6 +78,7 @@ class AdLinkStatsResponse(ResponseModel):
     paid_count: int
     trial_count: int
     conversion_rate: Decimal
+    trial_conversion_rate: Decimal
     revenue: Decimal
     cost: Decimal
     fixed_cost: Decimal

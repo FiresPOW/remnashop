@@ -593,6 +593,10 @@
             ],
             "title": "Roi"
           },
+          "trial_conversion_rate": {
+            "title": "Trial Conversion Rate",
+            "type": "string"
+          },
           "trial_count": {
             "title": "Trial Count",
             "type": "integer"
@@ -604,6 +608,7 @@
           "paid_count",
           "trial_count",
           "conversion_rate",
+          "trial_conversion_rate",
           "revenue",
           "cost",
           "fixed_cost",

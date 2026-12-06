@@ -191,6 +191,8 @@ export interface components {
             revenue_share_percent: string;
             /** Roi */
             roi: string | null;
+            /** Trial Conversion Rate */
+            trial_conversion_rate: string;
             /** Trial Count */
             trial_count: number;
         };
