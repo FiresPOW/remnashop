@@ -105,6 +105,7 @@ class UserMiddleware(EventTypedMiddleware):
                     telegram_language_code=aiogram_user.language_code,
                     telegram_is_premium=aiogram_user.is_premium,
                 ),
+                seen_in_bot=True,
             )
         )
         return await handler(event, data)
