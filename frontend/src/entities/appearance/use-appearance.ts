@@ -71,3 +71,9 @@ export function useEffectiveSnowEnabled(): boolean {
   const { previewSnowEnabled } = useAppearancePreview();
   return previewSnowEnabled ?? (state.kind === "ready" ? state.data.snow_enabled : false);
 }
+
+export function useEffectiveSnowDriftsEnabled(): boolean {
+  const state = useAppearance();
+  const { previewSnowDriftsEnabled } = useAppearancePreview();
+  return previewSnowDriftsEnabled ?? (state.kind === "ready" ? state.data.snow_drifts_enabled : false);
+}
