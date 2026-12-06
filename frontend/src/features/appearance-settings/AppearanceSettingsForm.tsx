@@ -289,9 +289,11 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     if (isDashboard) setPreviewShaderEnabled(shaderEnabled);
   }, [isDashboard, shaderEnabled, setPreviewShaderEnabled]);
 
+  // off until loaded, so an enabled snowfall isn't blanked while the form fetches
+  const isLoaded = state.kind === "ready";
   useEffect(() => {
-    if (isDashboard) setPreviewSnowEnabled(snowEnabled);
-  }, [isDashboard, snowEnabled, setPreviewSnowEnabled]);
+    if (isDashboard && isLoaded) setPreviewSnowEnabled(snowEnabled);
+  }, [isDashboard, isLoaded, snowEnabled, setPreviewSnowEnabled]);
 
   // AppearanceProvider outlives this form: leaving unsaved must drop the preview
   useEffect(() => {
