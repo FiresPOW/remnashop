@@ -18,6 +18,7 @@ from app.modules.subscriptions.api.schemas import (
     GrantSubscriptionRequest,
     MissingSquadListResponse,
     MissingSquadResponse,
+    PanelCandidateResponse,
     PanelSquadListResponse,
     PanelSquadResponse,
     PanelSyncDirectionStatusResponse,
@@ -32,12 +33,14 @@ from app.modules.subscriptions.api.schemas import (
     SubscriptionPanelDiffResponse,
     SubscriptionResponse,
     UpdateSubscriptionRequest,
+    UserPanelCandidatesResponse,
 )
 from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
     ChangeSubscriptionPlanDto,
     GrantSubscriptionDto,
     ListSubscriptionsDto,
+    LookupPanelUserDto,
     PushSubscriptionToPanelDto,
     SetSubscriptionEnabledDto,
     SubscriptionSort,
@@ -58,10 +61,12 @@ from app.modules.subscriptions.usecases import (
     GetSubscriptionListStatsUseCase,
     GetSubscriptionPanelDiffUseCase,
     GetSubscriptionUseCase,
+    GetUserPanelCandidatesUseCase,
     GrantSubscriptionUseCase,
     ListMissingPanelSquadsUseCase,
     ListPanelSquadsUseCase,
     ListSubscriptionsUseCase,
+    LookupPanelUserUseCase,
     PullSubscriptionFromPanelUseCase,
     PushSubscriptionToPanelUseCase,
     ResetSubscriptionTrafficUseCase,
@@ -282,6 +287,40 @@ async def delete_user_subscriptions(
 ) -> DeletedSubscriptionsResponse:
     return DeletedSubscriptionsResponse.model_validate(
         await use_case(actor, user_id), from_attributes=True
+    )
+
+
+@user_router.get(
+    "/{user_id:int}/panel-candidates",
+    response_model=UserPanelCandidatesResponse,
+    responses=error_responses(404, 503),
+)
+@inject
+async def get_user_panel_candidates(
+    user_id: int,
+    use_case: FromDishka[GetUserPanelCandidatesUseCase],
+    actor: Actor = Depends(require_admin),
+) -> UserPanelCandidatesResponse:
+    return UserPanelCandidatesResponse.model_validate(
+        await use_case(actor, user_id), from_attributes=True
+    )
+
+
+@user_router.get(
+    "/{user_id:int}/panel-candidates/lookup",
+    response_model=PanelCandidateResponse,
+    responses=error_responses(404, 503),
+)
+@inject
+async def lookup_panel_user(
+    user_id: int,
+    use_case: FromDishka[LookupPanelUserUseCase],
+    query: str = Query(min_length=1, max_length=SEARCH_MAX_LENGTH),
+    actor: Actor = Depends(require_admin),
+) -> PanelCandidateResponse:
+    return PanelCandidateResponse.model_validate(
+        await use_case(actor, LookupPanelUserDto(user_id=user_id, query=query)),
+        from_attributes=True,
     )
 
 

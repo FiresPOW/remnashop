@@ -224,6 +224,7 @@ class ErrorCode(UpperStrEnum):
     OAUTH_STATE_INVALID = auto()
     OWNER_ALREADY_EXISTS = auto()
     PANEL_SYNC_RUNNING = auto()
+    PANEL_USER_NOT_FOUND = auto()
     PASSKEYS_DISABLED = auto()
     PASSKEYS_NOT_CONFIGURED = auto()
     PASSKEY_CHALLENGE_EXPIRED = auto()

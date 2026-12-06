@@ -40,6 +40,9 @@ from app.modules.subscriptions.usecases.get_subscription_panel_diff import (
 from app.modules.subscriptions.usecases.get_traffic_reset_anchor import (
     GetTrafficResetAnchorUseCase,
 )
+from app.modules.subscriptions.usecases.get_user_panel_candidates import (
+    GetUserPanelCandidatesUseCase,
+)
 from app.modules.subscriptions.usecases.grant_addon import GrantAddOnUseCase
 from app.modules.subscriptions.usecases.grant_subscription import GrantSubscriptionUseCase
 from app.modules.subscriptions.usecases.handle_remnawave_webhook import (
@@ -59,6 +62,7 @@ from app.modules.subscriptions.usecases.list_own_subscriptions_usage import (
 )
 from app.modules.subscriptions.usecases.list_panel_squads import ListPanelSquadsUseCase
 from app.modules.subscriptions.usecases.list_subscriptions import ListSubscriptionsUseCase
+from app.modules.subscriptions.usecases.lookup_panel_user import LookupPanelUserUseCase
 from app.modules.subscriptions.usecases.process_remnawave_webhook import (
     ProcessRemnawaveWebhookUseCase,
 )
@@ -119,6 +123,7 @@ __all__ = [
     "GetSubscriptionPanelDiffUseCase",
     "GetSubscriptionUseCase",
     "GetTrafficResetAnchorUseCase",
+    "GetUserPanelCandidatesUseCase",
     "GrantAddOnUseCase",
     "GrantSubscriptionUseCase",
     "HandleRemnawaveWebhookUseCase",
@@ -130,6 +135,7 @@ __all__ = [
     "ListOwnSubscriptionsUseCase",
     "ListPanelSquadsUseCase",
     "ListSubscriptionsUseCase",
+    "LookupPanelUserUseCase",
     "ProcessRemnawaveWebhookUseCase",
     "PruneIdempotencyKeysUseCase",
     "PublishPanelEventUseCase",

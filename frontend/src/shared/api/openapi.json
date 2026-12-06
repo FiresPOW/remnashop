@@ -8020,6 +8020,7 @@
           "OAUTH_STATE_INVALID",
           "OWNER_ALREADY_EXISTS",
           "PANEL_SYNC_RUNNING",
+          "PANEL_USER_NOT_FOUND",
           "PASSKEYS_DISABLED",
           "PASSKEYS_NOT_CONFIGURED",
           "PASSKEY_CHALLENGE_EXPIRED",
@@ -12106,6 +12107,131 @@
         "title": "OwnTransactionResponse",
         "type": "object"
       },
+      "PanelCandidateResponse": {
+        "properties": {
+          "device_limit": {
+            "title": "Device Limit",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "expire_at": {
+            "format": "date-time",
+            "title": "Expire At",
+            "type": "string"
+          },
+          "linked_subscription_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Subscription Id"
+          },
+          "linked_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked User Id"
+          },
+          "matched_by": {
+            "items": {
+              "$ref": "#/components/schemas/PanelMatch"
+            },
+            "title": "Matched By",
+            "type": "array"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "remnawave_user_id": {
+            "title": "Remnawave User Id",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PanelCandidateState"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriptionStatus"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          },
+          "telegram_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telegram Id"
+          },
+          "traffic_limit": {
+            "title": "Traffic Limit",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "remnawave_user_id",
+          "username",
+          "status",
+          "expire_at",
+          "traffic_limit",
+          "device_limit",
+          "tag",
+          "telegram_id",
+          "email",
+          "matched_by",
+          "state",
+          "linked_user_id",
+          "linked_subscription_id",
+          "plan_name"
+        ],
+        "title": "PanelCandidateResponse",
+        "type": "object"
+      },
+      "PanelCandidateState": {
+        "enum": [
+          "FREE",
+          "RECENT",
+          "LINKED_ELSEWHERE",
+          "LINKED_HERE"
+        ],
+        "title": "PanelCandidateState",
+        "type": "string"
+      },
       "PanelConfigListResponse": {
         "properties": {
           "items": {
@@ -12180,6 +12306,15 @@
         ],
         "title": "PanelFieldDiffResponse",
         "type": "object"
+      },
+      "PanelMatch": {
+        "enum": [
+          "TELEGRAM_ID",
+          "EMAIL",
+          "MANUAL"
+        ],
+        "title": "PanelMatch",
+        "type": "string"
       },
       "PanelSquadListResponse": {
         "properties": {
@@ -12916,6 +13051,8 @@
           "SUBSCRIPTIONS_PANEL_SYNC_FROM",
           "SUBSCRIPTIONS_PANEL_SYNC_TO",
           "SUBSCRIPTIONS_PANEL_MISSING_SQUADS_VIEW",
+          "SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW",
+          "SUBSCRIPTIONS_PANEL_USER_LOOKUP",
           "ADDONS_VIEW",
           "ADDONS_DETAIL_VIEW",
           "ADDONS_CREATE",
@@ -23389,6 +23526,46 @@
           "total"
         ],
         "title": "UserPageResponse",
+        "type": "object"
+      },
+      "UserPanelCandidatesResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/PanelCandidateResponse"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "subscriptions": {
+            "items": {
+              "$ref": "#/components/schemas/UserPanelSubscriptionResponse"
+            },
+            "title": "Subscriptions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subscriptions",
+          "candidates"
+        ],
+        "title": "UserPanelCandidatesResponse",
+        "type": "object"
+      },
+      "UserPanelSubscriptionResponse": {
+        "properties": {
+          "diff": {
+            "$ref": "#/components/schemas/SubscriptionPanelDiffResponse"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/SubscriptionResponse"
+          }
+        },
+        "required": [
+          "subscription",
+          "diff"
+        ],
+        "title": "UserPanelSubscriptionResponse",
         "type": "object"
       },
       "UserPromocodeActivationPageResponse": {
