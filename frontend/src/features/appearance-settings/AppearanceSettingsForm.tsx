@@ -678,26 +678,24 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                       </div>
                       <Switch checked={snowEnabled} onChange={setSnowEnabled} />
                     </div>
-                    {isDashboard && (
-                      <div
-                        className={`grid gap-2 transition-opacity sm:grid-cols-2 ${snowEnabled ? "" : "pointer-events-none opacity-40"}`}
-                      >
-                        <SnowOption
-                          drifts={false}
-                          active={!snowDriftsEnabled}
-                          title={t("settings.appearance.snowOnlyFlakes")}
-                          hint={t("settings.appearance.snowOnlyFlakesHint")}
-                          onSelect={() => setSnowDriftsEnabled(false)}
-                        />
-                        <SnowOption
-                          drifts
-                          active={snowDriftsEnabled}
-                          title={t("settings.appearance.snowWithDrifts")}
-                          hint={t("settings.appearance.snowWithDriftsHint")}
-                          onSelect={() => setSnowDriftsEnabled(true)}
-                        />
-                      </div>
-                    )}
+                    <div
+                      className={`grid gap-2 transition-opacity sm:grid-cols-2 ${snowEnabled ? "" : "pointer-events-none opacity-40"}`}
+                    >
+                      <SnowOption
+                        drifts={false}
+                        active={!snowDriftsEnabled}
+                        title={t("settings.appearance.snowOnlyFlakes")}
+                        hint={t("settings.appearance.snowOnlyFlakesHint")}
+                        onSelect={() => setSnowDriftsEnabled(false)}
+                      />
+                      <SnowOption
+                        drifts
+                        active={snowDriftsEnabled}
+                        title={t("settings.appearance.snowWithDrifts")}
+                        hint={t("settings.appearance.snowWithDriftsHint")}
+                        onSelect={() => setSnowDriftsEnabled(true)}
+                      />
+                    </div>
                   </InnerCard>
                 </div>
               )}

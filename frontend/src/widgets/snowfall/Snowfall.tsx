@@ -211,8 +211,9 @@ export function Snowfall() {
     let width = 0;
     let height = 0;
     const caps = new WeakMap<Element, Float32Array>();
-    const radii = new WeakMap<Element, Corners>();
-    const scrollers = new WeakMap<Element, Element | null>();
+    // media queries change corners and which box scrolls: a resize drops all three
+    let radii = new WeakMap<Element, Corners>();
+    let scrollers = new WeakMap<Element, Element | null>();
     let fades = new Map<Element, Fade>();
 
     const visibility = (element: Element, y: number, frameRects: Map<Element, DOMRect>): number => {
@@ -276,6 +277,8 @@ export function Snowfall() {
       canvas.height = height * ratio;
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
       fades = new Map();
+      radii = new WeakMap();
+      scrollers = new WeakMap();
     };
     resize();
     const flakes = Array.from({ length: FLAKE_COUNT }, () => spawnFlake(width, height));
