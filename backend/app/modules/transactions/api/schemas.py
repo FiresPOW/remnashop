@@ -70,6 +70,8 @@ class CheckoutQuoteResponse(ResponseModel):
     discount_source: DiscountSource
     final_price: Decimal
     currency: Currency
+    # already inside base_price and final_price; shown beside the method, never added again
+    method_markup_percent: Decimal
 
 
 class TransactionUserResponse(ResponseModel):

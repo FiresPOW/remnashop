@@ -1480,6 +1480,8 @@ export interface components {
             discount_source: components["schemas"]["DiscountSource"];
             /** Final Price */
             final_price: string;
+            /** Method Markup Percent */
+            method_markup_percent: string;
             /** Plan Discount Percent */
             plan_discount_percent: number;
         };

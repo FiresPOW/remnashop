@@ -279,6 +279,7 @@ async def test_quote_returns_the_price_breakdown(
         "discount_source",
         "final_price",
         "currency",
+        "method_markup_percent",
     }
     assert (await client.post(f"{API_V1}/checkout/quote", json=body)).status_code == 401
 
@@ -306,6 +307,8 @@ async def test_quote_for_a_method_folds_its_markup_into_the_list_price(
     assert Decimal(marked["final_price"]) > Decimal(plain["final_price"])
     assert Decimal(marked["base_price"]) > Decimal(plain["base_price"])
     assert marked["discount_percent"] == plain["discount_percent"] == 0
+    assert Decimal(plain["method_markup_percent"]) == 0
+    assert Decimal(marked["method_markup_percent"]) == 10
 
 
 async def _customer_headers(
@@ -706,5 +709,8 @@ async def test_checkout_methods_split_yookassa_only_when_asked(
     assert [i["method"] for i in items] == methods
 
 
-def test_quote_response_hides_every_markup() -> None:
-    assert not [name for name in CheckoutQuoteResponse.model_fields if "markup" in name]
+def test_quote_response_hides_the_customers_own_markup() -> None:
+    # the payment method's markup is shown beside the method; a per-customer one never
+    assert [n for n in CheckoutQuoteResponse.model_fields if "markup" in n] == [
+        "method_markup_percent"
+    ]

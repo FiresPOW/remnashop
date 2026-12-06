@@ -426,6 +426,7 @@ async def select_duration(
                 "payment_method": m.method.value if m.method is not None else None,
                 "name_key": _method_name_key(m, split),
                 "currency": m.currency.value,
+                "markup_percent": str(quotes[_method_id(m)].method_markup_percent),
                 "requires_email": m.requires_email,
                 "recurring_available": m.recurring_available,
                 "recurring_required": m.recurring_required,
