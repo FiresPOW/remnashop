@@ -7985,6 +7985,7 @@
           "EMAIL_CODE_EXPIRED",
           "DEEPLINK_EXPIRED",
           "DEEPLINK_OTHER_BROWSER",
+          "DEEPLINK_DECLINED",
           "EMAIL_CODE_INVALID",
           "EMAIL_NOT_CONFIGURED",
           "EMAIL_SIGN_IN_ENABLED",
@@ -10010,10 +10011,15 @@
           "expires_in": {
             "title": "Expires In",
             "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "bot_url",
+          "token",
           "expires_in"
         ],
         "title": "LinkDeeplinkResponse",
@@ -10143,6 +10149,50 @@
           "other"
         ],
         "title": "LinkResultResponse",
+        "type": "object"
+      },
+      "LinkTelegramCheckRequest": {
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "LinkTelegramCheckRequest",
+        "type": "object"
+      },
+      "LinkTelegramCheckResponse": {
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "LinkTelegramCheckResponse",
+        "type": "object"
+      },
+      "LinkTelegramDeeplinkRequest": {
+        "properties": {
+          "confirm_in_bot": {
+            "default": false,
+            "title": "Confirm In Bot",
+            "type": "boolean"
+          }
+        },
+        "title": "LinkTelegramDeeplinkRequest",
         "type": "object"
       },
       "LinkTelegramSignInRequest": {

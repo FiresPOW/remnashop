@@ -141,6 +141,7 @@ class ErrorCode(UpperStrEnum):
     EMAIL_CODE_EXPIRED = auto()
     DEEPLINK_EXPIRED = auto()
     DEEPLINK_OTHER_BROWSER = auto()
+    DEEPLINK_DECLINED = auto()
     EMAIL_CODE_INVALID = auto()
     EMAIL_NOT_CONFIGURED = auto()
     EMAIL_SIGN_IN_ENABLED = auto()

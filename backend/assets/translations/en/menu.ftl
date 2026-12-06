@@ -702,11 +702,19 @@ btn-cabinet-login =
 
 ntf-cabinet-link =
     .link = Tap the button to link this Telegram to your web cabinet account. The link is single-use and valid for 5 minutes.
+    .confirm = Tap the button to link this Telegram to the web cabinet account { $account }. If you didn't ask for this, tap “Cancel”. The request is valid for 5 minutes.
+    .confirm-merge = Tap the button to link this Telegram to the web cabinet account { $account } — your bot profile will be merged into it. If you didn't ask for this, tap “Cancel”. The request is valid for 5 minutes.
+    .confirmed = ✅ Done. Go back to the web cabinet — the link finishes there.
+    .declined = Linking canceled.
     .expired = The linking link has expired. Request a new one in the cabinet.
 
 btn-cabinet-link =
     .open = Link to cabinet
     .open-icon = 🔗
+    .confirm = Link
+    .confirm-icon = 🔗
+    .decline = Cancel
+    .decline-icon = ❌
 
 time-unit =
     .day = { $value ->
