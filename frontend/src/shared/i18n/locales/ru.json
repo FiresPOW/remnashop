@@ -1681,6 +1681,7 @@
       "accentColorLabel": "Акцентный цвет",
       "presetsLabel": "Готовые пресеты",
       "shaderEnabledLabel": "Фоновый шейдер",
+      "snowEnabledLabel": "Снегопад",
       "shaderOwnBaseLabel": "Свой основной цвет",
       "shaderBase": "Основной цвет",
       "shaderToneAuto": "Тон {{number}} · авто",

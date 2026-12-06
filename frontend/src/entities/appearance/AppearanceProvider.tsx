@@ -50,6 +50,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const effectiveColor = previewColor ?? (state.kind === "ready" ? state.data.primary_color : null);
   const [previewShaderColors, setPreviewShaderColors] = useState<ShaderColors | null>(null);
   const [previewShaderEnabled, setPreviewShaderEnabled] = useState<boolean | null>(null);
+  const [previewSnowEnabled, setPreviewSnowEnabled] = useState<boolean | null>(null);
 
   useEffect(() => {
     applyTheme(effectiveColor);
@@ -88,6 +89,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
             setPreviewShaderColors,
             previewShaderEnabled,
             setPreviewShaderEnabled,
+            previewSnowEnabled,
+            setPreviewSnowEnabled,
           }}
         >
           {children}

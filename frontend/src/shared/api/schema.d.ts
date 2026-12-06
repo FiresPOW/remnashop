@@ -600,6 +600,8 @@ export interface components {
             shader_enabled: boolean;
             /** Shader Tones */
             shader_tones: (string | null)[] | null;
+            /** Snow Enabled */
+            snow_enabled: boolean;
         };
         /**
          * AppearanceTarget
@@ -6385,6 +6387,8 @@ export interface components {
             shader_enabled?: boolean | null;
             /** Shader Tones */
             shader_tones?: (string | null)[] | null;
+            /** Snow Enabled */
+            snow_enabled?: boolean | null;
         };
         /** UpdateBackupSettingsRequest */
         UpdateBackupSettingsRequest: {

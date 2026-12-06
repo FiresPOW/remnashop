@@ -216,7 +216,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const { t } = useTranslation();
   const isDashboard = target === "dashboard";
   const reloadAppearance = useReloadAppearance();
-  const { setPreviewColor, setPreviewShaderColors, setPreviewShaderEnabled } = useAppearancePreview();
+  const { setPreviewColor, setPreviewShaderColors, setPreviewShaderEnabled, setPreviewSnowEnabled } =
+    useAppearancePreview();
   const permissions = usePermissions();
   // null: nothing stored, the default name applies
   const [brandName, setBrandName] = useState<string | null>(null);
@@ -233,6 +234,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const [shaderTones, setShaderTones] = useState<(string | null)[]>([...NO_PINNED_TONES]);
   const [shaderColorsTouched, setShaderColorsTouched] = useState(false);
   const [shaderEnabled, setShaderEnabled] = useState(true);
+  const [snowEnabled, setSnowEnabled] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
@@ -253,6 +255,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     setShaderTones(data.shader_tones ?? [...NO_PINNED_TONES]);
     setShaderColorsTouched(false);
     setShaderEnabled(data.shader_enabled);
+    setSnowEnabled(data.snow_enabled);
   };
 
   const [state, , setData] = useAsyncResource((signal) => getAppearance(target, signal), {
@@ -286,6 +289,10 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     if (isDashboard) setPreviewShaderEnabled(shaderEnabled);
   }, [isDashboard, shaderEnabled, setPreviewShaderEnabled]);
 
+  useEffect(() => {
+    if (isDashboard) setPreviewSnowEnabled(snowEnabled);
+  }, [isDashboard, snowEnabled, setPreviewSnowEnabled]);
+
   // AppearanceProvider outlives this form: leaving unsaved must drop the preview
   useEffect(() => {
     if (!isDashboard) return;
@@ -293,8 +300,9 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
       setPreviewColor(null);
       setPreviewShaderColors(null);
       setPreviewShaderEnabled(null);
+      setPreviewSnowEnabled(null);
     };
-  }, [isDashboard, setPreviewColor, setPreviewShaderColors, setPreviewShaderEnabled]);
+  }, [isDashboard, setPreviewColor, setPreviewShaderColors, setPreviewShaderEnabled, setPreviewSnowEnabled]);
 
   const setAccent = (value: string) => {
     if (!ACCENT_COLOR_PRESETS.includes(value.toLowerCase())) {
@@ -338,6 +346,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
         shader_base: shaderColorsTouched ? (ownShaderBase ? shaderBase : "") : undefined,
         shader_tones: shaderColorsTouched ? shaderTones : undefined,
         shader_enabled: shaderEnabled,
+        snow_enabled: snowEnabled,
       });
       seedBranding(saved);
       setData(saved);
@@ -398,7 +407,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     (isBrandNameChanged ||
       colorTouched ||
       shaderColorsTouched ||
-      shaderEnabled !== state.data.shader_enabled);
+      shaderEnabled !== state.data.shader_enabled ||
+      snowEnabled !== state.data.snow_enabled);
 
   const resetButton = canReset && (
     <Button variant="glassDanger" isLoading={isResetting} onClick={() => setIsResetConfirmOpen(true)}>
@@ -584,6 +594,11 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                         ))}
                       </div>
                     </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 border-t border-white/[0.08] pt-4">
+                    <span className="text-sm font-medium text-foreground">{t("settings.appearance.snowEnabledLabel")}</span>
+                    <Switch checked={snowEnabled} onChange={setSnowEnabled} />
                   </div>
                 </InnerCard>
               )}

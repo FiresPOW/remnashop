@@ -8,6 +8,7 @@ import { DebugBar } from "@widgets/debug-bar/DebugBar";
 import { ToastContainer } from "@widgets/toast/ToastContainer";
 
 import { router } from "./router";
+import { Snowfall } from "./Snowfall";
 
 const ShaderBackground = lazy(() =>
   import("./ShaderBackground").then((m) => ({ default: m.ShaderBackground })),
@@ -42,6 +43,7 @@ export function App() {
           <ShaderBackground />
         </Suspense>
       </SilentBoundary>
+      <Snowfall />
       {authReady && (
         <Suspense fallback={null}>
           <RouterProvider router={router} />
