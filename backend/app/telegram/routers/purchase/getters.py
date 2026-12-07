@@ -317,6 +317,7 @@ async def method_getter(
                     ),
                     price=_price(data["prices"], price_key(method)),
                     currency_symbol=Currency(method["currency"]).symbol,
+                    markup=Decimal(method.get("markup_percent", "0")),
                 ),
             }
             for method in data.get("methods", [])

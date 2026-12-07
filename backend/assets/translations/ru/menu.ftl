@@ -524,7 +524,10 @@ btn-purchase =
     .back-duration-icon = ⬅️
     .back-method = Изменить способ оплаты
     .back-method-icon = ⬅️
-    .method = { $gateway } — { $price } { $currency_symbol }
+    .method = { $gateway } — { $price } { $currency_symbol }{ $markup ->
+        [0] {""}
+       *[other] {" "}(+{ $markup }%)
+    }
     .pay = Оплатить
     .pay-icon = 💳
     .go-to-payment = Перейти к оплате
@@ -713,11 +716,19 @@ btn-cabinet-login =
 
 ntf-cabinet-link =
     .link = Нажмите кнопку, чтобы привязать этот Telegram к аккаунту в веб-кабинете. Ссылка одноразовая и действует 5 минут.
+    .confirm = Нажмите кнопку, чтобы привязать этот Telegram к аккаунту { $account } в веб-кабинете. Если привязку запросили не вы, нажмите «Отмена». Запрос действует 5 минут.
+    .confirm-merge = Нажмите кнопку, чтобы привязать этот Telegram к аккаунту { $account } в веб-кабинете — ваш профиль в боте объединится с ним. Если привязку запросили не вы, нажмите «Отмена». Запрос действует 5 минут.
+    .confirmed = ✅ Готово. Вернитесь в веб-кабинет — привязка завершится там.
+    .declined = Привязка отменена.
     .expired = Ссылка для привязки устарела. Запросите новую в кабинете.
 
 btn-cabinet-link =
     .open = Привязать к кабинету
     .open-icon = 🔗
+    .confirm = Привязать
+    .confirm-icon = 🔗
+    .decline = Отмена
+    .decline-icon = ❌
 
 time-unit =
     .day = { $value ->

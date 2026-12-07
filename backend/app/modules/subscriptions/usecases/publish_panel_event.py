@@ -73,10 +73,14 @@ def _remnawave_user_id(payload: WebhookPayloadDto) -> Optional[int]:
 def _system_event(payload: WebhookPayloadDto) -> Optional[BaseEvent]:
     event, data = payload.event, payload.data
     if isinstance(data, WebhookNodeDto):
+        # the panel's time, not the worker's: the dashboard dates an outage by it
+        at = payload.timestamp
         if event == "node.connection_lost":
-            return NodeConnectionLostEvent(node_name=data.name, message=data.last_status_message)
+            return NodeConnectionLostEvent(
+                node_name=data.name, message=data.last_status_message, occurred_at=at
+            )
         factory = _NODE_EVENTS.get(event)
-        return factory(node_name=data.name) if factory else None
+        return factory(node_name=data.name, occurred_at=at) if factory else None
     if isinstance(data, LoginAttemptDto):
         # the attempted password is in the payload and never leaves this function
         login_event = (

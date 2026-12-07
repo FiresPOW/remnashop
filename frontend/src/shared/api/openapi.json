@@ -989,6 +989,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -1109,6 +1131,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "permission_grants",
@@ -1254,6 +1278,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -1374,6 +1420,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "permission_grants",
@@ -1864,6 +1912,14 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_drifts_enabled": {
+            "title": "Snow Drifts Enabled",
+            "type": "boolean"
+          },
+          "snow_enabled": {
+            "title": "Snow Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1872,6 +1928,8 @@
           "shader_base",
           "shader_tones",
           "shader_enabled",
+          "snow_enabled",
+          "snow_drifts_enabled",
           "has_logo",
           "has_favicon",
           "has_app_icon"
@@ -4626,6 +4684,10 @@
             "title": "Final Price",
             "type": "string"
           },
+          "method_markup_percent": {
+            "title": "Method Markup Percent",
+            "type": "string"
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -4639,7 +4701,8 @@
           "discount_percent",
           "discount_source",
           "final_price",
-          "currency"
+          "currency",
+          "method_markup_percent"
         ],
         "title": "CheckoutQuoteResponse",
         "type": "object"
@@ -4661,6 +4724,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
               },
               {
                 "type": "null"
@@ -7937,6 +8010,7 @@
           "EMAIL_CODE_EXPIRED",
           "DEEPLINK_EXPIRED",
           "DEEPLINK_OTHER_BROWSER",
+          "DEEPLINK_DECLINED",
           "EMAIL_CODE_INVALID",
           "EMAIL_NOT_CONFIGURED",
           "EMAIL_SIGN_IN_ENABLED",
@@ -9965,10 +10039,15 @@
           "expires_in": {
             "title": "Expires In",
             "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "bot_url",
+          "token",
           "expires_in"
         ],
         "title": "LinkDeeplinkResponse",
@@ -10116,6 +10195,50 @@
           "other"
         ],
         "title": "LinkResultResponse",
+        "type": "object"
+      },
+      "LinkTelegramCheckRequest": {
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "LinkTelegramCheckRequest",
+        "type": "object"
+      },
+      "LinkTelegramCheckResponse": {
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "LinkTelegramCheckResponse",
+        "type": "object"
+      },
+      "LinkTelegramDeeplinkRequest": {
+        "properties": {
+          "confirm_in_bot": {
+            "default": false,
+            "title": "Confirm In Bot",
+            "type": "boolean"
+          }
+        },
+        "title": "LinkTelegramDeeplinkRequest",
         "type": "object"
       },
       "LinkTelegramSignInRequest": {
@@ -10916,7 +11039,11 @@
             "title": "Is Disabled",
             "type": "boolean"
           },
-          "last_status_change": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offline_since": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -10926,11 +11053,7 @@
                 "type": "null"
               }
             ],
-            "title": "Last Status Change"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
+            "title": "Offline Since"
           },
           "traffic_used_bytes": {
             "anyOf": [
@@ -10955,7 +11078,7 @@
           "is_disabled",
           "users_online",
           "traffic_used_bytes",
-          "last_status_change"
+          "offline_since"
         ],
         "title": "NodeCardResponse",
         "type": "object"
@@ -21106,6 +21229,28 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_drifts_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow Drifts Enabled"
+          },
+          "snow_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow Enabled"
           }
         },
         "title": "UpdateAppearanceRequest",
@@ -23326,6 +23471,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limited_subscriptions": {
             "title": "Limited Subscriptions",
             "type": "integer"
@@ -23429,6 +23596,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "active_subscriptions",
@@ -23760,6 +23929,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -23859,6 +24050,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at"
         ],
@@ -23872,7 +24065,8 @@
           "discount",
           "name",
           "channels",
-          "subscriptions"
+          "subscriptions",
+          "last_seen"
         ],
         "title": "UserSort",
         "type": "string"
