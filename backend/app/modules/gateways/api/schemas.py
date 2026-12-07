@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.core.constants import MAX_MARKUP_PERCENT
 from app.core.dto import ResponseModel
-from app.core.enums import PaymentGatewayType, PaymentMethodKind
+from app.core.enums import Currency, PaymentGatewayType, PaymentMethodKind
 
 
 class GatewayResponse(ResponseModel):
@@ -21,6 +21,8 @@ class GatewayResponse(ResponseModel):
     is_recommended: bool
     recommended_method: Optional[PaymentMethodKind]
     min_amount: Optional[Decimal]
+    # what min_amount is in
+    currency: Currency
 
 
 class SetGatewayMinAmountRequest(BaseModel):

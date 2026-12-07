@@ -25,6 +25,7 @@ from app.modules.gateways.api.schemas import (
 )
 from app.modules.gateways.dto import (
     GatewayMarkupDto,
+    PaymentGatewayDto,
     PaymentMethodMarkupDto,
     ReorderGatewaysDto,
     SetGatewayActiveDto,
@@ -35,6 +36,7 @@ from app.modules.gateways.dto import (
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
+from app.modules.gateways.ports import GatewayCurrencies
 from app.modules.gateways.usecases import (
     ClearGatewayMinAmountUseCase,
     ClearRecommendedGatewayUseCase,
@@ -51,6 +53,22 @@ from app.modules.gateways.usecases import (
 from app.modules.users import UserDto
 
 router = APIRouter(prefix="/gateways", tags=["gateways"])
+
+
+def _gateway(gateway: PaymentGatewayDto, currencies: GatewayCurrencies) -> GatewayResponse:
+    return GatewayResponse.model_validate(
+        {
+            **gateway.model_dump(),
+            "currency": currencies.currency_of(gateway.type, gateway.values),
+        }
+    )
+
+
+def _gateway_list(
+    gateways: list[PaymentGatewayDto], currencies: GatewayCurrencies
+) -> GatewayListResponse:
+    items = [_gateway(gateway, currencies) for gateway in gateways]
+    return GatewayListResponse(items=items, total=len(items))
 
 
 def _markup_list(markups: list[PaymentMethodMarkupDto]) -> GatewayMarkupListResponse:
@@ -96,11 +114,11 @@ async def set_gateway_markups(
 @inject
 async def list_gateways(
     use_case: FromDishka[ListGatewaysUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayListResponse:
     gateways = await use_case(actor)
-    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
-    return GatewayListResponse(items=items, total=len(items))
+    return _gateway_list(gateways, currencies)
 
 
 @router.get("/catalog", response_model=GatewayCatalogResponse)
@@ -153,12 +171,13 @@ async def update_gateway_settings(
     gateway_type: PaymentGatewayType,
     payload: UpdateGatewaySettingsRequest,
     use_case: FromDishka[UpdateGatewaySettingsUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayResponse:
     gateway = await use_case(
         actor, UpdateGatewaySettingsDto(type=gateway_type, values=payload.values)
     )
-    return GatewayResponse.model_validate(gateway, from_attributes=True)
+    return _gateway(gateway, currencies)
 
 
 @router.patch("/{gateway_type}", response_model=GatewayResponse)
@@ -167,6 +186,7 @@ async def update_gateway(
     gateway_type: PaymentGatewayType,
     payload: UpdateGatewayRequest,
     use_case: FromDishka[UpdateGatewayChannelsUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayResponse:
     gateway = await use_case(
@@ -177,7 +197,7 @@ async def update_gateway(
             cabinet_enabled=payload.cabinet_enabled,
         ),
     )
-    return GatewayResponse.model_validate(gateway, from_attributes=True)
+    return _gateway(gateway, currencies)
 
 
 @router.post(
@@ -187,10 +207,11 @@ async def update_gateway(
 async def enable_gateway(
     gateway_type: PaymentGatewayType,
     use_case: FromDishka[SetGatewayActiveUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayResponse:
     gateway = await use_case(actor, SetGatewayActiveDto(type=gateway_type, is_active=True))
-    return GatewayResponse.model_validate(gateway, from_attributes=True)
+    return _gateway(gateway, currencies)
 
 
 @router.post("/{gateway_type}/actions/disable", response_model=GatewayResponse)
@@ -198,10 +219,11 @@ async def enable_gateway(
 async def disable_gateway(
     gateway_type: PaymentGatewayType,
     use_case: FromDishka[SetGatewayActiveUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayResponse:
     gateway = await use_case(actor, SetGatewayActiveDto(type=gateway_type, is_active=False))
-    return GatewayResponse.model_validate(gateway, from_attributes=True)
+    return _gateway(gateway, currencies)
 
 
 @router.post("/actions/reorder", response_model=GatewayListResponse, responses=error_responses(400))
@@ -209,11 +231,11 @@ async def disable_gateway(
 async def reorder_gateways(
     payload: ReorderGatewaysRequest,
     use_case: FromDishka[ReorderGatewaysUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayListResponse:
     gateways = await use_case(actor, ReorderGatewaysDto(ordered_types=payload.types))
-    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
-    return GatewayListResponse(items=items, total=len(items))
+    return _gateway_list(gateways, currencies)
 
 
 @router.put("/recommended", response_model=GatewayListResponse, responses=error_responses(400))
@@ -221,24 +243,24 @@ async def reorder_gateways(
 async def set_recommended_gateway(
     payload: SetRecommendedGatewayRequest,
     use_case: FromDishka[SetRecommendedGatewayUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayListResponse:
     gateways = await use_case(
         actor, SetRecommendedGatewayDto(type=payload.gateway_type, method=payload.method)
     )
-    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
-    return GatewayListResponse(items=items, total=len(items))
+    return _gateway_list(gateways, currencies)
 
 
 @router.delete("/recommended", response_model=GatewayListResponse)
 @inject
 async def clear_recommended_gateway(
     use_case: FromDishka[ClearRecommendedGatewayUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayListResponse:
     gateways = await use_case(actor)
-    items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
-    return GatewayListResponse(items=items, total=len(items))
+    return _gateway_list(gateways, currencies)
 
 
 @router.put(
@@ -249,12 +271,13 @@ async def set_gateway_min_amount(
     gateway_type: PaymentGatewayType,
     payload: SetGatewayMinAmountRequest,
     use_case: FromDishka[SetGatewayMinAmountUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayResponse:
     gateway = await use_case(
         actor, SetGatewayMinAmountDto(gateway_type=gateway_type, min_amount=payload.min_amount)
     )
-    return GatewayResponse.model_validate(gateway, from_attributes=True)
+    return _gateway(gateway, currencies)
 
 
 @router.delete("/{gateway_type}/min-amount", response_model=GatewayResponse)
@@ -262,7 +285,8 @@ async def set_gateway_min_amount(
 async def clear_gateway_min_amount(
     gateway_type: PaymentGatewayType,
     use_case: FromDishka[ClearGatewayMinAmountUseCase],
+    currencies: FromDishka[GatewayCurrencies],
     actor: Actor = Depends(require_admin),
 ) -> GatewayResponse:
     gateway = await use_case(actor, gateway_type)
-    return GatewayResponse.model_validate(gateway, from_attributes=True)
+    return _gateway(gateway, currencies)

@@ -495,6 +495,28 @@ async def test_gateway_min_amount_set_and_clear(
     assert delete.json()["min_amount"] is None
 
 
+async def test_gateways_carry_their_currency(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/gateways"
+
+    before = {
+        g["type"]: g["currency"]
+        for g in (await client.get(url, headers=owner_headers)).json()["items"]
+    }
+    put = await client.put(
+        f"{url}/CRYPTOMUS/settings", json={"values": {"currency": "RUB"}}, headers=owner_headers
+    )
+
+    assert (before["YOOKASSA"], before["CRYPTOMUS"], before["TELEGRAM_STARS"]) == (
+        "RUB",
+        "USD",
+        "XTR",
+    )
+    assert put.status_code == 200
+    assert put.json()["currency"] == "RUB"
+
+
 async def test_gateway_min_amount_rejects_zero(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:

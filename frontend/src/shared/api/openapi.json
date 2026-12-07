@@ -9017,6 +9017,9 @@
             "title": "Cabinet Enabled",
             "type": "boolean"
           },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
           "flags": {
             "additionalProperties": {
               "type": "boolean"
@@ -9092,7 +9095,8 @@
           "cabinet_enabled",
           "is_recommended",
           "recommended_method",
-          "min_amount"
+          "min_amount",
+          "currency"
         ],
         "title": "GatewayResponse",
         "type": "object"

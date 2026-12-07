@@ -45,6 +45,7 @@ from app.modules.gateways.gateway_settings import (
     yookassa_recurring_prechecked,
     yookassa_recurring_required,
 )
+from app.modules.gateways.ports import GatewayCurrencies
 from app.modules.gateways.repository import GatewayRepository
 
 __all__ = [
@@ -59,6 +60,7 @@ __all__ = [
     "CryptoPaySettings",
     "CryptomusSettings",
     "FreeKassaSettings",
+    "GatewayCurrencies",
     "GatewayRepository",
     "GatewaySettings",
     "HeleketSettings",
