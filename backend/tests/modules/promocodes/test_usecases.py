@@ -1446,7 +1446,7 @@ def _order(user_id: int, *, promocode_id: Optional[int], final_price: str) -> Cr
         channel=PurchaseChannel.CABINET,
         user_id=user_id,
         plan_id=None,
-        plan_snapshot=make_plan_snapshot(),
+        plan_snapshot=make_plan_snapshot(price_paid=Decimal(final_price)),
         duration_days=30,
         currency=Currency.RUB,
         purchase_type=PurchaseType.NEW,
