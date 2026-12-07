@@ -11008,7 +11008,11 @@
             "title": "Is Disabled",
             "type": "boolean"
           },
-          "last_status_change": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offline_since": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -11018,11 +11022,7 @@
                 "type": "null"
               }
             ],
-            "title": "Last Status Change"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
+            "title": "Offline Since"
           },
           "traffic_used_bytes": {
             "anyOf": [
@@ -11047,7 +11047,7 @@
           "is_disabled",
           "users_online",
           "traffic_used_bytes",
-          "last_status_change"
+          "offline_since"
         ],
         "title": "NodeCardResponse",
         "type": "object"

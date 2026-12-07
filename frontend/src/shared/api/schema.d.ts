@@ -3384,10 +3384,10 @@ export interface components {
             is_connected: boolean;
             /** Is Disabled */
             is_disabled: boolean;
-            /** Last Status Change */
-            last_status_change: string | null;
             /** Name */
             name: string;
+            /** Offline Since */
+            offline_since: string | null;
             /** Traffic Used Bytes */
             traffic_used_bytes: number | null;
             /** Users Online */
