@@ -1,4 +1,4 @@
-import { CircleCheck, Layers, RefreshCw, Server, Store, UserRound } from "lucide-react";
+import { Layers, RefreshCw, Server, Store, UserRound, UserRoundSearch } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -318,7 +318,7 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
                   </form>
                 )}
                 <DialogCard>
-                  {candidates.length === 0 && <EmptyState text={t("userPanelSync.noCandidates")} icon={CircleCheck} />}
+                  {candidates.length === 0 && <EmptyState text={t("userPanelSync.noCandidates")} icon={UserRoundSearch} />}
                   {candidateRows.length > 0 && <SectionRows flush>{candidateRows}</SectionRows>}
                 </DialogCard>
               </div>
