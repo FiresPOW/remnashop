@@ -45,6 +45,7 @@ class GatewayRepository:
             cabinet_enabled=row.cabinet_enabled,
             is_recommended=row.is_recommended,
             recommended_method=row.recommended_method,
+            min_amount=row.min_amount,
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
@@ -145,6 +146,22 @@ class GatewayRepository:
             row.telegram_enabled = telegram_enabled
         if cabinet_enabled is not None:
             row.cabinet_enabled = cabinet_enabled
+
+        await self.session.flush()
+        await self.session.refresh(row)
+        return self._to_dto(row)
+
+    async def find_min_amount(self, gateway_type: PaymentGatewayType) -> Optional[Decimal]:
+        row = await self._get_row(gateway_type)
+        return row.min_amount if row is not None else None
+
+    async def set_min_amount(
+        self, gateway_type: PaymentGatewayType, min_amount: Optional[Decimal]
+    ) -> PaymentGatewayDto:
+        row = await self._get_row(gateway_type)
+        if row is None:
+            row = self._new_row(gateway_type)
+        row.min_amount = min_amount
 
         await self.session.flush()
         await self.session.refresh(row)

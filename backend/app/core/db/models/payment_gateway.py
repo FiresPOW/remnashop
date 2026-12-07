@@ -1,6 +1,7 @@
+from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import Index, text
+from sqlalchemy import CheckConstraint, Index, Numeric, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db.base import BaseSql
@@ -13,6 +14,7 @@ class PaymentGateway(BaseSql, TimestampMixin):
     __tablename__ = "payment_gateways"
     # one recommended payment method per shop
     __table_args__ = (
+        CheckConstraint("min_amount > 0", name="min_amount_positive"),
         Index(
             "ux_payment_gateways_recommended",
             "is_recommended",
@@ -31,6 +33,9 @@ class PaymentGateway(BaseSql, TimestampMixin):
     is_recommended: Mapped[bool] = mapped_column(default=False, server_default="false")
     # YooKassa's row of that method; NULL: its full payment page, or a gateway with one row
     recommended_method: Mapped[Optional[PaymentMethodKind]]
+
+    # smallest order the gateway accepts, in the shop's currency; NULL: no minimum
+    min_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
 
     # JSON dict[str, str] encrypted as one blob: the field set differs per type
     # (modules/gateways/field_catalog.py) and the admin form saves it whole

@@ -107,6 +107,7 @@ class TransactionDto(BaseDto, TimestampMixin):
     plan_discount_percent: int = 0
     markup_percent: int = 0
     method_markup_percent: Decimal = ZERO_AMOUNT
+    min_amount_raise: Decimal = ZERO_AMOUNT
     final_price: Decimal
     change_credit: Decimal = ZERO_AMOUNT
     anchor_base_price: Decimal
@@ -134,7 +135,10 @@ class TransactionDto(BaseDto, TimestampMixin):
     @property
     def plan_paid(self) -> Decimal:
         # the plan's share of the total: a plan-change credit never hands back the method's fee
-        return self.plan_snapshot.price_paid if self.method_markup_percent else self.final_price
+        # or the top-up to the gateway's minimum
+        if self.method_markup_percent or self.min_amount_raise:
+            return self.plan_snapshot.price_paid
+        return self.final_price
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -162,6 +166,7 @@ class CreateTransactionDto:
     plan_discount_percent: int = 0
     markup_percent: int = 0
     method_markup_percent: Decimal = ZERO_AMOUNT
+    min_amount_raise: Decimal = ZERO_AMOUNT
     final_price: Decimal
     anchor_base_price: Decimal
     anchor_final_price: Decimal

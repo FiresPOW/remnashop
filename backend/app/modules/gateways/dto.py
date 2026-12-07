@@ -26,6 +26,7 @@ class PaymentGatewayDto(BaseDto, TimestampMixin):
     cabinet_enabled: bool = True
     is_recommended: bool = False
     recommended_method: Optional[PaymentMethodKind] = None
+    min_amount: Optional[Decimal] = None
 
     def offered_in(self, *, in_telegram: bool) -> bool:
         return self.telegram_enabled if in_telegram else self.cabinet_enabled
