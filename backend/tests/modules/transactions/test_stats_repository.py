@@ -318,6 +318,7 @@ async def test_promocode_discount_is_counted_off_the_plans_price(
     transaction_repository: TransactionRepository,
     promocode_repository: PromocodeRepository,
     uow: UnitOfWork,
+    session: AsyncSession,
     plan_id: int,
     final: str,
     price_paid: str,
@@ -349,5 +350,7 @@ async def test_promocode_discount_is_counted_off_the_plans_price(
     await transaction_repository.mark_status(order.id, TransactionStatus.PAID)
 
     count, amount = await transaction_repository.sum_paid_promocode_discounts()
+    (paid,) = await TransactionStatsRepository(session).list_paid(None, datetime_now())
 
     assert (count, amount) == (1, Decimal(expected))
+    assert paid.user_discount_amount == Decimal(expected)

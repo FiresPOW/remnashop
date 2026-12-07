@@ -370,12 +370,18 @@ class PaidTransactionDto:
     # None: a free order
     gateway_type: Optional[PaymentGatewayType]
     channel: PurchaseChannel
+    # plan_snapshot's price_paid; None in a snapshot written before it existed
+    price_paid: Optional[Decimal]
 
     @property
     def user_discount_amount(self) -> Decimal:
-        # the user's own discount only, on top of the plan's
+        # the user's own discount only, on top of the plan's; the method markup and the
+        # gateway-minimum raise sit in final_price, not in the plan's price
         after_plan = self.anchor_base_price * (100 - self.plan_discount_percent) / 100
-        return after_plan - self.anchor_final_price
+        if self.final_price == 0:
+            return after_plan
+        price_paid = self.final_price if self.price_paid is None else self.price_paid
+        return after_plan - self.anchor_final_price * price_paid / self.final_price
 
 
 @dataclass(frozen=True, kw_only=True)
