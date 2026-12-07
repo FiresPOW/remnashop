@@ -37,7 +37,7 @@ from app.modules.backups import BackupRepository
 from app.modules.backups.dto import CreateBackupRunDto, UpdateBackupSettingsDto
 from app.modules.broadcasts import BroadcastRepository
 from app.modules.email import record_smtp_failure
-from app.modules.event_log import EventOutboxRepository
+from app.modules.event_log import EventLogRepository, EventOutboxRepository
 from app.modules.overview import system_health
 from app.modules.overview.dto import AttentionItemDto
 from app.modules.overview.usecases import GetAttentionUseCase
@@ -95,6 +95,7 @@ def _use_case(
         settings,
         BroadcastRepository(session),
         EventOutboxRepository(session),
+        EventLogRepository(session),
         ApiTokenRepository(session),
         UserRepository(session),
         PlanRepository(session),
@@ -182,6 +183,7 @@ async def test_lists_everything_that_needs_attention(
     ]
     by_kind = {i.kind: i for i in result.items}
     assert by_kind["node_offline"].subject == "de-1"
+    assert by_kind["node_offline"].since is None
     assert by_kind["gateway_failures"].count == 5
     assert by_kind["paid_not_fulfilled"].severity == "critical"
     assert by_kind["expiring_paid"].count == 2

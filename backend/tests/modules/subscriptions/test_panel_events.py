@@ -175,6 +175,8 @@ async def test_infrastructure_webhook_publishes_a_system_event(
     rows = await _rows(session)
     assert [row.event_type for row in rows] == [event_type]
     assert "password" not in rows[0].payload
+    if event_type.startswith("NodeConnection"):
+        assert rows[0].occurred_at == _NOW
 
 
 @pytest.mark.parametrize(

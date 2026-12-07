@@ -25,6 +25,8 @@ from app.modules.subscriptions.eligibility import (
     get_owned_target,
 )
 from app.modules.subscriptions.events import (
+    NodeConnectionLostEvent,
+    NodeConnectionRestoredEvent,
     PanelSyncDirection,
     SubscriptionAddOnGrantedEvent,
     SubscriptionChangedEvent,
@@ -106,6 +108,8 @@ __all__ = [
     "ListOwnActiveSubscriptionsUseCase",
     "ListOwnSubscriptionsUseCase",
     "LiveSubscriptionDto",
+    "NodeConnectionLostEvent",
+    "NodeConnectionRestoredEvent",
     "OpenOrderCounter",
     "OrderFailer",
     "PaidOrderHold",
