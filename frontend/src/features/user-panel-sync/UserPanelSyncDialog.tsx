@@ -26,6 +26,7 @@ import { DialogCard } from "@shared/ui/glass/DialogCard";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { EmptyState, ErrorState } from "@shared/ui/glass/EmptyState";
 import { Row } from "@shared/ui/glass/Row";
+import { SectionRows } from "@shared/ui/glass/Section";
 import { Switch } from "@shared/ui/glass/Switch";
 import { Modal } from "@shared/ui/Modal";
 import { SearchField } from "@shared/ui/SearchField";
@@ -300,7 +301,7 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
             {tab === "subscriptions" && (
               <DialogCard>
                 {data.subscriptions.length === 0 && <EmptyState text={t("userPanelSync.noSubscriptions")} />}
-                {subscriptionRows}
+                {subscriptionRows && subscriptionRows.length > 0 && <SectionRows flush>{subscriptionRows}</SectionRows>}
               </DialogCard>
             )}
             {tab === "panel" && (
@@ -317,7 +318,7 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
                 )}
                 <DialogCard>
                   {candidates.length === 0 && <EmptyState text={t("userPanelSync.noCandidates")} icon={CircleCheck} />}
-                  {candidateRows}
+                  {candidateRows.length > 0 && <SectionRows flush>{candidateRows}</SectionRows>}
                 </DialogCard>
               </div>
             )}
