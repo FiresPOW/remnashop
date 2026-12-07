@@ -19,6 +19,7 @@ from app.core.enums import (
     Currency,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PlanType,
     Role,
     SessionAudience,
@@ -557,6 +558,40 @@ async def test_checkout_records_the_exact_terms_the_customer_accepted(
     assert recorded.ip_address == "127.0.0.1"
     # a box the shop started ticked is told apart from one the customer ticked
     assert recorded.prechecked is prechecked
+
+
+async def test_renewal_terms_carry_the_markup_of_the_chosen_payment_method(
+    client, plan, auth_headers, gateway_repository
+):
+    await gateway_repository.update_settings(
+        PaymentGatewayType.YOOKASSA,
+        {
+            "shop_id": "1000",
+            "api_key": "test_key",
+            "payment_mode": "both",
+            "payment_methods": "BANK_CARD,YOO_MONEY",
+        },
+    )
+    await gateway_repository.set_active(PaymentGatewayType.YOOKASSA, True)
+    await gateway_repository.set_markup(
+        PaymentGatewayType.YOOKASSA, PaymentMethodKind.YOO_MONEY, Decimal("10")
+    )
+    payload = {
+        "plan_id": plan.id,
+        "duration_days": 30,
+        "currency": "RUB",
+        "purchase_type": "NEW",
+        "gateway_type": "YOOKASSA",
+        "payment_method": "YOO_MONEY",
+    }
+    response = await client.post(
+        f"{API_V1}/checkout/recurring-terms", json=payload, headers=auth_headers
+    )
+    terms = response.json()["terms"]
+    assert Decimal(terms["amount_limit"]) > 500
+    payload.update(recurring_consent=True, recurring_terms_id=terms["terms_id"])
+    response = await client.post(f"{API_V1}/checkout", json=payload, headers=auth_headers)
+    assert response.status_code == 201
 
 
 @pytest.mark.parametrize("terms_id", [None, "0" * 64])

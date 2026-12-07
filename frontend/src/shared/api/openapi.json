@@ -4730,6 +4730,16 @@
               }
             ]
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_code": {
             "anyOf": [
               {
