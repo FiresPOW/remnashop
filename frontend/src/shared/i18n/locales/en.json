@@ -5797,7 +5797,7 @@
     "title": "Sync with the panel",
     "tabs": {
       "subscriptions": "Remnashop",
-      "panel": "In Remnawave"
+      "panel": "Remnawave"
     },
     "noSubscriptions": "No subscriptions",
     "noCandidates": "No Remnawave users with this Telegram ID or email",
