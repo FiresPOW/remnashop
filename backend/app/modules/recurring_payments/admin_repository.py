@@ -41,10 +41,9 @@ class RecurringPaymentAdminRepository:
         authorized = and_(
             RecurringPayment.consent_id.is_not(None), RecurringConsent.revoked_at.is_(None)
         )
-        # what a renewal may charge: the consent's limit carries the markup and the minimum
-        amount_limit = func.coalesce(
-            case((authorized, RecurringConsent.terms["amount_limit"].astext.cast(Numeric))),
-            source.base_price,
+        # the consent's limit carries the markup and the minimum; without one the caller prices it
+        amount_limit = case(
+            (authorized, RecurringConsent.terms["amount_limit"].astext.cast(Numeric))
         )
         stmt = (
             select(
@@ -67,6 +66,8 @@ class RecurringPaymentAdminRepository:
                 RecurringPayment.retry_count,
                 RecurringPayment.first_failure_at,
                 amount_limit.label("amount_limit"),
+                source.base_price.label("source_base_price"),
+                source.method_markup_percent,
                 source.currency,
                 source.duration_days,
                 Subscription.expire_at,

@@ -4,8 +4,12 @@ from app.core.db.models import RecurringConsent
 from app.core.enums import PaymentGatewayType
 from app.core.utils.time import datetime_now
 from app.modules.plans.dto import SetPlanDurationDto
+from app.modules.pricing import PricingRepository
 from app.modules.recurring_payments.admin_repository import RecurringPaymentAdminRepository
 from app.modules.recurring_payments.dto import ListRecurringPaymentsDto, RecurringTerms
+from app.modules.recurring_payments.usecases.list_recurring_payments import (
+    ListRecurringPaymentsUseCase,
+)
 from app.modules.users.listing import STAFF_ROLES
 
 
@@ -135,3 +139,21 @@ async def test_admin_list_shows_the_consents_limit(case, session, uow) -> None:
     )
 
     assert items[0].amount_limit == Decimal("550")
+
+
+async def test_admin_list_without_consent_matches_what_the_customer_sees(
+    case, session, gateway_repository, uow
+) -> None:
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        consent.revoked_at = datetime_now()
+        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("700"))
+    listing = ListRecurringPaymentsUseCase(
+        RecurringPaymentAdminRepository(session), uow, PricingRepository(session), case.pricer
+    )
+
+    [item], _ = await listing.system(ListRecurringPaymentsDto())
+    state = await case.get_state(case.user, case.subscription.id)
+
+    assert item.amount_limit == state.amount_limit == Decimal("700")

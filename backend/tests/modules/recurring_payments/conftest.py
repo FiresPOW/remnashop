@@ -300,4 +300,5 @@ async def case(
             source,
             provider,
             dispatch,
+            pricer,
         )

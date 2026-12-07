@@ -197,7 +197,10 @@ class RecurringPaymentAdminRowDto:
     overdue: bool
     retry_count: int
     first_failure_at: Optional[datetime]
+    # the consent's limit; None without a valid consent
     amount_limit: Optional[Decimal]
+    source_base_price: Optional[Decimal]
+    method_markup_percent: Optional[Decimal]
     currency: Optional[Currency]
     duration_days: Optional[int]
     expire_at: datetime
