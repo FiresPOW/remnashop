@@ -1912,6 +1912,14 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_drifts_enabled": {
+            "title": "Snow Drifts Enabled",
+            "type": "boolean"
+          },
+          "snow_enabled": {
+            "title": "Snow Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1920,6 +1928,8 @@
           "shader_base",
           "shader_tones",
           "shader_enabled",
+          "snow_enabled",
+          "snow_drifts_enabled",
           "has_logo",
           "has_favicon",
           "has_app_icon"
@@ -21051,6 +21061,28 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_drifts_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow Drifts Enabled"
+          },
+          "snow_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow Enabled"
           }
         },
         "title": "UpdateAppearanceRequest",
