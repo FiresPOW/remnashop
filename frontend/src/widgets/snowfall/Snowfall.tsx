@@ -16,6 +16,8 @@ const SCROLL_SMOOTH_MS = 400;
 const DRIFT_CELL = 4;
 const CAP_HEIGHT = 9;
 const CAP_SELECTOR = ".glass-panel";
+// a scroller's content-tall drift canvas stays under iOS's canvas area limit (16.7M pixels)
+const MAX_DRIFT_PIXELS = 12_000_000;
 const DRIFT_FILL = "rgba(240, 245, 255, 0.92)";
 // drifts settle in over this instead of popping up
 const APPEAR_SECONDS = 2;
@@ -41,6 +43,14 @@ function spawnFlake(width: number, height: number): Flake {
     phase: Math.random() * Math.PI * 2,
     falling: true,
   };
+}
+
+// a scroller's own drift canvas: inside it, so its caps scroll, clip and fade with the cards natively
+interface Layer {
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+  // the scroller's inline position before the layer made it a containing block
+  position: string;
 }
 
 interface Fade {
@@ -216,23 +226,31 @@ export function Snowfall() {
     let scrollers = new WeakMap<Element, Element | null>();
     let fades = new Map<Element, Fade>();
 
-    const visibility = (element: Element, y: number, frameRects: Map<Element, DOMRect>): number => {
+    const scrollerFor = (element: Element): Element | null => {
       let scroller = scrollers.get(element);
       if (scroller === undefined) {
         scroller = scrollerOf(element);
         scrollers.set(element, scroller);
       }
+      return scroller;
+    };
+    const boxOf = (element: Element, frameRects: Map<Element, DOMRect>): DOMRect => {
+      let box = frameRects.get(element);
+      if (!box) {
+        box = element.getBoundingClientRect();
+        frameRects.set(element, box);
+      }
+      return box;
+    };
+    const visibility = (element: Element, y: number, frameRects: Map<Element, DOMRect>): number => {
+      const scroller = scrollerFor(element);
       if (!scroller) return 1;
       let fade = fades.get(scroller);
       if (!fade) {
         fade = measureFade(scroller);
         fades.set(scroller, fade);
       }
-      let box = frameRects.get(scroller);
-      if (!box) {
-        box = scroller.getBoundingClientRect();
-        frameRects.set(scroller, box);
-      }
+      const box = boxOf(scroller, frameRects);
       return Math.min(ramp(y - box.top - fade.start, fade.size), ramp(box.bottom - y, fade.bottomSize));
     };
     const cornersOf = (element: Element, rect: DOMRect): Corners => {
@@ -269,6 +287,59 @@ export function Snowfall() {
       }
       driftContext.setTransform(ratio, 0, 0, ratio, -box.left * ratio, -box.top * ratio);
     };
+    const fitCanvas = (target: HTMLCanvasElement, targetContext: CanvasRenderingContext2D) => {
+      const box = target.getBoundingClientRect();
+      const ratio = Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_DRIFT_PIXELS / Math.max(1, box.width * box.height)));
+      const w = Math.round(box.width * ratio);
+      const h = Math.round(box.height * ratio);
+      if (target.width !== w || target.height !== h) {
+        target.width = w;
+        target.height = h;
+      } else {
+        targetContext.setTransform(1, 0, 0, 1, 0, 0);
+        targetContext.clearRect(0, 0, w, h);
+      }
+      targetContext.setTransform(ratio, 0, 0, ratio, -box.left * ratio, -box.top * ratio);
+    };
+    const layers = new Map<HTMLElement, Layer>();
+    const fitLayer = (scroller: HTMLElement, layer: Layer) => {
+      // a window around the visible part, kept inside the content: a content-tall canvas hits the pixel cap
+      // on long pages and goes coarse, and its own height would keep the scroller from ever shrinking
+      const top = scroller.getBoundingClientRect().top - scroller.scrollTop;
+      let bottom = top + scroller.clientHeight;
+      for (const child of scroller.children) {
+        if (child !== layer.canvas) bottom = Math.max(bottom, child.getBoundingClientRect().bottom);
+      }
+      const contentHeight = Math.ceil(bottom - top);
+      const windowHeight = Math.min(contentHeight, scroller.clientHeight * 2);
+      const windowTop = Math.round(
+        Math.min(Math.max(0, scroller.scrollTop - scroller.clientHeight / 2), contentHeight - windowHeight),
+      );
+      if (layer.canvas.style.top !== `${windowTop}px`) layer.canvas.style.top = `${windowTop}px`;
+      if (layer.canvas.style.height !== `${windowHeight}px`) layer.canvas.style.height = `${windowHeight}px`;
+      fitCanvas(layer.canvas, layer.context);
+    };
+    const layerOf = (scroller: HTMLElement): Layer | null => {
+      const existing = layers.get(scroller);
+      if (existing) return existing;
+      const layerCanvas = document.createElement("canvas");
+      const layerContext = layerCanvas.getContext("2d");
+      if (!layerContext) return null;
+      // last, above the cards; under the page's own z-indexed bars and popovers
+      layerCanvas.style.cssText = "position:absolute;top:0;left:0;width:100%;pointer-events:none;z-index:5";
+      const layer = { canvas: layerCanvas, context: layerContext, position: scroller.style.position };
+      if (getComputedStyle(scroller).position === "static") scroller.style.position = "relative";
+      scroller.append(layerCanvas);
+      layers.set(scroller, layer);
+      fitLayer(scroller, layer);
+      return layer;
+    };
+    const dropLayer = (scroller: HTMLElement, layer: Layer) => {
+      layer.canvas.remove();
+      scroller.style.position = layer.position;
+      layers.delete(scroller);
+    };
+
     const resize = () => {
       const ratio = window.devicePixelRatio || 1;
       width = window.innerWidth;
@@ -301,11 +372,33 @@ export function Snowfall() {
         driftContext.clearRect(0, 0, driftCanvas.width, driftCanvas.height);
         driftContext.restore();
       }
+      // a scroller gone with its page takes its layer along
+      for (const [scroller, layer] of layers) {
+        if (scroller.isConnected) fitLayer(scroller, layer);
+        else dropLayer(scroller, layer);
+      }
       const frameRects = new Map<Element, DOMRect>();
       driftContext.fillStyle = DRIFT_FILL;
       document.querySelectorAll(CAP_SELECTOR).forEach((element, index) => {
         const rect = element.getBoundingClientRect();
-        if (rect.bottom < 0 || rect.top > height || rect.width < 48) return;
+        if (rect.width < 48) return;
+        // the dashboard's scrollers carry their cards' caps; one poking out over the scroller's top edge would be
+        // clipped there, so it stays on the panel's canvas with the header's
+        const scroller = slot ? scrollerFor(element) : null;
+        if (scroller instanceof HTMLElement && rect.top - CAP_HEIGHT >= boxOf(scroller, frameRects).top) {
+          const box = boxOf(scroller, frameRects);
+          // a screen beyond either edge too: the scroller brings them in before the next frame
+          if (rect.bottom < box.top - height || rect.top > box.bottom + height) return;
+          const layer = layerOf(scroller);
+          if (!layer) return;
+          const alpha = opacityOf(element);
+          if (alpha <= 0) return;
+          layer.context.fillStyle = DRIFT_FILL;
+          layer.context.globalAlpha = alpha * appear;
+          fillDrift(layer.context, rect.left, rect.width, rect.top, capFor(element, rect, index), CAP_HEIGHT, cornersOf(element, rect));
+          return;
+        }
+        if (rect.bottom < 0 || rect.top > height) return;
         // judged at the element's own top edge: a bar flush with its scroller's top keeps its cap
         const alpha = visibility(element, rect.top + 0.5, frameRects) * opacityOf(element);
         if (alpha <= 0) return;
@@ -392,6 +485,7 @@ export function Snowfall() {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("scroll", onScroll, { capture: true });
       ACTIVITY_EVENTS.forEach((event) => window.removeEventListener(event, onActivity, { capture: true }));
+      for (const [scroller, layer] of layers) dropLayer(scroller, layer);
       if (slot) {
         driftContext.setTransform(1, 0, 0, 1, 0, 0);
         driftContext.clearRect(0, 0, slot.width, slot.height);
