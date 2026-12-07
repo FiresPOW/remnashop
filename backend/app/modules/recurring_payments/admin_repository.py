@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import ColumnElement, and_, func, or_, select
+from sqlalchemy import ColumnElement, Numeric, and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -38,6 +38,14 @@ class RecurringPaymentAdminRepository:
         source = aliased(Transaction)
         pending = aliased(Transaction)
         state = recurring_state_expression()
+        authorized = and_(
+            RecurringPayment.consent_id.is_not(None), RecurringConsent.revoked_at.is_(None)
+        )
+        # what a renewal may charge: the consent's limit carries the markup and the minimum
+        amount_limit = func.coalesce(
+            case((authorized, RecurringConsent.terms["amount_limit"].astext.cast(Numeric))),
+            source.base_price,
+        )
         stmt = (
             select(
                 RecurringPayment.subscription_id,
@@ -54,13 +62,11 @@ class RecurringPaymentAdminRepository:
                 pending.external_payment_id,
                 pending.status.label("pending_status"),
                 RecurringPayment.payment_method_id.is_not(None).label("has_saved_method"),
-                and_(
-                    RecurringPayment.consent_id.is_not(None), RecurringConsent.revoked_at.is_(None)
-                ).label("authorized"),
+                authorized.label("authorized"),
                 renewal_window_expired(now).label("overdue"),
                 RecurringPayment.retry_count,
                 RecurringPayment.first_failure_at,
-                source.base_price.label("amount_limit"),
+                amount_limit.label("amount_limit"),
                 source.currency,
                 source.duration_days,
                 Subscription.expire_at,

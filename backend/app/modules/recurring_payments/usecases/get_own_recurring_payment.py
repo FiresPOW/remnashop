@@ -167,7 +167,10 @@ class GetOwnRecurringPaymentUseCase(
                 payment_pending and mandate and mandate.submitted_at is not None
             ),
             next_retry_at=next_retry_at,
-            amount_limit=source.base_price if source else None,
+            # what a renewal may charge: the consent's limit, else what a consent given now holds
+            amount_limit=(
+                None if source is None else authorized.amount_limit if authorized else amount_limit
+            ),
             currency=source.currency if source else None,
             duration_days=source.duration_days if source else None,
             next_payment_at=next_payment_at,

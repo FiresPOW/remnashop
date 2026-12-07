@@ -2,8 +2,11 @@ from decimal import Decimal
 
 from app.core.db.models import RecurringConsent
 from app.core.enums import PaymentGatewayType
+from app.core.utils.time import datetime_now
 from app.modules.plans.dto import SetPlanDurationDto
-from app.modules.recurring_payments.dto import RecurringTerms
+from app.modules.recurring_payments.admin_repository import RecurringPaymentAdminRepository
+from app.modules.recurring_payments.dto import ListRecurringPaymentsDto, RecurringTerms
+from app.modules.users.listing import STAFF_ROLES
 
 
 async def _cheap_plan(case, plan_repository, uow) -> None:
@@ -91,3 +94,44 @@ def test_terms_without_min_amount_read_as_none() -> None:
         "text": "",
     }
     assert RecurringTerms.model_validate(stored).gateway_min_amount is None
+
+
+async def test_state_shows_the_consents_limit(case, session, gateway_repository, uow) -> None:
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        consent.terms = {**consent.terms, "amount_limit": "550", "gateway_min_amount": "550"}
+        # raised after the consent: the renewal is still held to 550
+        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("700"))
+
+    state = await case.get_state(case.user, case.subscription.id)
+
+    assert state.amount_limit == Decimal("550")
+
+
+async def test_state_without_consent_shows_the_current_minimum(
+    case, session, gateway_repository, uow
+) -> None:
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        consent.revoked_at = datetime_now()
+        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("700"))
+
+    state = await case.get_state(case.user, case.subscription.id)
+
+    assert state.accepted_terms is None
+    assert state.amount_limit == Decimal("700")
+
+
+async def test_admin_list_shows_the_consents_limit(case, session, uow) -> None:
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        consent.terms = {**consent.terms, "amount_limit": "550"}
+
+    items, _ = await RecurringPaymentAdminRepository(session).list_page(
+        ListRecurringPaymentsDto(), roles=STAFF_ROLES, now=datetime_now()
+    )
+
+    assert items[0].amount_limit == Decimal("550")
