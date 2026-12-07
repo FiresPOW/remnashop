@@ -8016,6 +8016,7 @@
           "GATEWAY_FIELD_OUT_OF_RANGE",
           "GATEWAY_NOTICE_AFTER_CHARGE",
           "GATEWAY_FIELD_UNKNOWN",
+          "GATEWAY_MIN_AMOUNT_INVALID",
           "GATEWAY_FIELD_INVALID_CHOICE",
           "GATEWAY_RECOMMENDED_METHOD_INVALID",
           "GATEWAY_NOT_AVAILABLE",
@@ -9035,6 +9036,17 @@
             "title": "Is Recommended",
             "type": "boolean"
           },
+          "min_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Amount"
+          },
           "order_index": {
             "title": "Order Index",
             "type": "integer"
@@ -9079,7 +9091,8 @@
           "telegram_enabled",
           "cabinet_enabled",
           "is_recommended",
-          "recommended_method"
+          "recommended_method",
+          "min_amount"
         ],
         "title": "GatewayResponse",
         "type": "object"
@@ -12982,6 +12995,8 @@
           "GATEWAYS_RECOMMENDED_CLEAR",
           "GATEWAYS_MARKUPS_VIEW",
           "GATEWAYS_MARKUPS_SET",
+          "GATEWAYS_MIN_AMOUNT_SET",
+          "GATEWAYS_MIN_AMOUNT_CLEAR",
           "GATEWAYS_TEST",
           "GATEWAYS_TEST_VIEW",
           "PLANS_VIEW",
@@ -18142,6 +18157,27 @@
           "items"
         ],
         "title": "SetGatewayMarkupsRequest",
+        "type": "object"
+      },
+      "SetGatewayMinAmountRequest": {
+        "properties": {
+          "min_amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Min Amount"
+          }
+        },
+        "required": [
+          "min_amount"
+        ],
+        "title": "SetGatewayMinAmountRequest",
         "type": "object"
       },
       "SetMarkupRequest": {

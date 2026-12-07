@@ -53,6 +53,12 @@ class SetGatewayMarkupsDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SetGatewayMinAmountDto:
+    gateway_type: PaymentGatewayType
+    min_amount: Decimal
+
+
+@dataclass(frozen=True, kw_only=True)
 class UpdateGatewaySettingsDto:
     type: PaymentGatewayType
     values: dict[str, str]

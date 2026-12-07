@@ -129,6 +129,8 @@ class Permission(UpperStrEnum):
     GATEWAYS_RECOMMENDED_CLEAR = auto()
     GATEWAYS_MARKUPS_VIEW = auto()
     GATEWAYS_MARKUPS_SET = auto()
+    GATEWAYS_MIN_AMOUNT_SET = auto()
+    GATEWAYS_MIN_AMOUNT_CLEAR = auto()
     GATEWAYS_TEST = auto()
     GATEWAYS_TEST_VIEW = auto()
     PLANS_VIEW = auto()
@@ -400,6 +402,8 @@ PERMISSION_METADATA: Final[dict[Permission, PermissionMeta]] = {
     Permission.GATEWAYS_RECOMMENDED_CLEAR: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_MARKUPS_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.GATEWAYS_MARKUPS_SET: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_MIN_AMOUNT_SET: PermissionMeta(resource="gateways", kind="write"),
+    Permission.GATEWAYS_MIN_AMOUNT_CLEAR: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST: PermissionMeta(resource="gateways", kind="write"),
     Permission.GATEWAYS_TEST_VIEW: PermissionMeta(resource="gateways", kind="read"),
     Permission.PLANS_VIEW: PermissionMeta(resource="plans", kind="read"),
@@ -596,6 +600,9 @@ _TOKEN_EXCLUDED_PERMISSIONS: Final[frozenset[Permission]] = frozenset(
         Permission.GATEWAYS_CHANNELS_UPDATE,
         # changes what every customer pays
         Permission.GATEWAYS_MARKUPS_SET,
+        # a raised minimum changes what every customer pays
+        Permission.GATEWAYS_MIN_AMOUNT_SET,
+        Permission.GATEWAYS_MIN_AMOUNT_CLEAR,
         # provisions an order nobody paid for
         Permission.TRANSACTIONS_FULFILL,
         # sends money back

@@ -20,6 +20,11 @@ class GatewayResponse(ResponseModel):
     cabinet_enabled: bool
     is_recommended: bool
     recommended_method: Optional[PaymentMethodKind]
+    min_amount: Optional[Decimal]
+
+
+class SetGatewayMinAmountRequest(BaseModel):
+    min_amount: Decimal = Field(gt=0, decimal_places=2)
 
 
 class UpdateGatewaySettingsRequest(BaseModel):

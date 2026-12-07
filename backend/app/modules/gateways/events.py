@@ -8,7 +8,9 @@ from app.core.events import ActorEvent, EventCategory
 @dataclass(frozen=True, kw_only=True)
 class GatewayChangedEvent(ActorEvent):
     category: ClassVar[EventCategory] = EventCategory.PAYMENT
-    action: Literal["channels", "disable", "enable", "markup", "recommend", "reorder", "settings"]
+    action: Literal[
+        "channels", "disable", "enable", "markup", "min_amount", "recommend", "reorder", "settings"
+    ]
     gateway_type: Optional[PaymentGatewayType] = None
     # names only, these are merchant credentials
     changed_fields: list[str] = field(default_factory=list)
@@ -16,3 +18,4 @@ class GatewayChangedEvent(ActorEvent):
     method: Optional[PaymentMethodKind] = None
     # a string: the outbox payload is JSON
     percent: Optional[str] = None
+    min_amount: Optional[str] = None

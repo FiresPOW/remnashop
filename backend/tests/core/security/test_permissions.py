@@ -182,6 +182,8 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.GATEWAYS_RECOMMENDED_CLEAR,
         Permission.GATEWAYS_MARKUPS_VIEW,
         Permission.GATEWAYS_MARKUPS_SET,
+        Permission.GATEWAYS_MIN_AMOUNT_SET,
+        Permission.GATEWAYS_MIN_AMOUNT_CLEAR,
         Permission.GATEWAYS_TEST,
         Permission.GATEWAYS_TEST_VIEW,
         Permission.TRANSACTIONS_REFUND,

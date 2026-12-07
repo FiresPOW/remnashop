@@ -1036,7 +1036,8 @@
         "reorder": "Payment gateways reordered",
         "channels": "Payment gateway channels changed",
         "recommend": "Recommended payment method changed",
-        "markup": "Payment method markup changed"
+        "markup": "Payment method markup changed",
+        "min_amount": "Payment gateway minimum amount changed"
       },
       "LegalDocumentChangedEvent": {
         "update": "Legal document changed",
@@ -2551,6 +2552,8 @@
     "GATEWAYS_RECOMMENDED_CLEAR": "Clear the recommended payment method",
     "GATEWAYS_MARKUPS_VIEW": "View payment method markups",
     "GATEWAYS_MARKUPS_SET": "Set payment method markups",
+    "GATEWAYS_MIN_AMOUNT_SET": "Set a gateway's minimum payment amount",
+    "GATEWAYS_MIN_AMOUNT_CLEAR": "Clear a gateway's minimum payment amount",
     "GATEWAYS_TEST": "Create test payments",
     "GATEWAYS_TEST_VIEW": "View test payment status",
     "PLANS_VIEW": "View plans",
@@ -5239,6 +5242,7 @@
     "GATEWAY_FIELD_INVALID_CHOICE": "Select an available payment mode.",
     "GATEWAY_RECOMMENDED_METHOD_INVALID": "This payment method isn’t offered by the gateway.",
     "GATEWAY_FIELD_OUT_OF_RANGE": "The value is outside the allowed range.",
+    "GATEWAY_MIN_AMOUNT_INVALID": "The minimum amount must be above 0, with at most two decimals.",
     "GATEWAY_NOTICE_AFTER_CHARGE": "The auto-renewal notice must come no later than the charge: its lead can't be shorter than the charge lead.",
     "RECURRING_PAYMENT_IN_PROGRESS": "An automatic renewal payment for this subscription is already in progress.",
     "RECURRING_TERMS_CHANGED": "The auto-renewal terms changed. Review and confirm them again.",

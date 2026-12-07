@@ -18,6 +18,7 @@ from app.modules.gateways.api.schemas import (
     GatewayResponse,
     ReorderGatewaysRequest,
     SetGatewayMarkupsRequest,
+    SetGatewayMinAmountRequest,
     SetRecommendedGatewayRequest,
     UpdateGatewayRequest,
     UpdateGatewaySettingsRequest,
@@ -28,18 +29,21 @@ from app.modules.gateways.dto import (
     ReorderGatewaysDto,
     SetGatewayActiveDto,
     SetGatewayMarkupsDto,
+    SetGatewayMinAmountDto,
     SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
 from app.modules.gateways.usecases import (
+    ClearGatewayMinAmountUseCase,
     ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
     ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
     SetGatewayMarkupsUseCase,
+    SetGatewayMinAmountUseCase,
     SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
@@ -235,3 +239,30 @@ async def clear_recommended_gateway(
     gateways = await use_case(actor)
     items = [GatewayResponse.model_validate(gateway, from_attributes=True) for gateway in gateways]
     return GatewayListResponse(items=items, total=len(items))
+
+
+@router.put(
+    "/{gateway_type}/min-amount", response_model=GatewayResponse, responses=error_responses(400)
+)
+@inject
+async def set_gateway_min_amount(
+    gateway_type: PaymentGatewayType,
+    payload: SetGatewayMinAmountRequest,
+    use_case: FromDishka[SetGatewayMinAmountUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayResponse:
+    gateway = await use_case(
+        actor, SetGatewayMinAmountDto(gateway_type=gateway_type, min_amount=payload.min_amount)
+    )
+    return GatewayResponse.model_validate(gateway, from_attributes=True)
+
+
+@router.delete("/{gateway_type}/min-amount", response_model=GatewayResponse)
+@inject
+async def clear_gateway_min_amount(
+    gateway_type: PaymentGatewayType,
+    use_case: FromDishka[ClearGatewayMinAmountUseCase],
+    actor: Actor = Depends(require_admin),
+) -> GatewayResponse:
+    gateway = await use_case(actor, gateway_type)
+    return GatewayResponse.model_validate(gateway, from_attributes=True)
