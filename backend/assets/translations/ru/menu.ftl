@@ -524,9 +524,12 @@ btn-purchase =
     .back-duration-icon = ⬅️
     .back-method = Изменить способ оплаты
     .back-method-icon = ⬅️
-    .method = { $gateway } — { $price } { $currency_symbol }{ $markup ->
-        [0] {""}
-       *[other] {" "}(+{ $markup }%)
+    .method = { $gateway } — { $price } { $currency_symbol }{ $min_amount ->
+        [1] {" "}(минимальный платёж)
+       *[other] { $markup ->
+            [0] {""}
+           *[other] {" "}(+{ $markup }%)
+        }
     }
     .pay = Оплатить
     .pay-icon = 💳
