@@ -481,6 +481,30 @@ async def test_gateway_settings_forbidden_for_plain_admin(
     assert response.status_code == 403
 
 
+async def test_gateway_min_amount_set_and_clear(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/gateways/RIOPAY/min-amount"
+
+    put = await client.put(url, json={"min_amount": "100"}, headers=owner_headers)
+    delete = await client.delete(url, headers=owner_headers)
+
+    assert put.status_code == 200
+    assert put.json()["min_amount"] == "100.00"
+    assert delete.status_code == 200
+    assert delete.json()["min_amount"] is None
+
+
+async def test_gateway_min_amount_rejects_zero(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    response = await client.put(
+        f"{API_V1}/gateways/RIOPAY/min-amount", json={"min_amount": "0"}, headers=owner_headers
+    )
+
+    assert response.status_code == 422
+
+
 async def test_currency_rate_owner_only(
     client: httpx.AsyncClient, owner_headers: dict[str, str], admin_headers: dict[str, str]
 ) -> None:
