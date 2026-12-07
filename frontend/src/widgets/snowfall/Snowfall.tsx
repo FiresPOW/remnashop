@@ -302,22 +302,44 @@ export function Snowfall() {
       targetContext.setTransform(ratio, 0, 0, ratio, -box.left * ratio, -box.top * ratio);
     };
     const layers = new Map<HTMLElement, Layer>();
+    // a window around the visible part, kept inside the content: a content-tall canvas hits the pixel cap
+    // on long pages and goes coarse, and its own height would keep the content from ever shrinking
+    const placeWindow = (target: HTMLCanvasElement, scrolled: number, viewHeight: number, contentHeight: number) => {
+      const windowHeight = Math.min(contentHeight, viewHeight * 2);
+      const windowTop = Math.round(Math.min(Math.max(0, scrolled - viewHeight / 2), contentHeight - windowHeight));
+      if (target.style.top !== `${windowTop}px`) target.style.top = `${windowTop}px`;
+      if (target.style.height !== `${windowHeight}px`) target.style.height = `${windowHeight}px`;
+    };
     const fitLayer = (scroller: HTMLElement, layer: Layer) => {
-      // a window around the visible part, kept inside the content: a content-tall canvas hits the pixel cap
-      // on long pages and goes coarse, and its own height would keep the scroller from ever shrinking
       const top = scroller.getBoundingClientRect().top - scroller.scrollTop;
       let bottom = top + scroller.clientHeight;
       for (const child of scroller.children) {
         if (child !== layer.canvas) bottom = Math.max(bottom, child.getBoundingClientRect().bottom);
       }
-      const contentHeight = Math.ceil(bottom - top);
-      const windowHeight = Math.min(contentHeight, scroller.clientHeight * 2);
-      const windowTop = Math.round(
-        Math.min(Math.max(0, scroller.scrollTop - scroller.clientHeight / 2), contentHeight - windowHeight),
-      );
-      if (layer.canvas.style.top !== `${windowTop}px`) layer.canvas.style.top = `${windowTop}px`;
-      if (layer.canvas.style.height !== `${windowHeight}px`) layer.canvas.style.height = `${windowHeight}px`;
+      placeWindow(layer.canvas, scroller.scrollTop, scroller.clientHeight, Math.ceil(bottom - top));
       fitCanvas(layer.canvas, layer.context);
+    };
+    // pages outside the panel (sign-in) scroll the document itself: their caps ride a window of it
+    let pageLayer: Omit<Layer, "position"> | null = null;
+    const fitPage = (layer: Omit<Layer, "position">) => {
+      let bottom = height;
+      for (const child of document.body.children) {
+        if (child !== layer.canvas) bottom = Math.max(bottom, child.getBoundingClientRect().bottom + window.scrollY);
+      }
+      placeWindow(layer.canvas, window.scrollY, height, Math.ceil(bottom));
+      fitCanvas(layer.canvas, layer.context);
+    };
+    const pageLayerOf = () => {
+      if (pageLayer) return pageLayer;
+      const pageCanvas = document.createElement("canvas");
+      const pageContext = pageCanvas.getContext("2d");
+      if (!pageContext) return null;
+      // where the flakes' canvas drew them before: over the page
+      pageCanvas.style.cssText = "position:absolute;top:0;left:0;width:100%;pointer-events:none;z-index:50";
+      document.body.append(pageCanvas);
+      pageLayer = { canvas: pageCanvas, context: pageContext };
+      fitPage(pageLayer);
+      return pageLayer;
     };
     const layerOf = (scroller: HTMLElement): Layer | null => {
       const existing = layers.get(scroller);
@@ -377,6 +399,7 @@ export function Snowfall() {
         if (scroller.isConnected) fitLayer(scroller, layer);
         else dropLayer(scroller, layer);
       }
+      if (pageLayer) fitPage(pageLayer);
       const frameRects = new Map<Element, DOMRect>();
       driftContext.fillStyle = DRIFT_FILL;
       document.querySelectorAll(CAP_SELECTOR).forEach((element, index) => {
@@ -384,8 +407,18 @@ export function Snowfall() {
         if (rect.width < 48) return;
         // the dashboard's scrollers carry their cards' caps; one poking out over the scroller's top edge would be
         // clipped there, so it stays on the panel's canvas with the header's
-        const scroller = slot ? scrollerFor(element) : null;
-        if (scroller instanceof HTMLElement && rect.top - CAP_HEIGHT >= boxOf(scroller, frameRects).top) {
+        const scroller = scrollerFor(element);
+        if (!slot && !scroller) {
+          if (rect.bottom < -height || rect.top > height * 2) return;
+          const layer = pageLayerOf();
+          const alpha = opacityOf(element);
+          if (!layer || alpha <= 0) return;
+          layer.context.fillStyle = DRIFT_FILL;
+          layer.context.globalAlpha = alpha * appear;
+          fillDrift(layer.context, rect.left, rect.width, rect.top, capFor(element, rect, index), CAP_HEIGHT, cornersOf(element, rect));
+          return;
+        }
+        if (slot && scroller instanceof HTMLElement && rect.top - CAP_HEIGHT >= boxOf(scroller, frameRects).top) {
           const box = boxOf(scroller, frameRects);
           // a screen beyond either edge too: the scroller brings them in before the next frame
           if (rect.bottom < box.top - height || rect.top > box.bottom + height) return;
@@ -486,6 +519,7 @@ export function Snowfall() {
       window.removeEventListener("scroll", onScroll, { capture: true });
       ACTIVITY_EVENTS.forEach((event) => window.removeEventListener(event, onActivity, { capture: true }));
       for (const [scroller, layer] of layers) dropLayer(scroller, layer);
+      pageLayer?.canvas.remove();
       if (slot) {
         driftContext.setTransform(1, 0, 0, 1, 0, 0);
         driftContext.clearRect(0, 0, slot.width, slot.height);
