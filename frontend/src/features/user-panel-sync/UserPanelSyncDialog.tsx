@@ -108,7 +108,9 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
     setIsLookingUp(true);
     try {
       const candidate = await lookupPanelUser(userId, value);
-      if (candidate.state === "LINKED_HERE" || candidates.some((c) => c.remnawave_user_id === candidate.remnawave_user_id)) {
+      if (candidate.state === "LINKED_HERE") {
+        toast.info(t("userPanelSync.lookup.linkedHere", { id: candidate.linked_subscription_id }));
+      } else if (candidates.some((c) => c.remnawave_user_id === candidate.remnawave_user_id)) {
         toast.info(t("userPanelSync.lookup.alreadyListed"));
       } else {
         setFound((items) => [...items, candidate]);
@@ -162,8 +164,8 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
   const outcomeBadge = (panelId: number) => {
     const outcome = outcomes[panelId];
     if (!outcome) return null;
-    if (outcome.kind === "pending") return <Badge tone="neutral">{t("userPanelSync.outcome.pending")}</Badge>;
-    if (outcome.kind === "done") return <Badge tone="success">{t("userPanelSync.outcome.done")}</Badge>;
+    if (outcome.kind === "pending") return <Badge tone="neutral" className="-my-0.5">{t("userPanelSync.outcome.pending")}</Badge>;
+    if (outcome.kind === "done") return <Badge tone="success" className="-my-0.5">{t("userPanelSync.outcome.done")}</Badge>;
     return <span className="text-error">{outcome.message}</span>;
   };
 

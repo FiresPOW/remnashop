@@ -5833,6 +5833,7 @@
     "lookup": {
       "placeholder": "Username, ID or short UUID",
       "alreadyListed": "This user is already in the list.",
+      "linkedHere": "This user is already linked to subscription #{{id}}.",
       "error": "Failed to find the user."
     },
     "outcome": {
