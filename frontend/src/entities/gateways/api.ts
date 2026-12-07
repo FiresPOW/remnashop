@@ -51,6 +51,16 @@ export function clearRecommendedGateway(): Promise<Gateway[]> {
   return apiDelete<ApiSchema<"GatewayListResponse">>("/gateways/recommended").then((response) => response.items);
 }
 
+export function setGatewayMinAmount(type: PaymentGatewayType, minAmount: string): Promise<Gateway> {
+  return apiPut<Gateway, ApiSchema<"SetGatewayMinAmountRequest">>(`/gateways/${type}/min-amount`, {
+    min_amount: minAmount,
+  });
+}
+
+export function clearGatewayMinAmount(type: PaymentGatewayType): Promise<Gateway> {
+  return apiDelete<Gateway>(`/gateways/${type}/min-amount`);
+}
+
 export type GatewayMarkup = ApiSchema<"GatewayMarkupResponse">;
 
 export function listGatewayMarkups(signal?: AbortSignal): Promise<GatewayMarkup[]> {

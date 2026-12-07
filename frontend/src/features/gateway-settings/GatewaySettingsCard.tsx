@@ -4,11 +4,13 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import { useTranslation } from "react-i18next";
 
 import {
+  clearGatewayMinAmount,
   clearRecommendedGateway,
   createTestPayment,
   getTestPaymentStatus,
   setGatewayActive,
   setGatewayMarkups,
+  setGatewayMinAmount,
   setRecommendedGateway,
   updateGatewayChannels,
   updateGatewaySettings,
@@ -43,6 +45,7 @@ import { GATEWAY_DOCS_URLS } from "./docs-links";
 import { GATEWAY_LOGOS, METHOD_LOGOS } from "./logos";
 import { inputModeFor, sanitizeFieldValue } from "./field-input";
 import { MarkupFields, parseMarkup, type MarkupKey } from "./MarkupFields";
+import { MinAmountFields, parseMinAmount } from "./MinAmountFields";
 import { OrderedChoicesField } from "./OrderedChoicesField";
 import { PaygateGuideDialog } from "./PaygateGuideDialog";
 
@@ -114,6 +117,9 @@ export function GatewaySettingsCard({
   const [markupDraft, setMarkupDraft] = useState<Partial<Record<MarkupKey, string>>>({});
   // null: as saved, on while the gateway has any markup
   const [markupOnDraft, setMarkupOnDraft] = useState<boolean | null>(null);
+  // null: as saved
+  const [minAmountDraft, setMinAmountDraft] = useState<string | null>(null);
+  const [minAmountOnDraft, setMinAmountOnDraft] = useState<boolean | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
@@ -206,10 +212,26 @@ export function GatewaySettingsCard({
       })
     : gatewayMarkups.map((markup) => [markup.method ?? "ALL", "0"]);
   const markupInvalid = markupOn && markupEntries.some(([, value]) => parseMarkup(value) === null);
+  const minAmountSavedOn = gateway.min_amount !== null;
+  const minAmountOn = minAmountOnDraft ?? minAmountSavedOn;
+  const minAmountValue = minAmountDraft ?? (gateway.min_amount === null ? "" : String(Number(gateway.min_amount)));
+  const minAmount = parseMinAmount(minAmountValue);
+  const minAmountInvalid = minAmountOn && minAmount === null;
+  const minAmountSet = minAmountOn && minAmount !== null && minAmount !== Number(gateway.min_amount ?? 0);
+  const minAmountClear = !minAmountOn && minAmountSavedOn;
   const dirty =
-    (settingsDirty || channelsDirty || recommendedDirty || changedMarkups.length > 0) && !markupInvalid;
+    (settingsDirty ||
+      channelsDirty ||
+      recommendedDirty ||
+      changedMarkups.length > 0 ||
+      minAmountSet ||
+      minAmountClear) &&
+    !markupInvalid &&
+    !minAmountInvalid;
   const permissions = usePermissions();
   const canSetMarkups = permissions.includes("GATEWAYS_MARKUPS_SET");
+  const canSetMinAmount =
+    permissions.includes("GATEWAYS_MIN_AMOUNT_SET") && permissions.includes("GATEWAYS_MIN_AMOUNT_CLEAR");
   const canRecommend =
     permissions.includes("GATEWAYS_RECOMMENDED_SET") && permissions.includes("GATEWAYS_RECOMMENDED_CLEAR");
   const canUpdate = permissions.includes("GATEWAYS_UPDATE");
@@ -258,6 +280,15 @@ export function GatewaySettingsCard({
         onMarkupsChanged(await setGatewayMarkups(gateway.type, { items }));
         setMarkupDraft({});
         setMarkupOnDraft(null);
+      }
+      if (minAmountSet || minAmountClear) {
+        onChanged(
+          await (minAmountSet
+            ? setGatewayMinAmount(gateway.type, String(minAmount))
+            : clearGatewayMinAmount(gateway.type)),
+        );
+        setMinAmountDraft(null);
+        setMinAmountOnDraft(null);
       }
       if (settingsDirty) {
         onChanged(await updateGatewaySettings(gateway.type, changedValues));
@@ -659,7 +690,16 @@ export function GatewaySettingsCard({
               disabled={!canSetMarkups}
             />
           )}
-          {(fields.length > 0 && canUpdate) || canSetChannels || canRecommend || canSetMarkups ? (
+          <MinAmountFields
+            gatewayType={gateway.type}
+            currency={gateway.currency}
+            value={minAmountValue}
+            onChange={setMinAmountDraft}
+            on={minAmountOn}
+            onToggle={(on) => setMinAmountOnDraft(on === minAmountSavedOn ? null : on)}
+            disabled={!canSetMinAmount}
+          />
+          {(fields.length > 0 && canUpdate) || canSetChannels || canRecommend || canSetMarkups || canSetMinAmount ? (
             // 4px on the fold-out's 12px gap: 16px above Save, as in a Section's footer
             <div className="mt-1">
               <SaveFooter flush dirty={dirty} saving={isSubmitting} beside={testButton} />

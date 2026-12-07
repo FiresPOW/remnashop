@@ -1788,6 +1788,12 @@
         "allHint": "YooKassa’s page where the customer picks the method. Set it no lower than the methods’ markups, or a costly method is cheaper to pay through here.",
         "invalid": "From 0 to 500, at most two decimal places."
       },
+      "minAmount": {
+        "title": "Minimum payment amount",
+        "label": "Minimum amount",
+        "hint": "A smaller amount is raised to the minimum",
+        "invalid": "More than 0, at most two decimal places."
+      },
       "recommendedHint": "Highlight this method on the payment screen. Only one method can be recommended.",
       "recommendedMethod": "Method to recommend",
       "recommendedReplaces": "{{name}} is recommended now. It will be replaced.",
@@ -4090,6 +4096,7 @@
       "planDiscount": "{{percent}}% off · plan",
       "markup": "+{{percent}}% markup",
       "methodMarkup": "+{{percent}}% payment method markup",
+      "minAmountRaise": "Minimum payment: +{{amount}}",
       "customerEmail": "Receipt email",
       "idempotencyKey": "Idempotency key",
       "createdAt": "Created at",
