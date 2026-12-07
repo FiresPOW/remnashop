@@ -5950,7 +5950,7 @@
       "panel": "Remnawave"
     },
     "noSubscriptions": "Подписок нет",
-    "noCandidates": "В Remnawave нет пользователей с этим Telegram ID или почтой",
+    "noCandidates": "Нет совпадений по Telegram ID и почте",
     "inSync": "Совпадает",
     "missingInPanel": "Нет в Remnawave",
     "differs_one": "Отличается в {{count}} поле",

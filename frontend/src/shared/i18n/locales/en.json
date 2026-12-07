@@ -5800,7 +5800,7 @@
       "panel": "Remnawave"
     },
     "noSubscriptions": "No subscriptions",
-    "noCandidates": "No Remnawave users with this Telegram ID or email",
+    "noCandidates": "No matches by Telegram ID or email",
     "inSync": "Matches",
     "missingInPanel": "Not in Remnawave",
     "differs_one": "Differs in {{count}} field",
