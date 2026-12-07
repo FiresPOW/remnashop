@@ -19,7 +19,7 @@ from app.modules.recurring_payments.ports import RecurringTermsTexts
 from app.modules.recurring_payments.repository import RecurringPaymentRepository
 from app.modules.recurring_payments.terms import build_recurring_terms
 from app.modules.subscriptions import SubscriptionRepository, get_owned_target
-from app.modules.transactions import TransactionRepository, YooKassaGateway
+from app.modules.transactions import CheckoutPricer, TransactionRepository, YooKassaGateway
 from app.modules.users import UserDto
 
 
@@ -37,6 +37,7 @@ class GetOwnRecurringPaymentUseCase(
         uow: UnitOfWork,
         recurring_terms_texts: RecurringTermsTexts,
         pricing_repository: PricingRepository,
+        pricer: CheckoutPricer,
     ) -> None:
         self._recurring = recurring_repository
         self._transactions = transaction_repository
@@ -45,6 +46,7 @@ class GetOwnRecurringPaymentUseCase(
         self._uow = uow
         self._recurring_terms_texts = recurring_terms_texts
         self._pricing = pricing_repository
+        self._pricer = pricer
 
     async def _execute(
         self, actor: UserDto, data: GetOwnRecurringPaymentDto
@@ -72,6 +74,14 @@ class GetOwnRecurringPaymentUseCase(
                 amount_limit = apply_markup(
                     amount_limit, rates.for_currency(source.currency), source.method_markup_percent
                 )
+        # a consent given now is held to the gateway's current minimum
+        min_amount = (
+            await self._pricer.gateway_min_amount(PaymentGatewayType.YOOKASSA, source.currency)
+            if source and amount_limit > 0
+            else None
+        )
+        if min_amount is not None:
+            amount_limit = max(amount_limit, min_amount)
         reason = mandate.last_error if mandate else None
         available = bool(
             mandate
@@ -137,6 +147,7 @@ class GetOwnRecurringPaymentUseCase(
                 locale=actor.language,
                 channel=data.channel,
                 method_markup_percent=source.method_markup_percent,
+                gateway_min_amount=min_amount,
             )
             if available and source
             else None

@@ -56,6 +56,8 @@ class PriceQuote:
     method_markup_percent: Decimal = ZERO_AMOUNT
     # final_price over plan_price with the method's markup, up to the gateway's minimum
     min_amount_raise: Decimal = ZERO_AMOUNT
+    # the gateway's minimum this quote was held to, on the currency's step
+    gateway_min_amount: Optional[Decimal] = None
     # what the unlimited subscription being changed was paid, off base_price
     change_credit: Decimal = ZERO_AMOUNT
     # days a change to a fixed-term plan adds for the unused part of the old one

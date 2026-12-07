@@ -22,7 +22,7 @@ from app.modules.subscriptions import (
 from app.modules.transactions.dto import PriceQuote
 from app.modules.transactions.gateways.registry import gateway_currency
 from app.modules.transactions.ports import PromocodeLiveness
-from app.modules.transactions.pricing import quote_price
+from app.modules.transactions.pricing import min_amount_on_step, quote_price
 from app.modules.users import UserDto, UserRepository
 
 
@@ -174,5 +174,9 @@ class CheckoutPricer:
             if min_amount is None:
                 return None
             settings = await self._gateway_repository.get_raw_settings(gateway_type)
-        # stored in the gateway's own currency, meaningless in any other
-        return min_amount if gateway_currency(gateway_type, settings) is currency else None
+            # stored in the gateway's own currency, meaningless in any other
+            if gateway_currency(gateway_type, settings) is not currency:
+                return None
+            rate = (await self._pricing_repository.get_rate_table()).for_currency(currency)
+        # as the quote charges it: a consent's limit below it would refuse the renewal
+        return min_amount_on_step(min_amount, rate)

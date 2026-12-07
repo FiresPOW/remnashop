@@ -33,6 +33,7 @@ async def build_recurring_terms(
     locale: Locale,
     channel: PurchaseChannel,
     method_markup_percent: Decimal = ZERO_AMOUNT,
+    gateway_min_amount: Optional[Decimal] = None,
 ) -> RecurringTerms:
     amount = Decimal(format(amount_limit.normalize(), "f"))
     initial = Decimal(format(initial_amount.normalize(), "f"))
@@ -74,6 +75,7 @@ async def build_recurring_terms(
         currency=currency,
         duration_days=duration_days,
         method_markup_percent=method_markup_percent,
+        gateway_min_amount=gateway_min_amount,
         lead_minutes=lead_minutes,
         retry_minutes=policy.retry_minutes,
         max_overdue_hours=policy.max_overdue_hours,

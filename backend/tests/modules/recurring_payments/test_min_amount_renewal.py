@@ -1,0 +1,93 @@
+from decimal import Decimal
+
+from app.core.db.models import RecurringConsent
+from app.core.enums import PaymentGatewayType
+from app.modules.plans.dto import SetPlanDurationDto
+from app.modules.recurring_payments.dto import RecurringTerms
+
+
+async def _cheap_plan(case, plan_repository, uow) -> None:
+    async with uow:
+        await plan_repository.set_durations(
+            case.source.plan_id,
+            [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("50"))],
+        )
+
+
+async def test_renewal_charges_agreed_min_amount_after_owner_changes_it(
+    case, session, gateway_repository, plan_repository, transaction_repository, uow
+) -> None:
+    await _cheap_plan(case, plan_repository, uow)
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        consent.terms = {**consent.terms, "gateway_min_amount": "100"}
+        # raised since the customer agreed: the agreed minimum still applies
+        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("150"))
+
+    await case.worker.system()
+
+    mandate = await case.repository.get(case.subscription.id)
+    order = await transaction_repository.get_by_id(mandate.pending_transaction_id)
+    assert order.final_price == Decimal("100")
+    assert order.min_amount_raise == Decimal("50")
+    assert order.plan_snapshot.price_paid == Decimal("50")
+
+
+async def test_renewal_without_min_amount_unchanged(
+    case, session, gateway_repository, plan_repository, transaction_repository, uow
+) -> None:
+    await _cheap_plan(case, plan_repository, uow)
+    mandate = await case.repository.get(case.subscription.id)
+    async with uow:
+        consent = await session.get(RecurringConsent, mandate.consent_id)
+        # a consent given before minimums existed
+        consent.terms = {k: v for k, v in consent.terms.items() if k != "gateway_min_amount"}
+        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("150"))
+
+    await case.worker.system()
+
+    mandate = await case.repository.get(case.subscription.id)
+    order = await transaction_repository.get_by_id(mandate.pending_transaction_id)
+    assert order.final_price == Decimal("50")
+    assert order.min_amount_raise == 0
+
+
+async def test_terms_offered_later_cover_current_min_amount(case, gateway_repository, uow) -> None:
+    async with uow:
+        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("600.40"))
+
+    terms = (await case.get_state(case.user, case.subscription.id)).terms
+
+    # the step is a whole rouble: a limit of 600.40 would refuse the 601 the renewal charges
+    assert terms.amount_limit == Decimal("601")
+    assert terms.gateway_min_amount == Decimal("601")
+
+
+async def test_terms_offered_later_without_min_amount_unchanged(case) -> None:
+    terms = (await case.get_state(case.user, case.subscription.id)).terms
+    assert terms.amount_limit == Decimal("500") and terms.gateway_min_amount is None
+
+
+def test_terms_without_min_amount_read_as_none() -> None:
+    stored = {
+        "version": "1",
+        "terms_id": "x",
+        "user_id": 1,
+        "plan_id": 1,
+        "target_subscription_id": None,
+        "purchase_type": "RENEW",
+        "initial_amount": "0",
+        "amount_limit": "500",
+        "currency": "RUB",
+        "duration_days": 30,
+        "lead_minutes": 60,
+        "retry_minutes": 60,
+        "retry_offsets_hours": [1],
+        "pending_timeout_hours": 1,
+        "max_overdue_hours": 1,
+        "locale": "ru",
+        "summary": "",
+        "text": "",
+    }
+    assert RecurringTerms.model_validate(stored).gateway_min_amount is None

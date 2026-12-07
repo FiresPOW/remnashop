@@ -53,6 +53,14 @@ def _after_credit(base_price: Decimal, credit: Decimal, rate: CurrencyRateDto) -
     return round_amount(rest, rate, charm=False) if rest > 0 else ZERO_AMOUNT
 
 
+def min_amount_on_step(min_amount: Decimal, rate: CurrencyRateDto) -> Decimal:
+    # up, never down: a minimum rounded down is a charge the gateway refuses
+    return min_amount.quantize(
+        Decimal(1) if rate.rounding_mode is RoundingMode.INTEGER else ONE_CENT,
+        rounding=ROUND_CEILING,
+    )
+
+
 def quote_price(
     plan: PlanDto,
     duration_days: int,
@@ -87,11 +95,7 @@ def quote_price(
     final_price, method_base_price = with_markup, marked_up_base
     # the gateway refuses less than its minimum; the raise isn't part of the plan's price
     if gateway_min_amount is not None:
-        # up, never down: a minimum rounded down is a charge the gateway refuses
-        gateway_min_amount = gateway_min_amount.quantize(
-            Decimal(1) if rate.rounding_mode is RoundingMode.INTEGER else ONE_CENT,
-            rounding=ROUND_CEILING,
-        )
+        gateway_min_amount = min_amount_on_step(gateway_min_amount, rate)
         if plan_price > 0:
             final_price = max(with_markup, gateway_min_amount)
         if base_price > 0:
@@ -117,4 +121,5 @@ def quote_price(
         else change_credit,
         method_markup_percent=method_markup_percent,
         min_amount_raise=final_price - with_markup,
+        gateway_min_amount=gateway_min_amount,
     )
