@@ -26,11 +26,17 @@ class ClearGatewayMinAmountUseCase(UseCase[PaymentGatewayType, PaymentGatewayDto
 
     async def _execute(self, actor: Actor, data: PaymentGatewayType) -> PaymentGatewayDto:
         async with self._uow:
-            if await self._gateway_repository.find_min_amount(data) is None:
+            before = await self._gateway_repository.find_min_amount(data)
+            if before is None:
                 return await self._gateway_repository.get_by_type(data)
             gateway = await self._gateway_repository.set_min_amount(data, None)
             await self._event_publisher.publish(
-                GatewayChangedEvent(actor=actor, action="min_amount", gateway_type=data)
+                GatewayChangedEvent(
+                    actor=actor,
+                    action="min_amount",
+                    gateway_type=data,
+                    previous_min_amount=str(before),
+                )
             )
         logger.info(f"{actor.log} Cleared minimum amount on '{data.value}'")
         return gateway

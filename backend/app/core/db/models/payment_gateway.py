@@ -34,7 +34,7 @@ class PaymentGateway(BaseSql, TimestampMixin):
     # YooKassa's row of that method; NULL: its full payment page, or a gateway with one row
     recommended_method: Mapped[Optional[PaymentMethodKind]]
 
-    # smallest order the gateway accepts, in the shop's currency; NULL: no minimum
+    # smallest order the gateway accepts, in the gateway's currency; NULL: no minimum
     min_amount: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2))
 
     # JSON dict[str, str] encrypted as one blob: the field set differs per type

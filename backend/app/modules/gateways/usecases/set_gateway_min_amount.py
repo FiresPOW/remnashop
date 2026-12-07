@@ -1,9 +1,7 @@
-from decimal import Decimal
-from typing import Final
-
 from loguru import logger
 
 from app.core.actor import Actor
+from app.core.constants import ONE_CENT
 from app.core.db.uow import UnitOfWork
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
@@ -13,8 +11,6 @@ from app.core.usecase import UseCase
 from app.modules.gateways.dto import PaymentGatewayDto, SetGatewayMinAmountDto
 from app.modules.gateways.events import GatewayChangedEvent
 from app.modules.gateways.repository import GatewayRepository
-
-_AMOUNT_STEP: Final[Decimal] = Decimal("0.01")
 
 
 class SetGatewayMinAmountUseCase(UseCase[SetGatewayMinAmountDto, PaymentGatewayDto]):
@@ -32,7 +28,7 @@ class SetGatewayMinAmountUseCase(UseCase[SetGatewayMinAmountDto, PaymentGatewayD
 
     async def _execute(self, actor: Actor, data: SetGatewayMinAmountDto) -> PaymentGatewayDto:
         amount = data.min_amount
-        if not amount > 0 or amount != amount.quantize(_AMOUNT_STEP):
+        if not amount > 0 or amount != amount.quantize(ONE_CENT):
             raise ValidationError(
                 "Minimum amount must be positive with at most two decimals",
                 code=ErrorCode.GATEWAY_MIN_AMOUNT_INVALID,
@@ -48,6 +44,7 @@ class SetGatewayMinAmountUseCase(UseCase[SetGatewayMinAmountDto, PaymentGatewayD
                     action="min_amount",
                     gateway_type=data.gateway_type,
                     min_amount=str(gateway.min_amount),
+                    previous_min_amount=None if before is None else str(before),
                 )
             )
         logger.info(f"{actor.log} Set minimum amount on '{data.gateway_type.value}'")

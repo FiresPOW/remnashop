@@ -19,3 +19,4 @@ class GatewayChangedEvent(ActorEvent):
     # a string: the outbox payload is JSON
     percent: Optional[str] = None
     min_amount: Optional[str] = None
+    previous_min_amount: Optional[str] = None

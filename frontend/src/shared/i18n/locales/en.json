@@ -1791,7 +1791,7 @@
       "minAmount": {
         "title": "Minimum payment amount",
         "label": "Minimum amount",
-        "hint": "A smaller amount is raised to the minimum",
+        "hint": "A smaller amount is raised to the minimum.",
         "invalid": "More than 0, at most two decimal places."
       },
       "recommendedHint": "Highlight this method on the payment screen. Only one method can be recommended.",
