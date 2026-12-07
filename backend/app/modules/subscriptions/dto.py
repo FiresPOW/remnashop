@@ -1,7 +1,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
-from enum import StrEnum
+from enum import StrEnum, auto
 from typing import Any, Literal, Optional
 from uuid import UUID
 
@@ -20,6 +20,7 @@ from app.core.enums import (
     PlanType,
     PurchaseType,
     SubscriptionStatus,
+    UpperStrEnum,
 )
 from app.modules.plans import PlanDto
 from app.modules.subscriptions.events import PanelSyncDirection, StatusSyncSource
@@ -571,6 +572,61 @@ class SubscriptionPanelDiffDto(BaseDto):
     fields: list[PanelFieldDiffDto]
     # the row's squads the panel no longer has: a push fails until they're replaced
     missing_squads: list[MissingSquadDto] = Field(default_factory=list)
+
+
+class PanelMatch(UpperStrEnum):
+    TELEGRAM_ID = auto()
+    EMAIL = auto()
+    MANUAL = auto()
+
+
+class PanelCandidateState(UpperStrEnum):
+    FREE = auto()
+    # may be a purchase whose row hasn't committed yet
+    RECENT = auto()
+    LINKED_ELSEWHERE = auto()
+    LINKED_HERE = auto()
+
+
+class PanelCandidateDto(BaseDto):
+    remnawave_user_id: int
+    username: str
+    status: SubscriptionStatus
+    expire_at: datetime
+    traffic_limit: int
+    device_limit: int
+    tag: Optional[str]
+    telegram_id: Optional[int]
+    email: Optional[str]
+    matched_by: list[PanelMatch]
+    state: PanelCandidateState
+    linked_user_id: Optional[int] = None
+    linked_subscription_id: Optional[int] = None
+    # the plan a link would land on
+    plan_name: str
+
+
+class UserPanelSubscriptionDto(BaseDto):
+    subscription: SubscriptionDto
+    diff: SubscriptionPanelDiffDto
+
+
+class UserPanelCandidatesDto(BaseDto):
+    subscriptions: list[UserPanelSubscriptionDto]
+    candidates: list[PanelCandidateDto]
+
+
+@dataclass(frozen=True, kw_only=True)
+class LinkPanelUserDto:
+    user_id: int
+    remnawave_user_id: int
+    respect_subscription_limit: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class LookupPanelUserDto:
+    user_id: int
+    query: str
 
 
 @dataclass(frozen=True, kw_only=True)

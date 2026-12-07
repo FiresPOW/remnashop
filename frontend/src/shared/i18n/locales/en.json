@@ -1110,6 +1110,7 @@
         "squads": "Subscription squads changed",
         "delete_device": "Subscription device removed",
         "delete_all_devices": "All subscription devices removed",
+        "link_panel_user": "Subscription linked from the panel",
         "pull_from_panel": "Subscription pulled from panel",
         "push_to_panel": "Subscription pushed to panel",
         "refund_rollback": "Subscription rolled back after refund"
@@ -2593,6 +2594,9 @@
     "SUBSCRIPTIONS_DEVICES_DELETE": "Delete subscription devices",
     "SUBSCRIPTIONS_DEVICES_DELETE_ALL": "Delete all subscription devices",
     "SUBSCRIPTIONS_PANEL_DIFF_VIEW": "View differences with the panel",
+    "SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW": "View matching panel users",
+    "SUBSCRIPTIONS_PANEL_USER_LOOKUP": "Look up a user in the panel",
+    "SUBSCRIPTIONS_LINK_PANEL_USER": "Link a panel user",
     "SUBSCRIPTIONS_PANEL_SQUADS_VIEW": "View squad names from the panel",
     "SUBSCRIPTIONS_PULL_FROM_PANEL": "Pull subscriptions from the panel",
     "SUBSCRIPTIONS_PUSH_TO_PANEL": "Push subscriptions to the panel",
@@ -5107,6 +5111,9 @@
     "OAUTH_STATE_INVALID": "The sign-in session expired — try again.",
     "OWNER_ALREADY_EXISTS": "The owner account already exists.",
     "PANEL_SYNC_RUNNING": "A sync with the panel is already running.",
+    "PANEL_USER_ALREADY_LINKED": "This panel user already has a subscription.",
+    "PANEL_USER_NOT_FOUND": "User not found in the panel.",
+    "PANEL_USER_TOO_RECENT": "This panel user was created less than an hour ago, a purchase may be in progress. Try again later.",
     "PASSKEYS_DISABLED": "Passkeys are disabled.",
     "PASSKEYS_NOT_CONFIGURED": "Passkeys aren’t set up.",
     "PASSKEY_CHALLENGE_EXPIRED": "The passkey request expired — try again.",
@@ -5799,5 +5806,58 @@
     "leaveConfirmTitle": "Leave without saving?",
     "leaveConfirmText": "Unsaved changes to this guide will be lost.",
     "leaveConfirmButton": "Leave"
+  },
+  "userPanelSync": {
+    "title": "Sync with the panel",
+    "tabs": {
+      "subscriptions": "Remnashop",
+      "panel": "Remnawave"
+    },
+    "noSubscriptions": "No subscriptions",
+    "noCandidates": "No matches by Telegram ID or email",
+    "inSync": "Matches",
+    "missingInPanel": "Not in Remnawave",
+    "differs_one": "Differs in {{count}} field",
+    "differs_other": "Differs in {{count}} fields",
+    "squadsGone": "The subscription’s squads are gone from Remnawave: replace them in the subscription.",
+    "openSubscription": "Open subscription",
+    "choice": {
+      "keep": "Leave",
+      "pull": "From the panel",
+      "push": "To the panel",
+      "recreate": "Create in the panel"
+    },
+    "chosen": {
+      "pull": "Will be pulled from the panel",
+      "push": "Will be pushed to the panel",
+      "recreate": "Will be created in the panel"
+    },
+    "match": {
+      "TELEGRAM_ID": "Telegram",
+      "EMAIL": "Email",
+      "MANUAL": "Search"
+    },
+    "state": {
+      "RECENT": "Created less than an hour ago",
+      "LINKED_ELSEWHERE": "Belongs to user #{{id}}"
+    },
+    "until": "Until {{date}}",
+    "plan": "plan {{name}}",
+    "respectLimit": "Respect the subscription limit",
+    "lookup": {
+      "placeholder": "Username, ID or short UUID",
+      "alreadyListed": "This user is already in the list.",
+      "linkedHere": "This user is already linked to subscription #{{id}}.",
+      "error": "Failed to find the user."
+    },
+    "outcome": {
+      "pending": "Applying",
+      "done": "Done"
+    },
+    "apply": "Apply",
+    "applied": "Changes applied.",
+    "appliedWithErrors_one": "Failed to apply {{count}} change.",
+    "appliedWithErrors_other": "Failed to apply {{count}} changes.",
+    "error": "Failed to apply the change."
   }
 }

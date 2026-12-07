@@ -1184,6 +1184,7 @@
         "squads": "Сквады подписки изменены",
         "delete_device": "Устройство подписки удалено",
         "delete_all_devices": "Все устройства подписки удалены",
+        "link_panel_user": "Подписка привязана из панели",
         "pull_from_panel": "Подписка загружена из панели",
         "push_to_panel": "Подписка отправлена в панель",
         "refund_rollback": "Подписка откачена после возврата"
@@ -2681,6 +2682,9 @@
     "SUBSCRIPTIONS_DEVICES_DELETE": "Удаление устройств подписок",
     "SUBSCRIPTIONS_DEVICES_DELETE_ALL": "Удаление всех устройств подписок",
     "SUBSCRIPTIONS_PANEL_DIFF_VIEW": "Просмотр расхождений с панелью",
+    "SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW": "Просмотр подходящих пользователей панели",
+    "SUBSCRIPTIONS_PANEL_USER_LOOKUP": "Поиск пользователя в панели",
+    "SUBSCRIPTIONS_LINK_PANEL_USER": "Привязка пользователя панели",
     "SUBSCRIPTIONS_PANEL_SQUADS_VIEW": "Просмотр названий сквадов из панели",
     "SUBSCRIPTIONS_PULL_FROM_PANEL": "Загрузка подписок из панели",
     "SUBSCRIPTIONS_PUSH_TO_PANEL": "Отправка подписок в панель",
@@ -5235,6 +5239,9 @@
     "OAUTH_STATE_INVALID": "Сессия входа истекла — попробуйте ещё раз.",
     "OWNER_ALREADY_EXISTS": "Аккаунт владельца уже создан.",
     "PANEL_SYNC_RUNNING": "Синхронизация с панелью уже идёт.",
+    "PANEL_USER_ALREADY_LINKED": "У этого пользователя панели уже есть подписка.",
+    "PANEL_USER_NOT_FOUND": "Пользователь в панели не найден.",
+    "PANEL_USER_TOO_RECENT": "Пользователь панели создан меньше часа назад, возможно, идёт покупка. Попробуйте позже.",
     "PASSKEYS_DISABLED": "Passkey отключены.",
     "PASSKEYS_NOT_CONFIGURED": "Passkey не настроены.",
     "PASSKEY_CHALLENGE_EXPIRED": "Запрос Passkey истёк — попробуйте ещё раз.",
@@ -5949,5 +5956,62 @@
     "leaveConfirmTitle": "Уйти без сохранения?",
     "leaveConfirmText": "Несохранённые правки инструкции будут потеряны.",
     "leaveConfirmButton": "Уйти"
+  },
+  "userPanelSync": {
+    "title": "Синхронизация с панелью",
+    "tabs": {
+      "subscriptions": "Remnashop",
+      "panel": "Remnawave"
+    },
+    "noSubscriptions": "Подписок нет",
+    "noCandidates": "Нет совпадений по Telegram ID и почте",
+    "inSync": "Совпадает",
+    "missingInPanel": "Нет в Remnawave",
+    "differs_one": "Отличается в {{count}} поле",
+    "differs_few": "Отличается в {{count}} полях",
+    "differs_many": "Отличается в {{count}} полях",
+    "differs_other": "Отличается в {{count}} полях",
+    "squadsGone": "Сквадов подписки нет в Remnawave: замените их в карточке подписки.",
+    "openSubscription": "Открыть подписку",
+    "choice": {
+      "keep": "Не трогать",
+      "pull": "Из панели",
+      "push": "В панель",
+      "recreate": "Создать в панели"
+    },
+    "chosen": {
+      "pull": "Будет взята из панели",
+      "push": "Будет отправлена в панель",
+      "recreate": "Будет создана в панели"
+    },
+    "match": {
+      "TELEGRAM_ID": "Telegram",
+      "EMAIL": "Почта",
+      "MANUAL": "Поиск"
+    },
+    "state": {
+      "RECENT": "Создан меньше часа назад",
+      "LINKED_ELSEWHERE": "У пользователя #{{id}}"
+    },
+    "until": "До {{date}}",
+    "plan": "план {{name}}",
+    "respectLimit": "Учитывать лимит подписок",
+    "lookup": {
+      "placeholder": "Имя, ID или short UUID",
+      "alreadyListed": "Этот пользователь уже в списке.",
+      "linkedHere": "Этот пользователь уже привязан к подписке #{{id}}.",
+      "error": "Не удалось найти пользователя."
+    },
+    "outcome": {
+      "pending": "Применяется",
+      "done": "Готово"
+    },
+    "apply": "Применить",
+    "applied": "Изменения применены.",
+    "appliedWithErrors_one": "Не удалось применить {{count}} изменение.",
+    "appliedWithErrors_few": "Не удалось применить {{count}} изменения.",
+    "appliedWithErrors_many": "Не удалось применить {{count}} изменений.",
+    "appliedWithErrors_other": "Не удалось применить {{count}} изменения.",
+    "error": "Не удалось применить изменение."
   }
 }
