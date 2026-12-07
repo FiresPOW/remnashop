@@ -242,6 +242,7 @@ function UserPanelSyncBody({ userId, onApplied }: Omit<UserPanelSyncDialogProps,
                   value={choice}
                   onChange={(value) => setChoices((current) => ({ ...current, [subscription.id]: value }))}
                   options={options}
+                  stretch
                   disabled={isApplying}
                 />
               )}
