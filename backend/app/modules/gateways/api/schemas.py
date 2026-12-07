@@ -26,7 +26,7 @@ class GatewayResponse(ResponseModel):
 
 
 class SetGatewayMinAmountRequest(BaseModel):
-    min_amount: Decimal = Field(gt=0, decimal_places=2)
+    min_amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
 
 
 class UpdateGatewaySettingsRequest(BaseModel):

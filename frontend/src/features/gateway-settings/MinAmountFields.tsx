@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 
-import type { PaymentGatewayType } from "@entities/gateways/api";
+import type { Gateway, PaymentGatewayType } from "@entities/gateways/api";
 import { currencySymbol } from "@shared/lib/format";
 import { Collapse } from "@shared/ui/Collapse";
 import { Field } from "@shared/ui/glass/Field";
@@ -8,7 +8,7 @@ import { Input } from "@shared/ui/glass/Input";
 import { Switch } from "@shared/ui/glass/Switch";
 
 // above 0 with at most two decimals, a comma as good as a dot
-const AMOUNT_PATTERN = /^\d{1,9}([.,]\d{1,2})?$/;
+const AMOUNT_PATTERN = /^\d{1,8}([.,]\d{1,2})?$/;
 
 /** The amount an input holds, or null when it can't be saved. */
 export function parseMinAmount(value: string): number | null {
@@ -20,7 +20,7 @@ export function parseMinAmount(value: string): number | null {
 
 interface MinAmountFieldsProps {
   gatewayType: PaymentGatewayType;
-  currency: string;
+  currency: Gateway["currency"];
   value: string;
   onChange: (value: string) => void;
   on: boolean;

@@ -517,11 +517,13 @@ async def test_gateways_carry_their_currency(
     assert put.json()["currency"] == "RUB"
 
 
-async def test_gateway_min_amount_rejects_zero(
-    client: httpx.AsyncClient, owner_headers: dict[str, str]
+@pytest.mark.parametrize("amount", ["0", "100000000"])
+async def test_gateway_min_amount_rejects_out_of_range(
+    client: httpx.AsyncClient, owner_headers: dict[str, str], amount: str
 ) -> None:
+    # 100000000: past the column's eight integer digits
     response = await client.put(
-        f"{API_V1}/gateways/RIOPAY/min-amount", json={"min_amount": "0"}, headers=owner_headers
+        f"{API_V1}/gateways/RIOPAY/min-amount", json={"min_amount": amount}, headers=owner_headers
     )
 
     assert response.status_code == 422
