@@ -5249,7 +5249,7 @@
     "GATEWAY_FIELD_INVALID_CHOICE": "Select an available payment mode.",
     "GATEWAY_RECOMMENDED_METHOD_INVALID": "This payment method isn’t offered by the gateway.",
     "GATEWAY_FIELD_OUT_OF_RANGE": "The value is outside the allowed range.",
-    "GATEWAY_MIN_AMOUNT_INVALID": "The minimum amount must be above 0, with at most two decimals.",
+    "GATEWAY_MIN_AMOUNT_INVALID": "The minimum amount must be above 0, with at most two decimals, and whole in a currency priced in whole units.",
     "GATEWAY_NOTICE_AFTER_CHARGE": "The auto-renewal notice must come no later than the charge: its lead can't be shorter than the charge lead.",
     "RECURRING_PAYMENT_IN_PROGRESS": "An automatic renewal payment for this subscription is already in progress.",
     "RECURRING_TERMS_CHANGED": "The auto-renewal terms changed. Review and confirm them again.",
