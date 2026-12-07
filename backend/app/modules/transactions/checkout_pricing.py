@@ -20,6 +20,7 @@ from app.modules.subscriptions import (
     get_owned_target,
 )
 from app.modules.transactions.dto import PriceQuote
+from app.modules.transactions.gateways.registry import gateway_currency
 from app.modules.transactions.ports import PromocodeLiveness
 from app.modules.transactions.pricing import quote_price
 from app.modules.users import UserDto, UserRepository
@@ -138,6 +139,7 @@ class CheckoutPricer:
         *,
         change_credit: Decimal = ZERO_AMOUNT,
         method_markup_percent: Decimal = ZERO_AMOUNT,
+        gateway_min_amount: Optional[Decimal] = None,
     ) -> PriceQuote:
         async with self._uow:
             rates = await self._pricing_repository.get_rate_table()
@@ -149,6 +151,7 @@ class CheckoutPricer:
                 rates,
                 change_credit=change_credit,
                 method_markup_percent=method_markup_percent,
+                gateway_min_amount=gateway_min_amount,
             )
 
     async def method_markup(
@@ -160,3 +163,16 @@ class CheckoutPricer:
             return await self._gateway_repository.find_markup_percent(
                 gateway_type, markup_method(gateway_type, method)
             )
+
+    async def gateway_min_amount(
+        self, gateway_type: Optional[PaymentGatewayType], currency: Currency
+    ) -> Optional[Decimal]:
+        if gateway_type is None:
+            return None
+        async with self._uow:
+            min_amount = await self._gateway_repository.find_min_amount(gateway_type)
+            if min_amount is None:
+                return None
+            settings = await self._gateway_repository.get_raw_settings(gateway_type)
+        # stored in the gateway's own currency, meaningless in any other
+        return min_amount if gateway_currency(gateway_type, settings) is currency else None

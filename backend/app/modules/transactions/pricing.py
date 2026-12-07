@@ -1,8 +1,8 @@
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from typing import Optional
 
-from app.core.constants import ZERO_AMOUNT
-from app.core.enums import Currency, DiscountSource
+from app.core.constants import ONE_CENT, ZERO_AMOUNT
+from app.core.enums import Currency, DiscountSource, RoundingMode
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.core.utils.time import datetime_now
@@ -87,6 +87,11 @@ def quote_price(
     final_price, method_base_price = with_markup, marked_up_base
     # the gateway refuses less than its minimum; the raise isn't part of the plan's price
     if gateway_min_amount is not None:
+        # up, never down: a minimum rounded down is a charge the gateway refuses
+        gateway_min_amount = gateway_min_amount.quantize(
+            Decimal(1) if rate.rounding_mode is RoundingMode.INTEGER else ONE_CENT,
+            rounding=ROUND_CEILING,
+        )
         if plan_price > 0:
             final_price = max(with_markup, gateway_min_amount)
         if base_price > 0:

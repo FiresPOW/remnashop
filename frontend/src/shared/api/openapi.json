@@ -4678,6 +4678,10 @@
             "title": "Method Markup Percent",
             "type": "string"
           },
+          "min_amount_raise": {
+            "title": "Min Amount Raise",
+            "type": "string"
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -4692,7 +4696,8 @@
           "discount_source",
           "final_price",
           "currency",
-          "method_markup_percent"
+          "method_markup_percent",
+          "min_amount_raise"
         ],
         "title": "CheckoutQuoteResponse",
         "type": "object"
@@ -20083,6 +20088,10 @@
             "title": "Method Markup Percent",
             "type": "string"
           },
+          "min_amount_raise": {
+            "title": "Min Amount Raise",
+            "type": "string"
+          },
           "payment_method": {
             "anyOf": [
               {
@@ -20180,6 +20189,7 @@
           "plan_discount_percent",
           "markup_percent",
           "method_markup_percent",
+          "min_amount_raise",
           "final_price",
           "change_credit",
           "customer_email",

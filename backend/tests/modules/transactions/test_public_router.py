@@ -280,6 +280,7 @@ async def test_quote_returns_the_price_breakdown(
         "final_price",
         "currency",
         "method_markup_percent",
+        "min_amount_raise",
     }
     assert (await client.post(f"{API_V1}/checkout/quote", json=body)).status_code == 401
 

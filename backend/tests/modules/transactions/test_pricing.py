@@ -679,3 +679,31 @@ def test_min_amount_does_not_inflate_the_method_change_credit() -> None:
     assert quote.method_change_credit == Decimal("22")
     assert quote.final_price == Decimal("100")
     assert quote.min_amount_raise == Decimal("67")
+
+
+def test_min_amount_rounds_up_to_whole_units() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("300")),
+        30,
+        Currency.RUB,
+        _user(purchase_discount=95),
+        _rates(),
+        gateway_min_amount=Decimal("99.40"),
+    )
+
+    # 99 would be below the gateway's minimum
+    assert quote.final_price == Decimal("100")
+    assert quote.min_amount_raise == Decimal("85")
+
+
+def test_min_amount_rounds_up_to_cents() -> None:
+    quote = quote_price(
+        _plan(base_price=Decimal("10")),
+        30,
+        Currency.USD,
+        _user(purchase_discount=95),
+        _rates(),
+        gateway_min_amount=Decimal("1.001"),
+    )
+
+    assert quote.final_price == Decimal("1.01")
