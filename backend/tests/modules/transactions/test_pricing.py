@@ -47,21 +47,18 @@ def _rates(rub_rate: Decimal = Decimal("1")) -> CurrencyRateTable:
                 rate=Decimal("1"),
                 rounding_mode=RoundingMode.DECIMAL_2,
                 charm_ending=None,
-                min_amount=Decimal("0.01"),
             ),
             Currency.RUB: CurrencyRateDto(
                 currency=Currency.RUB,
                 rate=rub_rate,
                 rounding_mode=RoundingMode.INTEGER,
                 charm_ending=None,
-                min_amount=Decimal("1"),
             ),
             Currency.XTR: CurrencyRateDto(
                 currency=Currency.XTR,
                 rate=Decimal("1"),
                 rounding_mode=RoundingMode.INTEGER,
                 charm_ending=None,
-                min_amount=Decimal("1"),
             ),
         },
     )
@@ -176,21 +173,18 @@ def _charm_rates() -> CurrencyRateTable:
                 rate=Decimal("1"),
                 rounding_mode=RoundingMode.DECIMAL_2,
                 charm_ending=None,
-                min_amount=Decimal("0.01"),
             ),
             Currency.RUB: CurrencyRateDto(
                 currency=Currency.RUB,
                 rate=Decimal("1"),
                 rounding_mode=RoundingMode.INTEGER,
                 charm_ending=99,
-                min_amount=Decimal("1"),
             ),
             Currency.XTR: CurrencyRateDto(
                 currency=Currency.XTR,
                 rate=Decimal("1"),
                 rounding_mode=RoundingMode.INTEGER,
                 charm_ending=None,
-                min_amount=Decimal("1"),
             ),
         },
     )

@@ -393,7 +393,6 @@ async def update_currency_rate(
             rate=payload.rate,
             rounding_mode=payload.rounding_mode,
             charm_ending=payload.charm_ending,
-            min_amount=payload.min_amount,
         ),
     )
     return PriceBookResponse.model_validate(book, from_attributes=True)
@@ -428,7 +427,6 @@ async def preview_pricing_change(
             rate=payload.rate.rate,
             rounding_mode=payload.rate.rounding_mode,
             charm_ending=payload.rate.charm_ending,
-            min_amount=payload.rate.min_amount,
         )
     adjust = None
     if payload.adjust is not None:

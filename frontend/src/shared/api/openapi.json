@@ -6278,10 +6278,6 @@
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
-          "min_amount": {
-            "title": "Min Amount",
-            "type": "string"
-          },
           "rate": {
             "title": "Rate",
             "type": "string"
@@ -6294,8 +6290,7 @@
           "currency",
           "rate",
           "rounding_mode",
-          "charm_ending",
-          "min_amount"
+          "charm_ending"
         ],
         "title": "CurrencyRateResponse",
         "type": "object"
@@ -13950,18 +13945,6 @@
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
-          "min_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Min Amount"
-          },
           "rate": {
             "anyOf": [
               {
@@ -13981,8 +13964,7 @@
         "required": [
           "currency",
           "rate",
-          "rounding_mode",
-          "min_amount"
+          "rounding_mode"
         ],
         "title": "PreviewRateChangeRequest",
         "type": "object"
@@ -21554,18 +21536,6 @@
             ],
             "title": "Charm Ending"
           },
-          "min_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Min Amount"
-          },
           "rate": {
             "anyOf": [
               {
@@ -21584,8 +21554,7 @@
         },
         "required": [
           "rate",
-          "rounding_mode",
-          "min_amount"
+          "rounding_mode"
         ],
         "title": "UpdateCurrencyRateRequest",
         "type": "object"

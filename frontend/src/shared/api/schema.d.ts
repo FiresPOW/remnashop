@@ -1990,8 +1990,6 @@ export interface components {
             /** Charm Ending */
             charm_ending: number | null;
             currency: components["schemas"]["Currency"];
-            /** Min Amount */
-            min_amount: string;
             /** Rate */
             rate: string;
             rounding_mode: components["schemas"]["RoundingMode"];
@@ -4260,8 +4258,6 @@ export interface components {
             /** Charm Ending */
             charm_ending?: number | null;
             currency: components["schemas"]["Currency"];
-            /** Min Amount */
-            min_amount: number | string;
             /** Rate */
             rate: number | string;
             rounding_mode: components["schemas"]["RoundingMode"];
@@ -6501,8 +6497,6 @@ export interface components {
         UpdateCurrencyRateRequest: {
             /** Charm Ending */
             charm_ending?: number | null;
-            /** Min Amount */
-            min_amount: number | string;
             /** Rate */
             rate: number | string;
             rounding_mode: components["schemas"]["RoundingMode"];
