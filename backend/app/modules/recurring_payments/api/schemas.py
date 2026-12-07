@@ -6,7 +6,14 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.core.constants import INT32_MAX, RECURRING_TERMS_ID_PATTERN
 from app.core.dto import ResponseModel
-from app.core.enums import Currency, Locale, PaymentGatewayType, PurchaseChannel, PurchaseType
+from app.core.enums import (
+    Currency,
+    Locale,
+    PaymentGatewayType,
+    PaymentMethodKind,
+    PurchaseChannel,
+    PurchaseType,
+)
 from app.core.utils.validators import known_locale
 from app.modules.recurring_payments.policy import ConsentChannel, RecurringState
 
@@ -17,6 +24,7 @@ class CheckoutRecurringTermsRequest(BaseModel):
     currency: Currency
     purchase_type: PurchaseType
     gateway_type: PaymentGatewayType
+    payment_method: Optional[PaymentMethodKind] = None
     target_subscription_id: Optional[int] = None
     plan_code: Optional[str] = Field(default=None, max_length=64)
     legal_locale: Optional[Locale] = None

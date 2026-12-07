@@ -1475,6 +1475,7 @@ export interface components {
             duration_days: number;
             gateway_type: components["schemas"]["PaymentGatewayType"];
             legal_locale?: components["schemas"]["Locale"] | null;
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Code */
             plan_code?: string | null;
             /** Plan Id */
