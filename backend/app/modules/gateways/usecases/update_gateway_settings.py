@@ -17,6 +17,7 @@ from app.modules.gateways.field_catalog import (
     validate_gateway_field_values,
 )
 from app.modules.gateways.gateway_settings import recurring_notice_precedes_charge
+from app.modules.gateways.ports import GatewayCurrencies
 from app.modules.gateways.repository import GatewayRepository
 
 
@@ -28,10 +29,12 @@ class UpdateGatewaySettingsUseCase(UseCase[UpdateGatewaySettingsDto, PaymentGate
         gateway_repository: GatewayRepository,
         event_publisher: EventPublisher,
         uow: UnitOfWork,
+        currencies: GatewayCurrencies,
     ) -> None:
         self._gateway_repository = gateway_repository
         self._event_publisher = event_publisher
         self._uow = uow
+        self._currencies = currencies
 
     async def _execute(self, actor: Actor, data: UpdateGatewaySettingsDto) -> PaymentGatewayDto:
         validate_gateway_field_keys(data.type, data.values)
@@ -64,5 +67,19 @@ class UpdateGatewaySettingsUseCase(UseCase[UpdateGatewaySettingsDto, PaymentGate
                     changed_fields=sorted(data.values),
                 )
             )
+            # the minimum is a number in the old currency: kept, it would charge 100 USD for 100 RUB
+            min_amount = await self._gateway_repository.find_min_amount(data.type)
+            if min_amount is not None and self._currencies.currency_of(
+                data.type, current
+            ) is not self._currencies.currency_of(data.type, {**current, **data.values}):
+                gateway = await self._gateway_repository.set_min_amount(data.type, None)
+                await self._event_publisher.publish(
+                    GatewayChangedEvent(
+                        actor=actor,
+                        action="min_amount",
+                        gateway_type=data.type,
+                        previous_min_amount=str(min_amount),
+                    )
+                )
         logger.info(f"{actor.log} Updated settings of gateway '{data.type.value}'")
         return gateway
