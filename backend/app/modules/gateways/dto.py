@@ -26,7 +26,6 @@ class PaymentGatewayDto(BaseDto, TimestampMixin):
     cabinet_enabled: bool = True
     is_recommended: bool = False
     recommended_method: Optional[PaymentMethodKind] = None
-    min_amount: Optional[Decimal] = None
 
     def offered_in(self, *, in_telegram: bool) -> bool:
         return self.telegram_enabled if in_telegram else self.cabinet_enabled
@@ -50,12 +49,6 @@ class GatewayMarkupDto:
 class SetGatewayMarkupsDto:
     gateway_type: PaymentGatewayType
     markups: list[GatewayMarkupDto]
-
-
-@dataclass(frozen=True, kw_only=True)
-class SetGatewayMinAmountDto:
-    gateway_type: PaymentGatewayType
-    min_amount: Decimal
 
 
 @dataclass(frozen=True, kw_only=True)

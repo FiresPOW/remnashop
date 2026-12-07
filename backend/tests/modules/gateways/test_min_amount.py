@@ -1,31 +1,34 @@
 from decimal import Decimal
+from typing import Optional
 
 import pytest
 
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, PaymentGatewayType, Role
+from app.core.enums import Currency, Locale, PaymentGatewayType, Role
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
-from app.core.security.permissions import TOKEN_GRANTABLE_PERMISSIONS, Permission
-from app.modules.gateways.dto import SetGatewayMinAmountDto, UpdateGatewaySettingsDto
+from app.modules.gateways.dto import UpdateGatewaySettingsDto
 from app.modules.gateways.events import GatewayChangedEvent
+from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG, GatewayFieldKind
+from app.modules.gateways.gateway_settings import gateway_min_amount
 from app.modules.gateways.repository import GatewayRepository
-from app.modules.gateways.usecases import (
-    ClearGatewayMinAmountUseCase,
-    SetGatewayMinAmountUseCase,
-    UpdateGatewaySettingsUseCase,
-)
+from app.modules.gateways.usecases import UpdateGatewaySettingsUseCase
 from app.modules.pricing import PricingRepository
 from app.modules.transactions.gateways.registry import RegistryGatewayCurrencies
 from app.modules.users.dto import UserDto
 from tests.fakes.events import RecordingEventPublisher
 
 OWNER = UserDto(login="admin", name="admin", role=Role.OWNER, language=Locale.EN)
-GATEWAY = PaymentGatewayType.RIOPAY
+# RUB, whole units
+RUB_GATEWAY = PaymentGatewayType.RIOPAY
+# USD, two decimals
+USD_GATEWAY = PaymentGatewayType.CRYPTOMUS
 
 
-def _set(repo: GatewayRepository, uow: UnitOfWork, publisher: RecordingEventPublisher):
-    return SetGatewayMinAmountUseCase(
+def _update(
+    repo: GatewayRepository, uow: UnitOfWork, publisher: RecordingEventPublisher
+) -> UpdateGatewaySettingsUseCase:
+    return UpdateGatewaySettingsUseCase(
         repo,
         publisher,  # type: ignore[arg-type]
         uow,
@@ -34,107 +37,87 @@ def _set(repo: GatewayRepository, uow: UnitOfWork, publisher: RecordingEventPubl
     )
 
 
-async def test_set_and_clear_audited_only_on_change(
-    gateway_repository: GatewayRepository, uow: UnitOfWork
+def test_every_gateway_has_an_optional_min_amount_field() -> None:
+    for fields in GATEWAY_FIELD_CATALOG.values():
+        (spec,) = [field for field in fields if field.key == "min_amount"]
+        assert spec.kind is GatewayFieldKind.AMOUNT
+        assert not spec.required
+
+
+@pytest.mark.parametrize(
+    ("values", "currency", "expected"),
+    [
+        ({}, Currency.RUB, Decimal(1)),
+        ({}, Currency.XTR, Decimal(1)),
+        ({}, Currency.USD, Decimal("0.1")),
+        ({"min_amount": " "}, Currency.USD, Decimal("0.1")),
+        ({"min_amount": "150"}, Currency.RUB, Decimal(150)),
+    ],
+)
+def test_gateway_min_amount_falls_back_to_the_currency_default(
+    values: dict[str, str], currency: Currency, expected: Decimal
 ) -> None:
-    publisher = RecordingEventPublisher()
-    set_use_case = _set(gateway_repository, uow, publisher)
-    clear_use_case = ClearGatewayMinAmountUseCase(gateway_repository, publisher, uow)  # type: ignore[arg-type]
-    dto = SetGatewayMinAmountDto(gateway_type=GATEWAY, min_amount=Decimal("100"))
-
-    gateway = await set_use_case(OWNER, dto)
-    await set_use_case(OWNER, dto)
-    assert gateway.min_amount == Decimal("100.00")
-    (event,) = publisher.events
-    assert isinstance(event, GatewayChangedEvent)
-    assert (event.action, event.min_amount, event.previous_min_amount) == (
-        "min_amount",
-        "100.00",
-        None,
-    )
-
-    await set_use_case(
-        OWNER, SetGatewayMinAmountDto(gateway_type=GATEWAY, min_amount=Decimal("150"))
-    )
-    raised = publisher.events[-1]
-    assert isinstance(raised, GatewayChangedEvent)
-    assert (raised.min_amount, raised.previous_min_amount) == ("150.00", "100.00")
-
-    assert (await clear_use_case(OWNER, GATEWAY)).min_amount is None
-    await clear_use_case(OWNER, GATEWAY)
-    assert len(publisher.events) == 3
-    cleared = publisher.events[-1]
-    assert isinstance(cleared, GatewayChangedEvent)
-    assert (cleared.min_amount, cleared.previous_min_amount) == (None, "150.00")
+    assert gateway_min_amount(values, currency) == expected
 
 
-@pytest.mark.parametrize("amount", ["0", "-1", "1.005"])
-async def test_rejects_invalid_amount(
-    gateway_repository: GatewayRepository, uow: UnitOfWork, amount: str
+@pytest.mark.parametrize(
+    ("gateway_type", "amount", "accepted"),
+    [
+        (RUB_GATEWAY, "1", True),
+        (RUB_GATEWAY, "9999", True),
+        (RUB_GATEWAY, "0", False),
+        (RUB_GATEWAY, "1.5", False),
+        (RUB_GATEWAY, "10000", False),
+        (RUB_GATEWAY, "abc", False),
+        (RUB_GATEWAY, "NaN", False),
+        (USD_GATEWAY, "0.1", True),
+        (USD_GATEWAY, "10.55", True),
+        (USD_GATEWAY, "0.05", False),
+        (USD_GATEWAY, "1.005", False),
+        (USD_GATEWAY, "10000", False),
+    ],
+)
+async def test_min_amount_range_follows_the_currency_rounding(
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    gateway_type: PaymentGatewayType,
+    amount: str,
+    accepted: bool,
 ) -> None:
-    use_case = _set(gateway_repository, uow, RecordingEventPublisher())
+    update = _update(gateway_repository, uow, RecordingEventPublisher())
+    data = UpdateGatewaySettingsDto(type=gateway_type, values={"min_amount": amount})
+
+    if accepted:
+        gateway = await update(OWNER, data)
+        assert gateway.values["min_amount"] == amount
+        return
     with pytest.raises(ValidationError) as exc:
-        await use_case(
-            OWNER, SetGatewayMinAmountDto(gateway_type=GATEWAY, min_amount=Decimal(amount))
-        )
+        await update(OWNER, data)
     assert exc.value.code is ErrorCode.GATEWAY_MIN_AMOUNT_INVALID
 
 
-def test_permissions_not_token_grantable() -> None:
-    assert Permission.GATEWAYS_MIN_AMOUNT_SET not in TOKEN_GRANTABLE_PERMISSIONS
-    assert Permission.GATEWAYS_MIN_AMOUNT_CLEAR not in TOKEN_GRANTABLE_PERMISSIONS
-
-
-async def test_rejects_fractions_in_a_whole_unit_currency(
-    gateway_repository: GatewayRepository, uow: UnitOfWork
-) -> None:
-    use_case = _set(gateway_repository, uow, RecordingEventPublisher())
-    with pytest.raises(ValidationError) as exc:
-        # RUB is priced in whole rubles: 10.50 would be charged as 11
-        await use_case(
-            OWNER, SetGatewayMinAmountDto(gateway_type=GATEWAY, min_amount=Decimal("10.50"))
-        )
-    assert exc.value.code is ErrorCode.GATEWAY_MIN_AMOUNT_INVALID
-
-    usd = await use_case(
-        OWNER,
-        SetGatewayMinAmountDto(
-            gateway_type=PaymentGatewayType.CRYPTOMUS, min_amount=Decimal("10.50")
-        ),
-    )
-    assert usd.min_amount == Decimal("10.50")
-
-
-@pytest.mark.parametrize(("currency", "kept"), [("USD", False), ("RUB", True)])
+@pytest.mark.parametrize(
+    ("values", "kept"),
+    [
+        ({"currency": "USD"}, None),
+        ({"currency": "RUB"}, "100"),
+        ({"service_id": "1"}, "100"),
+        ({"currency": "USD", "min_amount": "5.50"}, "5.50"),
+    ],
+)
 async def test_currency_change_clears_the_minimum(
-    gateway_repository: GatewayRepository, uow: UnitOfWork, currency: str, kept: bool
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    values: dict[str, str],
+    kept: Optional[str],
 ) -> None:
     publisher = RecordingEventPublisher()
-    await _set(gateway_repository, uow, publisher)(
-        OWNER, SetGatewayMinAmountDto(gateway_type=GATEWAY, min_amount=Decimal("100"))
-    )
-    update = UpdateGatewaySettingsUseCase(
-        gateway_repository,
-        publisher,  # type: ignore[arg-type]
-        uow,
-        RegistryGatewayCurrencies(),
-    )
+    update = _update(gateway_repository, uow, publisher)
+    await update(OWNER, UpdateGatewaySettingsDto(type=RUB_GATEWAY, values={"min_amount": "100"}))
 
-    gateway = await update(
-        OWNER, UpdateGatewaySettingsDto(type=GATEWAY, values={"currency": currency})
-    )
+    gateway = await update(OWNER, UpdateGatewaySettingsDto(type=RUB_GATEWAY, values=values))
 
-    assert (gateway.min_amount is not None) is kept
-    async with uow:
-        stored = await gateway_repository.find_min_amount(GATEWAY)
-    assert (stored is not None) is kept
-    cleared = [
-        event
-        for event in publisher.events[1:]
-        if isinstance(event, GatewayChangedEvent) and event.action == "min_amount"
-    ]
-    if kept:
-        assert not cleared
-    else:
-        (event,) = cleared
-        assert (event.min_amount, event.previous_min_amount) == (None, "100.00")
+    assert gateway.values.get("min_amount") == kept
+    event = publisher.events[-1]
+    assert isinstance(event, GatewayChangedEvent)
+    assert ("min_amount" in event.changed_fields) is ("min_amount" in values or kept is None)

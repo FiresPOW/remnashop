@@ -9,7 +9,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Currency, PaymentGatewayType, PaymentMethodKind, PlanAvailability
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
-from app.modules.gateways import GatewayRepository, markup_method
+from app.modules.gateways import GatewayRepository, gateway_min_amount, markup_method
 from app.modules.plans import PlanDto, PlanRepository
 from app.modules.pricing import PricingRepository
 from app.modules.settings import SettingsRepository
@@ -170,13 +170,10 @@ class CheckoutPricer:
         if gateway_type is None:
             return None
         async with self._uow:
-            min_amount = await self._gateway_repository.find_min_amount(gateway_type)
-            if min_amount is None:
-                return None
             settings = await self._gateway_repository.get_raw_settings(gateway_type)
             # stored in the gateway's own currency, meaningless in any other
             if gateway_currency(gateway_type, settings) is not currency:
                 return None
             rate = (await self._pricing_repository.get_rate_table()).for_currency(currency)
         # as the quote charges it: a consent's limit below it would refuse the renewal
-        return min_amount_on_step(min_amount, rate)
+        return min_amount_on_step(gateway_min_amount(settings, currency), rate)

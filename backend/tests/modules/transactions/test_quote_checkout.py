@@ -454,7 +454,9 @@ async def _yookassa_minimum(
     gateway_repository: GatewayRepository, uow: UnitOfWork, amount: str
 ) -> None:
     async with uow:
-        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal(amount))
+        await gateway_repository.update_settings(
+            PaymentGatewayType.YOOKASSA, {"min_amount": amount}
+        )
 
 
 async def _order_count(session: AsyncSession, user_id: int) -> int:

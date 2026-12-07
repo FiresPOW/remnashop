@@ -4,13 +4,11 @@ import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode }
 import { useTranslation } from "react-i18next";
 
 import {
-  clearGatewayMinAmount,
   clearRecommendedGateway,
   createTestPayment,
   getTestPaymentStatus,
   setGatewayActive,
   setGatewayMarkups,
-  setGatewayMinAmount,
   setRecommendedGateway,
   updateGatewayChannels,
   updateGatewaySettings,
@@ -26,6 +24,7 @@ import {
 import { usePermissions } from "@entities/user/use-current-user";
 import { getErrorMessage } from "@shared/api/http";
 import { allValues } from "@shared/lib/all-values";
+import { currencySymbol } from "@shared/lib/format";
 import { isHttpsUrl } from "@shared/lib/external-links";
 import { toast } from "@shared/lib/toast";
 import { Button } from "@shared/ui/Button";
@@ -43,9 +42,8 @@ import { SelectDropdown } from "@shared/ui/SelectDropdown";
 import { ChannelTiles } from "./ChannelTiles";
 import { GATEWAY_DOCS_URLS } from "./docs-links";
 import { GATEWAY_LOGOS, METHOD_LOGOS } from "./logos";
-import { inputModeFor, sanitizeFieldValue } from "./field-input";
+import { inputModeFor, isAmountValid, sanitizeFieldValue } from "./field-input";
 import { MarkupFields, parseMarkup, type MarkupKey } from "./MarkupFields";
-import { MinAmountFields, parseMinAmount } from "./MinAmountFields";
 import { OrderedChoicesField } from "./OrderedChoicesField";
 import { PaygateGuideDialog } from "./PaygateGuideDialog";
 
@@ -117,9 +115,6 @@ export function GatewaySettingsCard({
   const [markupDraft, setMarkupDraft] = useState<Partial<Record<MarkupKey, string>>>({});
   // null: as saved, on while the gateway has any markup
   const [markupOnDraft, setMarkupOnDraft] = useState<boolean | null>(null);
-  // null: as saved
-  const [minAmountDraft, setMinAmountDraft] = useState<string | null>(null);
-  const [minAmountOnDraft, setMinAmountOnDraft] = useState<boolean | null>(null);
   const [isTesting, setIsTesting] = useState(false);
   const [testOrderId, setTestOrderId] = useState<number | null>(null);
   const [testStatus, setTestStatus] = useState<TestPaymentStatus | null>(null);
@@ -143,8 +138,15 @@ export function GatewaySettingsCard({
   );
   // choices and values in catalog order, so a choice sits where its model declares it
   const ungroupedFields = fields.filter(
-    (field) => field.kind !== "boolean" && field.group === null && field.hidden_when === null,
+    (field) =>
+      field.kind !== "boolean" && field.kind !== "amount" && field.group === null && field.hidden_when === null,
   );
+  // amounts in the gateway's currency follow its own fields
+  const amountFields = fields.filter((field) => field.kind === "amount");
+  const isAmountShownValid = (field: GatewayFieldSpec) => {
+    const value = current(field.key);
+    return value === "" || isAmountValid(value, Number(gateway.defaults[field.key] ?? 0));
+  };
   // conditional fields go under their own divider, named after the field they depend on
   const dependentFields = valueFields.filter(
     (field) => field.group === null && field.hidden_when !== null && isShown(field),
@@ -212,26 +214,13 @@ export function GatewaySettingsCard({
       })
     : gatewayMarkups.map((markup) => [markup.method ?? "ALL", "0"]);
   const markupInvalid = markupOn && markupEntries.some(([, value]) => parseMarkup(value) === null);
-  const minAmountSavedOn = gateway.min_amount !== null;
-  const minAmountOn = minAmountOnDraft ?? minAmountSavedOn;
-  const minAmountValue = minAmountDraft ?? (gateway.min_amount === null ? "" : String(Number(gateway.min_amount)));
-  const minAmount = parseMinAmount(minAmountValue);
-  const minAmountInvalid = minAmountOn && minAmount === null;
-  const minAmountSet = minAmountOn && minAmount !== null && minAmount !== Number(gateway.min_amount ?? 0);
-  const minAmountClear = !minAmountOn && minAmountSavedOn;
+  const amountInvalid = amountFields.some((field) => !isAmountShownValid(field));
   const dirty =
-    (settingsDirty ||
-      channelsDirty ||
-      recommendedDirty ||
-      changedMarkups.length > 0 ||
-      minAmountSet ||
-      minAmountClear) &&
+    (settingsDirty || channelsDirty || recommendedDirty || changedMarkups.length > 0) &&
     !markupInvalid &&
-    !minAmountInvalid;
+    !amountInvalid;
   const permissions = usePermissions();
   const canSetMarkups = permissions.includes("GATEWAYS_MARKUPS_SET");
-  const canSetMinAmount =
-    permissions.includes("GATEWAYS_MIN_AMOUNT_SET") && permissions.includes("GATEWAYS_MIN_AMOUNT_CLEAR");
   const canRecommend =
     permissions.includes("GATEWAYS_RECOMMENDED_SET") && permissions.includes("GATEWAYS_RECOMMENDED_CLEAR");
   const canUpdate = permissions.includes("GATEWAYS_UPDATE");
@@ -280,15 +269,6 @@ export function GatewaySettingsCard({
         onMarkupsChanged(await setGatewayMarkups(gateway.type, { items }));
         setMarkupDraft({});
         setMarkupOnDraft(null);
-      }
-      if (minAmountSet || minAmountClear) {
-        onChanged(
-          await (minAmountSet
-            ? setGatewayMinAmount(gateway.type, String(minAmount))
-            : clearGatewayMinAmount(gateway.type)),
-        );
-        setMinAmountDraft(null);
-        setMinAmountOnDraft(null);
       }
       if (settingsDirty) {
         onChanged(await updateGatewaySettings(gateway.type, changedValues));
@@ -523,7 +503,8 @@ export function GatewaySettingsCard({
     if (field.key === "api_url" && API_URL_HINT_GATEWAYS.has(gateway.type)) {
       return t(`settings.gateways.apiUrlHints.${gateway.type}` as ParseKeys);
     }
-    return undefined;
+    const hintKey = `settings.gateways.fieldHints.${field.key}`;
+    return i18n.exists(hintKey) ? t(hintKey as ParseKeys) : undefined;
   };
 
   const renderValueField = (field: GatewayFieldSpec) => {
@@ -536,6 +517,13 @@ export function GatewaySettingsCard({
         ? isGroupOn(field.group) && (!gateway.flags[field.group] || !gateway.is_configured)
         : (field.required || field.required_unless !== null) && !gateway.is_configured);
     const suffixKey = `settings.gateways.suffixes.${field.key}`;
+    const suffix =
+      field.kind === "amount"
+        ? currencySymbol(gateway.currency)
+        : i18n.exists(suffixKey)
+          ? t(suffixKey as ParseKeys)
+          : undefined;
+    const fallback = gateway.defaults[field.key];
     const inputProps = {
       id: `gateway-${gateway.type}-${field.key}`,
       inputMode: inputModeFor(field),
@@ -547,7 +535,12 @@ export function GatewaySettingsCard({
           [field.key]: sanitizeFieldValue(field, event.target.value),
         })),
       // only a secret keeps what is stored when left blank; it is never shown
-      placeholder: field.kind === "secret" ? t("settings.gateways.placeholder") : undefined,
+      placeholder:
+        field.kind === "secret"
+          ? t("settings.gateways.placeholder")
+          : fallback !== undefined
+            ? t("settings.gateways.defaultValue", { value: suffix ? `${fallback} ${suffix}` : fallback })
+            : undefined,
       disabled: !canUpdate,
     };
     return (
@@ -557,6 +550,16 @@ export function GatewaySettingsCard({
         htmlFor={inputProps.id}
         required={mustFill}
         info={fieldHint(field)}
+        error={
+          field.kind === "amount" && !isAmountShownValid(field)
+            ? t(
+                Number.isInteger(Number(fallback))
+                  ? "settings.gateways.amountInvalidWhole"
+                  : "settings.gateways.amountInvalid",
+                { min: fallback },
+              )
+            : undefined
+        }
       >
         {field.kind === "secret" ? (
           // "off" is ignored on password fields: the browser would offer the admin's saved password
@@ -565,7 +568,7 @@ export function GatewaySettingsCard({
           <Input
             {...inputProps}
             autoComplete="off"
-            suffix={i18n.exists(suffixKey) ? t(suffixKey as ParseKeys) : undefined}
+            suffix={suffix}
           />
         )}
       </Field>
@@ -679,6 +682,7 @@ export function GatewaySettingsCard({
               </Collapse>
             </div>
           ))}
+          {amountFields.map(renderValueField)}
           {markups !== null && (
             <MarkupFields
               gatewayType={gateway.type}
@@ -690,16 +694,7 @@ export function GatewaySettingsCard({
               disabled={!canSetMarkups}
             />
           )}
-          <MinAmountFields
-            gatewayType={gateway.type}
-            currency={gateway.currency}
-            value={minAmountValue}
-            onChange={setMinAmountDraft}
-            on={minAmountOn}
-            onToggle={(on) => setMinAmountOnDraft(on === minAmountSavedOn ? null : on)}
-            disabled={!canSetMinAmount}
-          />
-          {(fields.length > 0 && canUpdate) || canSetChannels || canRecommend || canSetMarkups || canSetMinAmount ? (
+          {(fields.length > 0 && canUpdate) || canSetChannels || canRecommend || canSetMarkups ? (
             // 4px on the fold-out's 12px gap: 16px above Save, as in a Section's footer
             <div className="mt-1">
               <SaveFooter flush dirty={dirty} saving={isSubmitting} beside={testButton} />

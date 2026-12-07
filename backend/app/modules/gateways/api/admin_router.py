@@ -18,7 +18,6 @@ from app.modules.gateways.api.schemas import (
     GatewayResponse,
     ReorderGatewaysRequest,
     SetGatewayMarkupsRequest,
-    SetGatewayMinAmountRequest,
     SetRecommendedGatewayRequest,
     UpdateGatewayRequest,
     UpdateGatewaySettingsRequest,
@@ -30,22 +29,20 @@ from app.modules.gateways.dto import (
     ReorderGatewaysDto,
     SetGatewayActiveDto,
     SetGatewayMarkupsDto,
-    SetGatewayMinAmountDto,
     SetRecommendedGatewayDto,
     UpdateGatewayChannelsDto,
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
+from app.modules.gateways.gateway_settings import DEFAULT_MIN_AMOUNTS, MIN_AMOUNT_KEY
 from app.modules.gateways.ports import GatewayCurrencies
 from app.modules.gateways.usecases import (
-    ClearGatewayMinAmountUseCase,
     ClearRecommendedGatewayUseCase,
     ListGatewaysUseCase,
     ListMarkupsUseCase,
     ReorderGatewaysUseCase,
     SetGatewayActiveUseCase,
     SetGatewayMarkupsUseCase,
-    SetGatewayMinAmountUseCase,
     SetRecommendedGatewayUseCase,
     UpdateGatewayChannelsUseCase,
     UpdateGatewaySettingsUseCase,
@@ -56,10 +53,12 @@ router = APIRouter(prefix="/gateways", tags=["gateways"])
 
 
 def _gateway(gateway: PaymentGatewayDto, currencies: GatewayCurrencies) -> GatewayResponse:
+    currency = currencies.currency_of(gateway.type, gateway.values)
     return GatewayResponse.model_validate(
         {
             **gateway.model_dump(),
-            "currency": currencies.currency_of(gateway.type, gateway.values),
+            "currency": currency,
+            "defaults": {MIN_AMOUNT_KEY: str(DEFAULT_MIN_AMOUNTS[currency])},
         }
     )
 
@@ -261,32 +260,3 @@ async def clear_recommended_gateway(
 ) -> GatewayListResponse:
     gateways = await use_case(actor)
     return _gateway_list(gateways, currencies)
-
-
-@router.put(
-    "/{gateway_type}/min-amount", response_model=GatewayResponse, responses=error_responses(400)
-)
-@inject
-async def set_gateway_min_amount(
-    gateway_type: PaymentGatewayType,
-    payload: SetGatewayMinAmountRequest,
-    use_case: FromDishka[SetGatewayMinAmountUseCase],
-    currencies: FromDishka[GatewayCurrencies],
-    actor: Actor = Depends(require_admin),
-) -> GatewayResponse:
-    gateway = await use_case(
-        actor, SetGatewayMinAmountDto(gateway_type=gateway_type, min_amount=payload.min_amount)
-    )
-    return _gateway(gateway, currencies)
-
-
-@router.delete("/{gateway_type}/min-amount", response_model=GatewayResponse)
-@inject
-async def clear_gateway_min_amount(
-    gateway_type: PaymentGatewayType,
-    use_case: FromDishka[ClearGatewayMinAmountUseCase],
-    currencies: FromDishka[GatewayCurrencies],
-    actor: Actor = Depends(require_admin),
-) -> GatewayResponse:
-    gateway = await use_case(actor, gateway_type)
-    return _gateway(gateway, currencies)

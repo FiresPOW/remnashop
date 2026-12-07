@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum, auto
 from typing import Final, Literal, Optional, cast, get_args, get_origin
 from urllib.parse import urlsplit
@@ -6,7 +7,8 @@ from urllib.parse import urlsplit
 from pydantic import SecretStr
 from pydantic.fields import FieldInfo
 
-from app.core.enums import Currency, PaymentGatewayType
+from app.core.constants import ONE_CENT
+from app.core.enums import Currency, PaymentGatewayType, RoundingMode
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PaymentGatewayError, ValidationError
 from app.modules.gateways.gateway_settings import (
@@ -17,6 +19,7 @@ from app.modules.gateways.gateway_settings import (
     RECURRING_TIMINGS,
     REQUIRED_UNLESS_KEY,
     REQUIRES_ALL_CHANNELS_KEY,
+    AmountStr,
     HttpsUrlStr,
     NumericStr,
 )
@@ -28,6 +31,12 @@ _GATEWAY_CURRENCIES: Final[tuple[Currency, ...]] = (Currency.USD, Currency.RUB)
 VERIFY_IP_FIELD_KEY: Final[str] = "verify_ip"
 REQUIRE_PAID_PURCHASE_FIELD_KEY: Final[str] = "require_paid_purchase"
 _BOOLEAN_VALUES: Final[frozenset[str]] = frozenset({"true", "false"})
+_MAX_MIN_AMOUNT: Final[Decimal] = Decimal(9999)
+# the lowest minimum a shop may set, by how its currency is priced
+_MIN_AMOUNT_FLOORS: Final[dict[RoundingMode, Decimal]] = {
+    RoundingMode.INTEGER: Decimal(1),
+    RoundingMode.DECIMAL_2: Decimal("0.1"),
+}
 
 
 class GatewayFieldKind(StrEnum):
@@ -38,6 +47,8 @@ class GatewayFieldKind(StrEnum):
     URL = auto()
     CHOICE = auto()
     ORDERED_CHOICES = auto()
+    # in the gateway's own currency
+    AMOUNT = auto()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -63,6 +74,7 @@ _KIND_BY_TYPE: Final[dict[object, GatewayFieldKind]] = {
     NumericStr: GatewayFieldKind.NUMBER,
     bool: GatewayFieldKind.BOOLEAN,
     HttpsUrlStr: GatewayFieldKind.URL,
+    AmountStr: GatewayFieldKind.AMOUNT,
 }
 
 
@@ -162,6 +174,7 @@ _READABLE_KINDS: Final[frozenset[GatewayFieldKind]] = frozenset(
         GatewayFieldKind.CHOICE,
         GatewayFieldKind.ORDERED_CHOICES,
         GatewayFieldKind.URL,
+        GatewayFieldKind.AMOUNT,
     }
 )
 
@@ -243,6 +256,22 @@ def _validate_field_value(
         raise ValidationError(
             f"Field '{field_spec.key}' must be between {bounds[1]} and {bounds[2]}",
             code=ErrorCode.GATEWAY_FIELD_OUT_OF_RANGE,
+        )
+
+
+def validate_min_amount(raw: str, rounding_mode: RoundingMode) -> None:
+    """1..9999 whole in a whole-unit currency, 0.1..9999 with two decimals in any other."""
+    low = _MIN_AMOUNT_FLOORS[rounding_mode]
+    # checkout would round a finer one up: the dashboard must show what is charged
+    step = Decimal(1) if rounding_mode is RoundingMode.INTEGER else ONE_CENT
+    try:
+        amount = Decimal(raw.strip())
+    except InvalidOperation:
+        amount = Decimal("NaN")
+    if not (amount.is_finite() and low <= amount <= _MAX_MIN_AMOUNT and amount % step == 0):
+        raise ValidationError(
+            f"Minimum amount must be from {low} to {_MAX_MIN_AMOUNT} in steps of {step}",
+            code=ErrorCode.GATEWAY_MIN_AMOUNT_INVALID,
         )
 
 

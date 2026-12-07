@@ -6,6 +6,7 @@ const MAX_CURRENCY_LENGTH = 10;
 /** Drops characters the field can never legitimately contain, so typing and pasting both stay clean. */
 export function sanitizeFieldValue(field: GatewayFieldSpec, value: string): string {
   if (field.kind === "number") return value.replace(/\D/g, "");
+  if (field.kind === "amount") return value.replace(",", ".").replace(/[^\d.]/g, "");
   if (field.key === "currency") {
     return value.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, MAX_CURRENCY_LENGTH);
   }
@@ -13,7 +14,14 @@ export function sanitizeFieldValue(field: GatewayFieldSpec, value: string): stri
   return value.replace(/\s/g, "");
 }
 
-export function inputModeFor(field: GatewayFieldSpec): "numeric" | "text" | "url" {
+// whole units up to 9999, or two decimals where the default (the lowest allowed) has a fraction
+export function isAmountValid(value: string, lowest: number): boolean {
+  const pattern = Number.isInteger(lowest) ? /^\d{1,4}$/ : /^\d{1,4}(\.\d{1,2})?$/;
+  return pattern.test(value) && Number(value) >= lowest;
+}
+
+export function inputModeFor(field: GatewayFieldSpec): "numeric" | "decimal" | "text" | "url" {
   if (field.kind === "number") return "numeric";
+  if (field.kind === "amount") return "decimal";
   return field.kind === "url" ? "url" : "text";
 }

@@ -573,7 +573,7 @@ async def test_renewal_terms_carry_the_gateway_minimum_into_the_consent(
         {"shop_id": "1000", "api_key": "test_key", "payment_mode": "both"},
     )
     await gateway_repository.set_active(PaymentGatewayType.YOOKASSA, True)
-    await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("600"))
+    await gateway_repository.update_settings(PaymentGatewayType.YOOKASSA, {"min_amount": "600"})
     payload = {
         "plan_id": plan.id,
         "duration_days": 30,

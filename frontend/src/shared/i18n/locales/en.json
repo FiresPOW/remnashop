@@ -1036,8 +1036,7 @@
         "reorder": "Payment gateways reordered",
         "channels": "Payment gateway channels changed",
         "recommend": "Recommended payment method changed",
-        "markup": "Payment method markup changed",
-        "min_amount": "Payment gateway minimum amount changed"
+        "markup": "Payment method markup changed"
       },
       "LegalDocumentChangedEvent": {
         "update": "Legal document changed",
@@ -1788,12 +1787,6 @@
         "allHint": "YooKassa’s page where the customer picks the method. Set it no lower than the methods’ markups, or a costly method is cheaper to pay through here.",
         "invalid": "From 0 to 500, at most two decimal places."
       },
-      "minAmount": {
-        "title": "Minimum payment amount",
-        "label": "Minimum amount",
-        "hint": "A smaller amount is raised to the minimum.",
-        "invalid": "More than 0, at most two decimal places."
-      },
       "recommendedHint": "Highlight this method on the payment screen. Only one method can be recommended.",
       "recommendedMethod": "Method to recommend",
       "recommendedReplaces": "{{name}} is recommended now. It will be replaced.",
@@ -1941,7 +1934,8 @@
         "recurring_retry_minutes": "Retry after a provider error",
         "recurring_max_overdue_hours": "Stop retrying after expiry",
         "recurring_notice_lead_hours": "Notice before charge",
-        "recurring_consent_prechecked": "Auto-renewal box ticked in advance"
+        "recurring_consent_prechecked": "Auto-renewal box ticked in advance",
+        "min_amount": "Minimum payment amount"
       },
       "choices": {
         "payment_methods": {
@@ -1967,7 +1961,13 @@
         "recurring_retry_minutes": "min",
         "recurring_max_overdue_hours": "h",
         "recurring_notice_lead_hours": "h"
-      }
+      },
+      "fieldHints": {
+        "min_amount": "A smaller payment is raised to this amount. Blank: the default for the gateway’s currency."
+      },
+      "defaultValue": "Default: {{value}}",
+      "amountInvalid": "From {{min}} to 9999, at most two decimal places.",
+      "amountInvalidWhole": "A whole number from {{min}} to 9999."
     },
     "webPush": {
       "title": "Push notifications",
@@ -2558,8 +2558,6 @@
     "GATEWAYS_RECOMMENDED_CLEAR": "Clear the recommended payment method",
     "GATEWAYS_MARKUPS_VIEW": "View payment method markups",
     "GATEWAYS_MARKUPS_SET": "Set payment method markups",
-    "GATEWAYS_MIN_AMOUNT_SET": "Set a gateway's minimum payment amount",
-    "GATEWAYS_MIN_AMOUNT_CLEAR": "Clear a gateway's minimum payment amount",
     "GATEWAYS_TEST": "Create test payments",
     "GATEWAYS_TEST_VIEW": "View test payment status",
     "PLANS_VIEW": "View plans",
@@ -5249,7 +5247,7 @@
     "GATEWAY_FIELD_INVALID_CHOICE": "Select an available payment mode.",
     "GATEWAY_RECOMMENDED_METHOD_INVALID": "This payment method isn’t offered by the gateway.",
     "GATEWAY_FIELD_OUT_OF_RANGE": "The value is outside the allowed range.",
-    "GATEWAY_MIN_AMOUNT_INVALID": "The minimum amount must be above 0, with at most two decimals, and whole in a currency priced in whole units.",
+    "GATEWAY_MIN_AMOUNT_INVALID": "The minimum amount must be from 1 to 9999 and whole in a currency priced in whole units, or from 0.1 to 9999 with at most two decimals.",
     "GATEWAY_NOTICE_AFTER_CHARGE": "The auto-renewal notice must come no later than the charge: its lead can't be shorter than the charge lead.",
     "RECURRING_PAYMENT_IN_PROGRESS": "An automatic renewal payment for this subscription is already in progress.",
     "RECURRING_TERMS_CHANGED": "The auto-renewal terms changed. Review and confirm them again.",

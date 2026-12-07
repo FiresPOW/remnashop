@@ -30,7 +30,7 @@ async def test_renewal_charges_agreed_min_amount_after_owner_changes_it(
         consent = await session.get(RecurringConsent, mandate.consent_id)
         consent.terms = {**consent.terms, "gateway_min_amount": "100"}
         # raised since the customer agreed: the agreed minimum still applies
-        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("150"))
+        await gateway_repository.update_settings(PaymentGatewayType.YOOKASSA, {"min_amount": "150"})
 
     await case.worker.system()
 
@@ -50,7 +50,7 @@ async def test_renewal_without_min_amount_unchanged(
         consent = await session.get(RecurringConsent, mandate.consent_id)
         # a consent given before minimums existed
         consent.terms = {k: v for k, v in consent.terms.items() if k != "gateway_min_amount"}
-        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("150"))
+        await gateway_repository.update_settings(PaymentGatewayType.YOOKASSA, {"min_amount": "150"})
 
     await case.worker.system()
 
@@ -62,7 +62,9 @@ async def test_renewal_without_min_amount_unchanged(
 
 async def test_terms_offered_later_cover_current_min_amount(case, gateway_repository, uow) -> None:
     async with uow:
-        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("600.40"))
+        await gateway_repository.update_settings(
+            PaymentGatewayType.YOOKASSA, {"min_amount": "600.40"}
+        )
 
     terms = (await case.get_state(case.user, case.subscription.id)).terms
 
@@ -71,9 +73,10 @@ async def test_terms_offered_later_cover_current_min_amount(case, gateway_reposi
     assert terms.gateway_min_amount == Decimal("601")
 
 
-async def test_terms_offered_later_without_min_amount_unchanged(case) -> None:
+async def test_terms_offered_later_carry_the_default_min_amount(case) -> None:
     terms = (await case.get_state(case.user, case.subscription.id)).terms
-    assert terms.amount_limit == Decimal("500") and terms.gateway_min_amount is None
+    # nothing stored: YooKassa's RUB default
+    assert terms.amount_limit == Decimal("500") and terms.gateway_min_amount == Decimal("1")
 
 
 def test_terms_without_min_amount_read_as_none() -> None:
@@ -106,7 +109,7 @@ async def test_state_shows_the_consents_limit(case, session, gateway_repository,
         consent = await session.get(RecurringConsent, mandate.consent_id)
         consent.terms = {**consent.terms, "amount_limit": "550", "gateway_min_amount": "550"}
         # raised after the consent: the renewal is still held to 550
-        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("700"))
+        await gateway_repository.update_settings(PaymentGatewayType.YOOKASSA, {"min_amount": "700"})
 
     state = await case.get_state(case.user, case.subscription.id)
 
@@ -120,7 +123,7 @@ async def test_state_without_consent_shows_the_current_minimum(
     async with uow:
         consent = await session.get(RecurringConsent, mandate.consent_id)
         consent.revoked_at = datetime_now()
-        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("700"))
+        await gateway_repository.update_settings(PaymentGatewayType.YOOKASSA, {"min_amount": "700"})
 
     state = await case.get_state(case.user, case.subscription.id)
 
@@ -148,7 +151,7 @@ async def test_admin_list_without_consent_matches_what_the_customer_sees(
     async with uow:
         consent = await session.get(RecurringConsent, mandate.consent_id)
         consent.revoked_at = datetime_now()
-        await gateway_repository.set_min_amount(PaymentGatewayType.YOOKASSA, Decimal("700"))
+        await gateway_repository.update_settings(PaymentGatewayType.YOOKASSA, {"min_amount": "700"})
     listing = ListRecurringPaymentsUseCase(
         RecurringPaymentAdminRepository(session), uow, PricingRepository(session), case.pricer
     )

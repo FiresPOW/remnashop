@@ -481,18 +481,19 @@ async def test_gateway_settings_forbidden_for_plain_admin(
     assert response.status_code == 403
 
 
-async def test_gateway_min_amount_set_and_clear(
+async def test_gateway_min_amount_is_a_settings_field(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
-    url = f"{API_V1}/gateways/RIOPAY/min-amount"
+    url = f"{API_V1}/gateways/RIOPAY/settings"
 
-    put = await client.put(url, json={"min_amount": "100"}, headers=owner_headers)
-    delete = await client.delete(url, headers=owner_headers)
+    put = await client.put(url, json={"values": {"min_amount": "100"}}, headers=owner_headers)
+    cleared = await client.put(url, json={"values": {"min_amount": ""}}, headers=owner_headers)
 
     assert put.status_code == 200
-    assert put.json()["min_amount"] == "100.00"
-    assert delete.status_code == 200
-    assert delete.json()["min_amount"] is None
+    assert put.json()["values"]["min_amount"] == "100"
+    assert cleared.status_code == 200
+    assert "min_amount" not in cleared.json()["values"]
+    assert cleared.json()["defaults"] == {"min_amount": "1"}
 
 
 async def test_gateways_carry_their_currency(
@@ -517,16 +518,18 @@ async def test_gateways_carry_their_currency(
     assert put.json()["currency"] == "RUB"
 
 
-@pytest.mark.parametrize("amount", ["0", "100000000"])
+@pytest.mark.parametrize("amount", ["0", "1.5", "10000", "abc"])
 async def test_gateway_min_amount_rejects_out_of_range(
     client: httpx.AsyncClient, owner_headers: dict[str, str], amount: str
 ) -> None:
-    # 100000000: past the column's eight integer digits
     response = await client.put(
-        f"{API_V1}/gateways/RIOPAY/min-amount", json={"min_amount": amount}, headers=owner_headers
+        f"{API_V1}/gateways/RIOPAY/settings",
+        json={"values": {"min_amount": amount}},
+        headers=owner_headers,
     )
 
-    assert response.status_code == 422
+    assert response.status_code == 400
+    assert response.json()["code"] == "GATEWAY_MIN_AMOUNT_INVALID"
 
 
 async def test_currency_rate_owner_only(

@@ -20,13 +20,10 @@ class GatewayResponse(ResponseModel):
     cabinet_enabled: bool
     is_recommended: bool
     recommended_method: Optional[PaymentMethodKind]
-    min_amount: Optional[Decimal]
-    # what min_amount is in
+    # what the gateway charges in, amount fields included
     currency: Currency
-
-
-class SetGatewayMinAmountRequest(BaseModel):
-    min_amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    # what a blank field stands for where that depends on the other settings, by key
+    defaults: dict[str, str]
 
 
 class UpdateGatewaySettingsRequest(BaseModel):
@@ -76,7 +73,9 @@ class GatewayFieldConditionResponse(ResponseModel):
 
 class GatewayFieldSpecResponse(ResponseModel):
     key: str
-    kind: Literal["text", "secret", "number", "boolean", "url", "choice", "ordered_choices"]
+    kind: Literal[
+        "text", "secret", "number", "boolean", "url", "choice", "ordered_choices", "amount"
+    ]
     options: list[str]
     required: bool
     group: Optional[str]
