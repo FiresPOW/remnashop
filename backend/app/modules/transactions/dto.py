@@ -54,6 +54,8 @@ class PriceQuote:
     method_change_credit: Decimal
     # the payment method's, on top of plan_price; 0 for a free order
     method_markup_percent: Decimal = ZERO_AMOUNT
+    # final_price over plan_price with the method's markup, up to the gateway's minimum
+    min_amount_raise: Decimal = ZERO_AMOUNT
     # what the unlimited subscription being changed was paid, off base_price
     change_credit: Decimal = ZERO_AMOUNT
     # days a change to a fixed-term plan adds for the unused part of the old one

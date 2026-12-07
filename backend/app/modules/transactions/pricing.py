@@ -62,6 +62,7 @@ def quote_price(
     *,
     change_credit: Decimal = ZERO_AMOUNT,
     method_markup_percent: Decimal = ZERO_AMOUNT,
+    gateway_min_amount: Optional[Decimal] = None,
 ) -> PriceQuote:
     rate = rates.for_currency(currency)
     base_price = apply_markup(
@@ -81,8 +82,15 @@ def quote_price(
     plan_price = apply_discounts(payable, rate, plan_discount_percent, discount_percent)
     # the payment method's fee comes last: it's what the gateway takes, not part of the plan's price
     method_markup_percent = method_markup_percent if plan_price else ZERO_AMOUNT
-    final_price = apply_markup(plan_price, rate, method_markup_percent)
-    method_base_price = apply_markup(base_price, rate, method_markup_percent)
+    with_markup = apply_markup(plan_price, rate, method_markup_percent)
+    marked_up_base = apply_markup(base_price, rate, method_markup_percent)
+    final_price, method_base_price = with_markup, marked_up_base
+    # the gateway refuses less than its minimum; the raise isn't part of the plan's price
+    if gateway_min_amount is not None:
+        if plan_price > 0:
+            final_price = max(with_markup, gateway_min_amount)
+        if base_price > 0:
+            method_base_price = max(marked_up_base, gateway_min_amount)
 
     return PriceQuote(
         base_price=base_price,
@@ -98,8 +106,10 @@ def quote_price(
         markup_percent=user.markup_percent if base_price else 0,
         plan_price=plan_price,
         method_base_price=method_base_price,
-        method_change_credit=method_base_price - apply_markup(payable, rate, method_markup_percent)
+        # from the unraised price: the minimum mustn't inflate the credit
+        method_change_credit=marked_up_base - apply_markup(payable, rate, method_markup_percent)
         if method_markup_percent
         else change_credit,
         method_markup_percent=method_markup_percent,
+        min_amount_raise=final_price - with_markup,
     )
