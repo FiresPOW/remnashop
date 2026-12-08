@@ -10,7 +10,7 @@ from app.core.exceptions import ValidationError
 from app.modules.gateways.dto import UpdateGatewaySettingsDto
 from app.modules.gateways.events import GatewayChangedEvent
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG, GatewayFieldKind
-from app.modules.gateways.gateway_settings import gateway_min_amount
+from app.modules.gateways.gateway_settings import DEFAULT_MIN_AMOUNTS, gateway_min_amount
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.gateways.usecases import UpdateGatewaySettingsUseCase
 from app.modules.pricing import PricingRepository
@@ -44,6 +44,11 @@ def test_every_gateway_has_an_optional_min_amount_field() -> None:
         assert not spec.required
 
 
+def test_every_currency_has_a_default_minimum() -> None:
+    # a currency without one would fail the gateway list and every checkout in it
+    assert set(DEFAULT_MIN_AMOUNTS) == set(Currency)
+
+
 @pytest.mark.parametrize(
     ("values", "currency", "expected"),
     [
@@ -52,6 +57,9 @@ def test_every_gateway_has_an_optional_min_amount_field() -> None:
         ({}, Currency.USD, Decimal("0.1")),
         ({"min_amount": " "}, Currency.USD, Decimal("0.1")),
         ({"min_amount": "150"}, Currency.RUB, Decimal(150)),
+        ({"min_amount": "NaN"}, Currency.RUB, Decimal(1)),
+        ({"min_amount": "Infinity"}, Currency.USD, Decimal("0.1")),
+        ({"min_amount": "-5"}, Currency.RUB, Decimal(1)),
     ],
 )
 def test_gateway_min_amount_falls_back_to_the_currency_default(

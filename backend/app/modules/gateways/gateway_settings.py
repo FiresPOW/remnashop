@@ -90,9 +90,16 @@ def gateway_min_amount(values: Mapping[str, str], currency: Currency) -> Decimal
     """The smallest order the gateway takes, in its currency: the stored one or the default."""
     raw = values.get(MIN_AMOUNT_KEY, "").strip()
     try:
-        return Decimal(raw) if raw else DEFAULT_MIN_AMOUNTS[currency]
+        amount = Decimal(raw) if raw else DEFAULT_MIN_AMOUNTS[currency]
     except InvalidOperation:
         return DEFAULT_MIN_AMOUNTS[currency]
+    # a legacy import copies settings unchecked: NaN would fail every checkout
+    return amount if amount.is_finite() and amount > 0 else DEFAULT_MIN_AMOUNTS[currency]
+
+
+def gateway_defaults(currency: Currency) -> dict[str, str]:
+    """What a blank field stands for, for the dashboard to show."""
+    return {MIN_AMOUNT_KEY: str(DEFAULT_MIN_AMOUNTS[currency])}
 
 
 class TelegramStarsSettings(GatewaySettings):

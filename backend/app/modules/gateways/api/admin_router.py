@@ -34,7 +34,7 @@ from app.modules.gateways.dto import (
     UpdateGatewaySettingsDto,
 )
 from app.modules.gateways.field_catalog import GATEWAY_FIELD_CATALOG
-from app.modules.gateways.gateway_settings import DEFAULT_MIN_AMOUNTS, MIN_AMOUNT_KEY
+from app.modules.gateways.gateway_settings import gateway_defaults
 from app.modules.gateways.ports import GatewayCurrencies
 from app.modules.gateways.usecases import (
     ClearRecommendedGatewayUseCase,
@@ -58,7 +58,7 @@ def _gateway(gateway: PaymentGatewayDto, currencies: GatewayCurrencies) -> Gatew
         {
             **gateway.model_dump(),
             "currency": currency,
-            "defaults": {MIN_AMOUNT_KEY: str(DEFAULT_MIN_AMOUNTS[currency])},
+            "defaults": gateway_defaults(currency),
         }
     )
 

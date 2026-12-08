@@ -535,7 +535,7 @@ async def test_gateway_min_amount_rejects_out_of_range(
 async def test_currency_rate_owner_only(
     client: httpx.AsyncClient, owner_headers: dict[str, str], admin_headers: dict[str, str]
 ) -> None:
-    payload = {"rate": "90", "rounding_mode": "INTEGER", "min_amount": "1"}
+    payload = {"rate": "90", "rounding_mode": "INTEGER"}
 
     admin_response = await client.put(
         f"{API_V1}/pricing/rates/RUB", json=payload, headers=admin_headers
