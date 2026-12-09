@@ -527,7 +527,12 @@ export function GatewaySettingsCard({
         : i18n.exists(suffixKey)
           ? t(suffixKey as ParseKeys)
           : undefined;
-    const fallback = gateway.defaults[field.key];
+    const rawDefault = gateway.defaults[field.key];
+    // an amount reads with the locale's decimal separator: "0,1 $" in Russian
+    const fallback =
+      field.kind === "amount" && rawDefault !== undefined
+        ? Number(rawDefault).toLocaleString(i18n.language)
+        : rawDefault;
     const inputProps = {
       id: `gateway-${gateway.type}-${field.key}`,
       inputMode: inputModeFor(field),
@@ -557,10 +562,10 @@ export function GatewaySettingsCard({
         error={
           field.kind === "amount" && !isAmountShownValid(field)
             ? t(
-                Number.isInteger(Number(fallback)) && !currencyEdited
+                Number.isInteger(Number(rawDefault)) && !currencyEdited
                   ? "settings.gateways.amountInvalidWhole"
                   : "settings.gateways.amountInvalid",
-                { min: (currencyEdited ? 0.1 : Number(fallback)).toLocaleString(i18n.language) },
+                { min: (currencyEdited ? 0.1 : Number(rawDefault)).toLocaleString(i18n.language) },
               )
             : undefined
         }
