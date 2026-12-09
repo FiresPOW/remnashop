@@ -143,9 +143,13 @@ export function GatewaySettingsCard({
   );
   // amounts in the gateway's currency follow its own fields
   const amountFields = fields.filter((field) => field.kind === "amount");
+  // a currency changed in this form isn't saved yet: its rules are only known to the server
+  const currencyEdited = values.currency !== undefined && values.currency !== stored("currency");
+  const amountLowest = (field: GatewayFieldSpec) =>
+    currencyEdited ? null : Number(gateway.defaults[field.key] ?? 0);
   const isAmountShownValid = (field: GatewayFieldSpec) => {
     const value = current(field.key);
-    return value === "" || isAmountValid(value, Number(gateway.defaults[field.key] ?? 0));
+    return value === "" || isAmountValid(value, amountLowest(field));
   };
   // conditional fields go under their own divider, named after the field they depend on
   const dependentFields = valueFields.filter(
@@ -553,10 +557,10 @@ export function GatewaySettingsCard({
         error={
           field.kind === "amount" && !isAmountShownValid(field)
             ? t(
-                Number.isInteger(Number(fallback))
+                Number.isInteger(Number(fallback)) && !currencyEdited
                   ? "settings.gateways.amountInvalidWhole"
                   : "settings.gateways.amountInvalid",
-                { min: fallback },
+                { min: (currencyEdited ? 0.1 : Number(fallback)).toLocaleString(i18n.language) },
               )
             : undefined
         }

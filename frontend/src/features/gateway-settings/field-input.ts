@@ -14,10 +14,12 @@ export function sanitizeFieldValue(field: GatewayFieldSpec, value: string): stri
   return value.replace(/\s/g, "");
 }
 
-// whole units up to 9999, or two decimals where the default (the lowest allowed) has a fraction
-export function isAmountValid(value: string, lowest: number): boolean {
-  const pattern = Number.isInteger(lowest) ? /^\d{1,4}$/ : /^\d{1,4}(\.\d{1,2})?$/;
-  return pattern.test(value) && Number(value) >= lowest;
+// whole units up to 9999 ("100.00" is whole too), or two decimals where the default (the lowest
+// allowed) has a fraction; `lowest` null: the currency is being changed, the server decides
+export function isAmountValid(value: string, lowest: number | null): boolean {
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(value)) return false;
+  if (lowest === null) return Number(value) > 0;
+  return (!Number.isInteger(lowest) || Number.isInteger(Number(value))) && Number(value) >= lowest;
 }
 
 export function inputModeFor(field: GatewayFieldSpec): "numeric" | "decimal" | "text" | "url" {

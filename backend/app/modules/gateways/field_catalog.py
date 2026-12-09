@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from enum import StrEnum, auto
@@ -32,6 +33,7 @@ VERIFY_IP_FIELD_KEY: Final[str] = "verify_ip"
 REQUIRE_PAID_PURCHASE_FIELD_KEY: Final[str] = "require_paid_purchase"
 _BOOLEAN_VALUES: Final[frozenset[str]] = frozenset({"true", "false"})
 _MAX_MIN_AMOUNT: Final[Decimal] = Decimal(9999)
+_AMOUNT_TEXT: Final[re.Pattern[str]] = re.compile(r"\d{1,4}(\.\d{1,2})?")
 # the lowest minimum a shop may set, by how its currency is priced
 _MIN_AMOUNT_FLOORS: Final[dict[RoundingMode, Decimal]] = {
     RoundingMode.INTEGER: Decimal(1),
@@ -264,8 +266,10 @@ def validate_min_amount(raw: str, rounding_mode: RoundingMode) -> None:
     low = _MIN_AMOUNT_FLOORS[rounding_mode]
     # checkout would round a finer one up: the dashboard must show what is charged
     step = Decimal(1) if rounding_mode is RoundingMode.INTEGER else ONE_CENT
+    # plain digits only, as the dashboard sends them: no "1e2", "NaN" or signs
+    text = raw.strip()
     try:
-        amount = Decimal(raw.strip())
+        amount = Decimal(text) if _AMOUNT_TEXT.fullmatch(text) else Decimal("NaN")
     except InvalidOperation:
         amount = Decimal("NaN")
     if not (amount.is_finite() and low <= amount <= _MAX_MIN_AMOUNT and amount % step == 0):
