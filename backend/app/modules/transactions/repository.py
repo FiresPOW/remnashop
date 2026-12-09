@@ -820,6 +820,31 @@ class TransactionRepository:
             or 0
         )
 
+    async def count_paid_plan_discounts(
+        self, user_id: int, since_by_plan: dict[int, Optional[datetime]]
+    ) -> dict[int, int]:
+        if not since_by_plan:
+            return {}
+        per_plan = [
+            Transaction.plan_id == plan_id
+            if since is None
+            else and_(Transaction.plan_id == plan_id, Transaction.created_at >= since)
+            for plan_id, since in since_by_plan.items()
+        ]
+        stmt = (
+            select(Transaction.plan_id, func.count())
+            .where(
+                Transaction.user_id == user_id,
+                Transaction.status == TransactionStatus.PAID,
+                Transaction.plan_discount_percent > 0,
+                _NOT_TEST,
+                or_(*per_plan),
+            )
+            .group_by(Transaction.plan_id)
+        )
+        rows = (await self.session.execute(stmt)).tuples().all()
+        return {plan_id: count for plan_id, count in rows if plan_id is not None}
+
     async def list_paid_periods(self, user_ids: list[int]) -> list[tuple[int, datetime, int]]:
         periods: list[tuple[int, datetime, int]] = []
         stmt = (
