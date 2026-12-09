@@ -1538,7 +1538,7 @@ async def _plan_with_subscription(
             status=SubscriptionStatus.ACTIVE,
             traffic_limit=0,
             device_limit=0,
-            expire_at=datetime_now(),
+            expire_at=datetime_now() + timedelta(days=30),
             url="https://example.test/sub",
             plan_snapshot=make_plan_snapshot(plan_id=plan.id),
         )
