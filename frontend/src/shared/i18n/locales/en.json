@@ -3962,7 +3962,7 @@
       "endsPlaceholder": "No end date",
       "limitLabel": "Discounted purchases per customer",
       "limitPlaceholder": "Unlimited",
-      "limitHint": "Paid purchases of this plan since the discount started, refunds don’t count",
+      "limitHint": "Paid purchases of this plan since the start date, or ever without one; refunds don’t count",
       "stackingHint": "Applies to every duration of the plan. A user’s own discount comes off after it: 1000 − 20% = 800, then 800 − 10% = 720.",
       "saved": "Discount saved.",
       "error": "Failed to save the discount.",
