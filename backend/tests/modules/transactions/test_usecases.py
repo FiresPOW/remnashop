@@ -1039,7 +1039,7 @@ async def test_a_bot_checkout_returns_the_customer_to_the_bot(
 def _stars_checkout(plan: PlanDto) -> CreateCheckoutDto:
     return CreateCheckoutDto(
         channel=PurchaseChannel.CABINET,
-        in_telegram=False,
+        in_telegram=True,
         plan_id=plan.id,
         duration_days=30,
         currency=Currency.XTR,

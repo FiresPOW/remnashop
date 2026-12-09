@@ -1832,6 +1832,7 @@
         "telegramHint": "The bot and the cabinet opened as a Mini App.",
         "cabinet": "Web cabinet",
         "cabinetHint": "The cabinet opened in a browser.",
+        "cabinetStarsHint": "Stars are paid only in Telegram.",
         "warning": "Telegram allows only Stars for digital goods in bots and Mini Apps and may block a bot that takes other payments.",
         "sharedShopWarning": "Both channels pay into one shop. YooKassa’s security team may block a shop that takes payments from several platforms: turn on a separate shop for the web cabinet or payment through paygate."
       },
@@ -5048,6 +5049,7 @@
     "EVENT_LOG_ENTRY_NOT_FOUND": "Event log entry not found.",
     "FLUENT_SYNTAX_INVALID": "The text has a Fluent syntax error.",
     "FREE_DURATION_NOT_RENEWABLE": "A free duration can’t be renewed.",
+    "GATEWAY_CABINET_UNSUPPORTED": "This gateway can’t be offered in the web cabinet.",
     "GATEWAY_CURRENCY_INVALID": "This gateway doesn’t support the selected currency.",
     "GATEWAY_CURRENCY_UNSUPPORTED": "This gateway doesn’t accept this currency.",
     "GATEWAY_EMAIL_REQUIRED": "This gateway requires an email.",

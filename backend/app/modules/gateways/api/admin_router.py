@@ -157,7 +157,7 @@ async def update_gateway_settings(
     return GatewayResponse.model_validate(gateway, from_attributes=True)
 
 
-@router.patch("/{gateway_type}", response_model=GatewayResponse)
+@router.patch("/{gateway_type}", response_model=GatewayResponse, responses=error_responses(400))
 @inject
 async def update_gateway(
     gateway_type: PaymentGatewayType,
