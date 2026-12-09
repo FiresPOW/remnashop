@@ -961,6 +961,10 @@ export interface components {
             channel_required: boolean;
             /** Channel Url */
             channel_url: string | null;
+            /** Revoke Trial On Bot Block */
+            revoke_trial_on_bot_block: boolean;
+            /** Revoke Trial On Channel Leave */
+            revoke_trial_on_channel_leave: boolean;
             /** Trial Channel Guard */
             trial_channel_guard: boolean;
         };
@@ -6502,6 +6506,10 @@ export interface components {
             channel_required?: boolean;
             /** Channel Url */
             channel_url?: string | null;
+            /** Revoke Trial On Bot Block */
+            revoke_trial_on_bot_block?: boolean | null;
+            /** Revoke Trial On Channel Leave */
+            revoke_trial_on_channel_leave?: boolean | null;
             /**
              * Trial Channel Guard
              * @default false

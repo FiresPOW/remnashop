@@ -16,6 +16,7 @@ import { Section, SectionFields, SectionRows } from "@shared/ui/glass/Section";
 import { Switch } from "@shared/ui/glass/Switch";
 import { SaveFooter } from "@shared/ui/SaveFooter";
 import { Spinner } from "@shared/ui/Spinner";
+import { SegmentedPills } from "@shared/ui/SegmentedPills";
 
 const CHANNEL_ID_PATTERN = /^-?\d+$/;
 
@@ -47,6 +48,8 @@ export function BotRequirementsForm() {
   const [channelId, setChannelId] = useState("");
   const [channelUrl, setChannelUrl] = useState("");
   const [trialChannelGuard, setTrialChannelGuard] = useState(false);
+  const [revokeOnLeave, setRevokeOnLeave] = useState(false);
+  const [revokeOnBlock, setRevokeOnBlock] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const id = useId();
 
@@ -56,6 +59,8 @@ export function BotRequirementsForm() {
     setChannelId(state.data.channel_id === null ? "" : String(state.data.channel_id));
     setChannelUrl(state.data.channel_url ?? "");
     setTrialChannelGuard(state.data.trial_channel_guard);
+    setRevokeOnLeave(state.data.revoke_trial_on_channel_leave);
+    setRevokeOnBlock(state.data.revoke_trial_on_bot_block);
   }, [state]);
 
   const validation = useFieldValidation<"channelId" | "channelUrl">();
@@ -91,6 +96,8 @@ export function BotRequirementsForm() {
         channel_id: parsedChannelId,
         channel_url: blankToNull(normalizedUrl),
         trial_channel_guard: trialChannelGuard,
+        revoke_trial_on_channel_leave: revokeOnLeave,
+        revoke_trial_on_bot_block: revokeOnBlock,
       });
       setData(requirements);
       validation.reset();
@@ -113,7 +120,9 @@ export function BotRequirementsForm() {
     (channelRequired !== saved.channel_required ||
       channelId !== (saved.channel_id === null ? "" : String(saved.channel_id)) ||
       channelUrl !== (saved.channel_url ?? "") ||
-      trialChannelGuard !== saved.trial_channel_guard);
+      trialChannelGuard !== saved.trial_channel_guard ||
+      revokeOnLeave !== saved.revoke_trial_on_channel_leave ||
+      revokeOnBlock !== saved.revoke_trial_on_bot_block);
 
   return (
     <form onSubmit={(event) => void handleSubmit(event)}>
@@ -142,9 +151,31 @@ export function BotRequirementsForm() {
               <Row
                 icon={Gift}
                 label={t("settings.botRequirements.trialChannelGuard")}
-                description={t("settings.botRequirements.trialChannelGuardHint")}
+                description={t("settings.botRequirements.trialChannelGuardEnabledHint")}
               >
                 <Switch checked={trialChannelGuard} onChange={setTrialChannelGuard} disabled={!channelRequired} />
+              </Row>
+              <Row
+                icon={Gift}
+                label={t("settings.botRequirements.trialLeaveAction")}
+                description={t(revokeOnLeave ? "settings.botRequirements.trialRevokeHint" : "settings.botRequirements.trialChannelGuardHint")}
+              >
+                <SegmentedPills
+                  value={revokeOnLeave ? "revoke" : "pause"}
+                  onChange={(value) => setRevokeOnLeave(value === "revoke")}
+                  options={[
+                    { value: "pause", label: t("settings.botRequirements.trialPause") },
+                    { value: "revoke", label: t("settings.botRequirements.trialRevoke") },
+                  ]}
+                  disabled={!canManage || !channelRequired || !trialChannelGuard}
+                />
+              </Row>
+              <Row
+                icon={Gift}
+                label={t("settings.botRequirements.trialBlockRevoke")}
+                description={t("settings.botRequirements.trialBlockRevokeHint")}
+              >
+                <Switch checked={revokeOnBlock} onChange={setRevokeOnBlock} />
               </Row>
             </SectionRows>
             <SectionFields divided>

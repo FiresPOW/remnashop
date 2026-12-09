@@ -1,4 +1,4 @@
-from typing import Optional
+from typing import Literal, Optional
 
 from loguru import logger
 from remnapy import RemnawaveSDK
@@ -10,11 +10,11 @@ from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.dto import ChannelMembershipDto, SubscriptionDto
-from app.modules.subscriptions.eligibility import lock_live_subscription
 from app.modules.subscriptions.events import SubscriptionEditedEvent
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.panel import drop_connections
 from app.modules.subscriptions.repository import SubscriptionRepository
+from app.modules.subscriptions.trial_revocation import TrialRevocationService
 from app.modules.users import UserDto, UserRepository
 
 
@@ -30,10 +30,9 @@ def _affected(subscription: SubscriptionDto, joined: bool) -> bool:
     return subscription.status is SubscriptionStatus.ACTIVE
 
 
-class ApplyChannelMembershipUseCase(UseCase[ChannelMembershipDto, Optional[UserDto]]):
-    """Pauses a customer's trials when they leave the required channel and
-    resumes them on return. Returns the customer when anything changed."""
-
+class ApplyChannelMembershipUseCase(
+    UseCase[ChannelMembershipDto, Optional[tuple[UserDto, Literal["paused", "resumed", "revoked"]]]]
+):
     required_permission = None
 
     def __init__(
@@ -45,6 +44,7 @@ class ApplyChannelMembershipUseCase(UseCase[ChannelMembershipDto, Optional[UserD
         lifecycle_service: SubscriptionLifecycleService,
         event_publisher: EventPublisher,
         uow: UnitOfWork,
+        trial_revocation: TrialRevocationService,
     ) -> None:
         self._subscription_repository = subscription_repository
         self._user_repository = user_repository
@@ -53,8 +53,11 @@ class ApplyChannelMembershipUseCase(UseCase[ChannelMembershipDto, Optional[UserD
         self._lifecycle_service = lifecycle_service
         self._event_publisher = event_publisher
         self._uow = uow
+        self._trial_revocation = trial_revocation
 
-    async def _execute(self, actor: Actor, data: ChannelMembershipDto) -> Optional[UserDto]:
+    async def _execute(
+        self, actor: Actor, data: ChannelMembershipDto
+    ) -> Optional[tuple[UserDto, Literal["paused", "resumed", "revoked"]]]:
         async with self._uow:
             requirements = await self._settings_repository.get_bot_requirements()
             if not (
@@ -66,18 +69,27 @@ class ApplyChannelMembershipUseCase(UseCase[ChannelMembershipDto, Optional[UserD
             user = await self._user_repository.find_by_telegram_id(data.telegram_id)
             if user is None:
                 return None
-            owned = await self._subscription_repository.get_active_by_user(user.id)
+            revoke = requirements.revoke_trial_on_channel_leave and not data.joined
+            owned = (
+                [] if revoke else await self._subscription_repository.get_active_by_user(user.id)
+            )
+
+        if revoke:
+            return (user, "revoked") if await self._trial_revocation.revoke(actor, user) else None
 
         targets = [s for s in owned if _affected(s, data.joined)]
         users = self._remnawave_sdk.users
-        for subscription in targets:
-            if data.joined:
-                panel_status = (await users.enable_user(subscription.remnawave_user_id)).status
-            else:
-                panel_status = (await users.disable_user(subscription.remnawave_user_id)).status
-                await drop_connections(self._remnawave_sdk, subscription.remnawave_user_id)
+        changed = 0
+        for listed in targets:
             async with self._uow:
-                await lock_live_subscription(self._subscription_repository, subscription.id)
+                subscription = await self._subscription_repository.get_by_id_for_update(listed.id)
+                if subscription.user_id != user.id or not _affected(subscription, data.joined):
+                    continue
+                if data.joined:
+                    panel_status = (await users.enable_user(subscription.remnawave_user_id)).status
+                else:
+                    panel_status = (await users.disable_user(subscription.remnawave_user_id)).status
+                    await drop_connections(self._remnawave_sdk, subscription.remnawave_user_id)
                 await self._lifecycle_service.sync_status(
                     subscription.id, SubscriptionStatus(panel_status)
                 )
@@ -92,11 +104,10 @@ class ApplyChannelMembershipUseCase(UseCase[ChannelMembershipDto, Optional[UserD
                         subscription_id=subscription.id,
                     )
                 )
+                changed += 1
 
-        if not targets:
+        if not changed:
             return None
         verb = "Resumed" if data.joined else "Paused"
-        logger.info(
-            f"{actor.log} {verb} {len(targets)} trial(s) of {user.log} on channel membership"
-        )
-        return user
+        logger.info(f"{actor.log} {verb} {changed} trial(s) of {user.log} on channel membership")
+        return user, "resumed" if data.joined else "paused"

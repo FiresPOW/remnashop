@@ -83,6 +83,7 @@ from app.modules.subscriptions.usecases import (
     PurchaseSubscriptionUseCase,
     ReissueSubscriptionUseCase,
     RenameDeviceUseCase,
+    RevokeBlockedTrialUseCase,
 )
 
 __all__ = [
@@ -133,6 +134,7 @@ __all__ = [
     "ReissueSubscriptionUseCase",
     "RenameDeviceDto",
     "RenameDeviceUseCase",
+    "RevokeBlockedTrialUseCase",
     "RollbackPreviewDto",
     "SubscriptionAddOnGrantedEvent",
     "SubscriptionChangedEvent",

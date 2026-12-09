@@ -128,13 +128,21 @@ async def _on_membership(
     telegram_id = update.new_chat_member.user.id
     # the gate must not trust a cached "member" after a leave
     await redis.delete(channel_member_key(update.chat.id, telegram_id))
-    user = await apply_channel_membership.system(
+    result = await apply_channel_membership.system(
         ChannelMembershipDto(telegram_id=telegram_id, chat_id=update.chat.id, joined=joined)
     )
-    if user is None:
+    if result is None:
         return
+    user, action = result
     runner = get_translator(i18n, user)
-    if joined:
+    if action == "revoked":
+        await bot.send_message(
+            telegram_id,
+            plain_to_html(runner.get("ntf-requirements.trial-revoked")),
+            parse_mode=ParseMode.HTML,
+        )
+        return
+    if action == "resumed":
         await bot.send_message(
             telegram_id,
             plain_to_html(runner.get("ntf-requirements.trial-resumed")),

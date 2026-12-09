@@ -156,3 +156,23 @@ async def test_is_bot_channel_admin(
     assert await telegram_status.is_bot_channel_admin("123:abc", None, -100) is expected
     [call] = session.called("getChatMember")
     assert (call["chat_id"], call["user_id"]) == (-100, 123)
+
+
+async def test_trial_revocation_settings_are_opt_in_and_survive_old_client_writes(
+    use_case: UpdateBotRequirementsUseCase,
+    settings_repository: SettingsRepository,
+    uow: UnitOfWork,
+) -> None:
+    async with uow:
+        defaults = await settings_repository.get_bot_requirements()
+    assert not defaults.revoke_trial_on_channel_leave and not defaults.revoke_trial_on_bot_block
+    enabled = await use_case(
+        _OWNER, _requirements(revoke_trial_on_channel_leave=True, revoke_trial_on_bot_block=True)
+    )
+    assert enabled.revoke_trial_on_channel_leave and enabled.revoke_trial_on_bot_block
+    old_client = await use_case(_OWNER, _requirements())
+    assert old_client.revoke_trial_on_channel_leave and old_client.revoke_trial_on_bot_block
+    disabled = await use_case(
+        _OWNER, _requirements(revoke_trial_on_channel_leave=False, revoke_trial_on_bot_block=False)
+    )
+    assert not disabled.revoke_trial_on_channel_leave and not disabled.revoke_trial_on_bot_block
