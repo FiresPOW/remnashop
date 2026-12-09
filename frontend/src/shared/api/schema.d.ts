@@ -4174,6 +4174,8 @@ export interface components {
             discount_ends_at: string | null;
             /** Discount Percent */
             discount_percent: number;
+            /** Discount Purchase Limit */
+            discount_purchase_limit: number | null;
             /** Discount Starts At */
             discount_starts_at: string | null;
             /** Durations */
@@ -6724,6 +6726,8 @@ export interface components {
             discount_ends_at?: string | null;
             /** Discount Percent */
             discount_percent: number;
+            /** Discount Purchase Limit */
+            discount_purchase_limit?: number | null;
             /** Discount Starts At */
             discount_starts_at?: string | null;
         };
