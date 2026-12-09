@@ -115,10 +115,12 @@ async def referrals_getter(
         if stats.referral_code and me.username
         else ""
     )
-    # a friend without Telegram signs up in the cabinet
+    # a friend without Telegram signs up in the cabinet, so only with a browser sign-in
     data["cabinet_referral_url"] = (
         cabinet_referral_url(config.cabinet.url, stats.referral_code)
-        if stats.referral_code and config.cabinet.url
+        if stats.referral_code
+        and config.cabinet.url
+        and (await get_cabinet_auth_settings.system()).has_browser_sign_in
         else ""
     )
     # referral_url reaches the text through resolve_variable_kwargs
