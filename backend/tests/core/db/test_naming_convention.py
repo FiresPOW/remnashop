@@ -20,6 +20,7 @@ _CHECK_NAMES: Final[frozenset[str]] = frozenset(
         "ck_payment_method_markups_percent_range",
         "ck_plan_durations_base_price_non_negative",
         "ck_plans_discount_percent_range",
+        "ck_plans_discount_purchase_limit_positive",
         "ck_referrals_level_range",
         "ck_transactions_paid_has_paid_at",
         "ck_users_bonus_days_non_negative",

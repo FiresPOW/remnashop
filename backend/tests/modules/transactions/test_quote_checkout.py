@@ -15,6 +15,7 @@ from app.core.enums import (
     PaymentMethodKind,
     PlanAvailability,
     PlanType,
+    TransactionStatus,
 )
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, NotFoundError, ValidationError
@@ -29,6 +30,7 @@ from app.modules.plans.dto import (
     PlanDto,
     PlanSquadsDto,
     SetPlanDurationDto,
+    UpdatePlanDiscountDto,
     UpdatePlanDto,
 )
 from app.modules.plans.repository import PlanRepository
@@ -52,6 +54,7 @@ from tests.fakes.payment_texts import FixedPaymentTexts
 from tests.fakes.recurring import make_recurring_checkout
 from tests.fakes.remnawave import FakeUserStore, _user_payload
 from tests.modules.subscriptions.factories import make_change_credit_calculator, make_eligibility
+from tests.modules.transactions.test_repository import _order_dto
 from tests.modules.transactions.test_usecases import (
     _checkout_dto,
     _FakeFactory,
@@ -83,6 +86,7 @@ def pricer(
         SettingsRepository(plan_repository.session),
         make_change_credit_calculator(plan_repository.session, remnawave_sdk),
         GatewayRepository(plan_repository.session),
+        TransactionRepository(plan_repository.session),
     )
 
 
@@ -445,3 +449,37 @@ async def test_quote_with_method_includes_markup(
     assert (
         card.method_base_price - card.method_change_credit > plain.base_price - plain.change_credit
     )
+
+
+async def test_quote_drops_the_plan_discount_after_the_limit(
+    quote_use_case: QuoteCheckoutUseCase,
+    actor: UserDto,
+    plan: PlanDto,
+    plan_repository: PlanRepository,
+    transaction_repository: TransactionRepository,
+    uow: UnitOfWork,
+) -> None:
+    async with uow:
+        await plan_repository.update_discount(
+            UpdatePlanDiscountDto(
+                plan_id=plan.id,
+                discount_percent=30,
+                discount_starts_at=None,
+                discount_ends_at=None,
+                discount_purchase_limit=1,
+            )
+        )
+    assert (await quote_use_case(actor, _quote_dto(plan))).plan_discount_percent == 30
+
+    async with uow:
+        bought = await transaction_repository.create(
+            replace(
+                _order_dto(user_id=actor.id, plan_id=plan.id, idempotency_key="limit-used"),
+                plan_discount_percent=30,
+            )
+        )
+    await transaction_repository.mark_status(bought.id, TransactionStatus.PAID)
+    assert (await quote_use_case(actor, _quote_dto(plan))).plan_discount_percent == 0
+
+    await transaction_repository.mark_status(bought.id, TransactionStatus.REFUNDED)
+    assert (await quote_use_case(actor, _quote_dto(plan))).plan_discount_percent == 30

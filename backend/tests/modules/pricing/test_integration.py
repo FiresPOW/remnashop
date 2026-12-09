@@ -112,6 +112,7 @@ async def _rub_catalog_price(
         PricingRepository(plan_repository.session),
         make_eligibility(plan_repository.session),
         uow,
+        TransactionRepository(plan_repository.session),
     )
     plans = (await list_active_plans(OWNER)).plans
     catalog_plan = next(p for p in plans if p.id == plan.id)
@@ -168,6 +169,7 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
             SettingsRepository(plan_repository.session),
             make_change_credit_calculator(plan_repository.session, remnawave_sdk),
             gateway_repository,
+            TransactionRepository(plan_repository.session),
         ),
         user_repository,
         gateway_repository,

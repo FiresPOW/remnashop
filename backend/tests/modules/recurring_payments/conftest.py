@@ -261,6 +261,7 @@ async def case(
                 settings_repository,
                 make_change_credit_calculator(session, remnawave_sdk),
                 GatewayRepository(session),
+                TransactionRepository(session),
             ),
             uow,
         )

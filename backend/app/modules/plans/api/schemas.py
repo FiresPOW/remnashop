@@ -107,6 +107,7 @@ class PlanResponse(ResponseModel):
     discount_percent: int
     discount_starts_at: Optional[datetime] = None
     discount_ends_at: Optional[datetime] = None
+    discount_purchase_limit: Optional[int] = None
     durations: list[PlanDurationResponse]
     translations: list[PlanTranslationResponse]
 
@@ -203,6 +204,7 @@ class UpdatePlanDiscountRequest(BaseModel):
     discount_percent: int = Field(ge=0, le=100)
     discount_starts_at: Optional[datetime] = None
     discount_ends_at: Optional[datetime] = None
+    discount_purchase_limit: Optional[int] = Field(default=None, ge=1)
 
 
 class ReorderPlansRequest(BaseModel):
