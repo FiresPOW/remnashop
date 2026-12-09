@@ -3190,7 +3190,7 @@
     },
     "delete": {
       "title": "Delete advertising link?",
-      "confirm": "Permanently delete “{{name}}”? This cannot be undone.",
+      "confirm": "Permanently delete “{{name}}”? Its statistics will be lost; users who came through it stay. This cannot be undone.",
       "error": "Failed to delete the advertising link."
     },
     "stats": {
@@ -4909,7 +4909,7 @@
     "ADMIN_REQUIRED": "Admin access required.",
     "AD_LINK_CHANNEL_UNAVAILABLE": "This channel is not available for the link.",
     "AD_LINK_CODE_TAKEN": "A link with this code already exists.",
-    "AD_LINK_HAS_ATTRIBUTIONS": "The link already has users attributed to it — deactivate it instead of deleting.",
+    "AD_LINK_HAS_ATTRIBUTIONS": "The link already has users attributed to it — deactivate it first.",
     "AD_LINK_NOT_FOUND": "Ad link not found.",
     "AD_LINK_NO_CHANNEL": "The link must allow at least one channel.",
     "ALLOWED_LIST_EMPTY": "Add at least one allowed user.",
