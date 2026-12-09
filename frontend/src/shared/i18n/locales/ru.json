@@ -1916,6 +1916,7 @@
         "telegramHint": "Бот и кабинет, открытый как Mini App.",
         "cabinet": "Веб-кабинет",
         "cabinetHint": "Кабинет, открытый в браузере.",
+        "cabinetStarsHint": "Stars оплачиваются только в Telegram.",
         "warning": "Telegram разрешает в ботах и Mini App только Stars за цифровые товары и может заблокировать бота, принимающего другие платежи.",
         "sharedShopWarning": "Оба канала платят в один магазин. Служба безопасности ЮKassa может заблокировать магазин за приём оплат с разных площадок: включите отдельный магазин для веб-кабинета или оплату через paygate."
       },
@@ -5173,6 +5174,7 @@
     "EVENT_LOG_ENTRY_NOT_FOUND": "Запись журнала событий не найдена.",
     "FLUENT_SYNTAX_INVALID": "В тексте ошибка синтаксиса Fluent.",
     "FREE_DURATION_NOT_RENEWABLE": "Бесплатную длительность нельзя продлить.",
+    "GATEWAY_CABINET_UNSUPPORTED": "Этот шлюз нельзя предлагать в веб-кабинете.",
     "GATEWAY_CURRENCY_INVALID": "Шлюз не поддерживает выбранную валюту.",
     "GATEWAY_CURRENCY_UNSUPPORTED": "Шлюз не принимает эту валюту.",
     "GATEWAY_EMAIL_REQUIRED": "Для этого шлюза нужен email.",
