@@ -538,7 +538,11 @@ async def test_catalog_carries_the_running_promotion(
     ends_at = datetime_now() + timedelta(days=3)
     await plan_repository.update_discount(
         UpdatePlanDiscountDto(
-            plan_id=plan_id, discount_percent=20, discount_starts_at=None, discount_ends_at=ends_at
+            plan_id=plan_id,
+            discount_percent=20,
+            discount_starts_at=None,
+            discount_ends_at=ends_at,
+            discount_purchase_limit=None,
         )
     )
     rates = await PricingRepository(plan_repository.session).get_rate_table()
@@ -564,6 +568,7 @@ async def test_catalog_drops_an_ended_promotion(
             discount_percent=20,
             discount_starts_at=None,
             discount_ends_at=datetime_now() - timedelta(minutes=1),
+            discount_purchase_limit=None,
         )
     )
 

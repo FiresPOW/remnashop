@@ -13614,6 +13614,17 @@
             "title": "Discount Percent",
             "type": "integer"
           },
+          "discount_purchase_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Purchase Limit"
+          },
           "discount_starts_at": {
             "anyOf": [
               {
@@ -13755,6 +13766,7 @@
           "discount_percent",
           "discount_starts_at",
           "discount_ends_at",
+          "discount_purchase_limit",
           "durations",
           "translations"
         ],
@@ -22592,6 +22604,18 @@
             "minimum": 0.0,
             "title": "Discount Percent",
             "type": "integer"
+          },
+          "discount_purchase_limit": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Purchase Limit"
           },
           "discount_starts_at": {
             "anyOf": [

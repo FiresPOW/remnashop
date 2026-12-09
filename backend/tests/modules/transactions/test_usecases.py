@@ -576,6 +576,7 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
                     discount_percent=100,
                     discount_starts_at=None,
                     discount_ends_at=None,
+                    discount_purchase_limit=None,
                 )
             )
             await plans.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
