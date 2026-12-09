@@ -240,6 +240,11 @@ class SubscriptionDto(BaseDto, TimestampMixin):
 
     @property
     def customer_status(self) -> SubscriptionStatus:
+        """The status as the customer sees it: what the bot and the cabinet show, and checks
+        made on their behalf (connect button, rewards, promocodes, notifications). `status` is
+        the row as last synced from the panel, for panel sync, lifecycle transitions, locks and
+        admin views. A date computed from the term uses `expire_at` (`max(expire_at, now)`),
+        whatever the status."""
         # to the customer it is an expired subscription to renew, not an admin's switch-off
         if self.disabled_by_expiry:
             return SubscriptionStatus.EXPIRED
