@@ -166,7 +166,8 @@ class NewPurchase:
                     trial.remnawave_user_id
                 )
                 if (
-                    current.status is not SubscriptionStatus.DELETED
+                    current.user_id != data.user_id
+                    or current.status is not SubscriptionStatus.DELETED
                     or owner is None
                     or owner.status is not SubscriptionStatus.DELETED
                 ):

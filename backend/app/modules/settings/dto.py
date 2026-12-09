@@ -548,7 +548,7 @@ class BotRequirementsDto(BaseDto, TimestampMixin):
 
 @dataclass(frozen=True, kw_only=True)
 class UpdateBotRequirementsDto:
-    # full replace: None clears a field
+    # Legacy fields are a full replace; omitted revocation flags keep their values.
     channel_required: bool
     channel_id: Optional[int]
     channel_url: Optional[str]

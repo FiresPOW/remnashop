@@ -133,16 +133,15 @@ async def _on_membership(
     )
     if result is None:
         return
-    user, action = result
-    runner = get_translator(i18n, user)
-    if action == "revoked":
+    runner = get_translator(i18n, result.user)
+    if result.action == "revoked":
         await bot.send_message(
             telegram_id,
             plain_to_html(runner.get("ntf-requirements.trial-revoked")),
             parse_mode=ParseMode.HTML,
         )
         return
-    if action == "resumed":
+    if result.action == "resumed":
         await bot.send_message(
             telegram_id,
             plain_to_html(runner.get("ntf-requirements.trial-resumed")),

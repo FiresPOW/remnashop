@@ -1636,7 +1636,7 @@ async def test_channel_revoke_is_permanent_and_idempotent(
     leave = ChannelMembershipDto(telegram_id=9711, chat_id=-100, joined=False)
     assert await use_case.system(replace(leave, chat_id=-200)) is None
     result = await use_case.system(leave)
-    assert result is not None and result[1] == "revoked"
+    assert result is not None and result.action == "revoked" and result.user.id == trial.user_id
     assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.DELETED
     assert trial.remnawave_user_id not in remnawave_store
     assert await use_case.system(leave) is None
@@ -1799,3 +1799,51 @@ async def test_trial_revoke_can_retry_a_failed_panel_delete(
     assert await service.revoke(OWNER, user)
     assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.DELETED
     assert trial.remnawave_user_id not in remnawave_store
+
+
+@pytest.mark.parametrize("block_first", [False, True])
+async def test_trial_revocation_events_share_terminal_state(
+    grant_use_case: GrantSubscriptionUseCase,
+    user_repository: UserRepository,
+    plan_repository: PlanRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher: EventPublisher,
+    session: AsyncSession,
+    uow: UnitOfWork,
+    block_first: bool,
+) -> None:
+    trial = await _channel_guarded_trial(
+        grant_use_case, user_repository, plan_repository, session, uow, 9715
+    )
+    settings = SettingsRepository(session)
+    async with uow:
+        await settings.update_bot_requirements(
+            UpdateBotRequirementsDto(
+                channel_required=True,
+                channel_id=-100,
+                channel_url="https://t.me/x",
+                trial_channel_guard=True,
+                revoke_trial_on_channel_leave=True,
+                revoke_trial_on_bot_block=True,
+            )
+        )
+    leave = ChannelMembershipDto(telegram_id=9715, chat_id=-100, joined=False)
+    channel = _membership_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)
+    block = RevokeBlockedTrialUseCase(
+        settings,
+        user_repository,
+        _trial_revocation(subscription_repository, remnawave_sdk, event_publisher, uow),
+        uow,
+    )
+    if block_first:
+        await block.system(9715)
+        assert await channel.system(leave) is None
+    else:
+        assert await channel.system(leave) is not None
+        await block.system(9715)
+    assert await channel.system(replace(leave, joined=True)) is None
+    assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.DELETED
+    assert trial.remnawave_user_id not in remnawave_store
+    assert (await _event_types(session)).count("SubscriptionEditedEvent") == 1
