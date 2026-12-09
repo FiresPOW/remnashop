@@ -59,6 +59,7 @@ from app.modules.subscriptions.ports import (
     OpenOrderCounter,
     OrderFailer,
     PaidOrderHold,
+    PlanDiscountUsage,
     RecurringPaymentCloser,
     ReferrerLookup,
 )
@@ -117,6 +118,7 @@ __all__ = [
     "PanelSyncDirection",
     "PanelTrafficUsage",
     "PlanCatalogDto",
+    "PlanDiscountUsage",
     "PlanSnapshot",
     "PlanSnapshotResponse",
     "PurchaseEligibility",

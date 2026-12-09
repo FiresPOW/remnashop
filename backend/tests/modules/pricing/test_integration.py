@@ -112,6 +112,7 @@ async def _rub_catalog_price(
         PricingRepository(plan_repository.session),
         make_eligibility(plan_repository.session),
         uow,
+        TransactionRepository(plan_repository.session),
     )
     plans = (await list_active_plans(OWNER)).plans
     catalog_plan = next(p for p in plans if p.id == plan.id)

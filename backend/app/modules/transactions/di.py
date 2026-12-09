@@ -5,7 +5,12 @@ import httpx
 from dishka import Provider, Scope, alias, provide, provide_all
 
 from app.modules.plans import AnchorAmountRescaler
-from app.modules.subscriptions import OpenOrderCounter, OrderFailer, PaidOrderHold
+from app.modules.subscriptions import (
+    OpenOrderCounter,
+    OrderFailer,
+    PaidOrderHold,
+    PlanDiscountUsage,
+)
 from app.modules.transactions.checkout_pricing import CheckoutPricer
 from app.modules.transactions.dispatch import ConfirmStarsPaymentDispatch
 from app.modules.transactions.gateways.base import HTTP_TIMEOUT_S, PaymentHttpClient
@@ -59,6 +64,7 @@ class TransactionsProvider(Provider):
     paid_order_holder = provide(PaidOrderHolder)
     paid_order_hold = alias(source=PaidOrderHolder, provides=PaidOrderHold)
     open_order_counter = alias(source=TransactionRepository, provides=OpenOrderCounter)
+    plan_discount_usage = alias(source=TransactionRepository, provides=PlanDiscountUsage)
     use_cases = provide_all(
         CreateCheckoutUseCase,
         QuoteCheckoutUseCase,
