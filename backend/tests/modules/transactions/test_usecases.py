@@ -200,6 +200,7 @@ def create_checkout_use_case(
             SettingsRepository(plan_repository.session),
             make_change_credit_calculator(plan_repository.session, remnawave_sdk),
             gateway_repository,
+            TransactionRepository(plan_repository.session),
         ),
         user_repository,
         gateway_repository,
@@ -486,6 +487,7 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
                     session, RemnawaveSDK(client=httpx.AsyncClient(base_url="http://unused"))
                 ),
                 GatewayRepository(session),
+                TransactionRepository(session),
             ),
             UserRepository(session),
             GatewayRepository(session),

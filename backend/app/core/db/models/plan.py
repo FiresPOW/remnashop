@@ -57,5 +57,5 @@ class Plan(BaseSql, TimestampMixin):
     discount_percent: Mapped[int] = mapped_column(default=0, server_default="0")
     discount_starts_at: Mapped[Optional[datetime]]
     discount_ends_at: Mapped[Optional[datetime]]
-    # paid discounted purchases of this plan per customer since the discount started; NULL is unlimited
+    # paid discounted purchases per customer since the discount started; NULL is unlimited
     discount_purchase_limit: Mapped[Optional[int]]
