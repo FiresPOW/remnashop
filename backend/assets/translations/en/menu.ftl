@@ -504,6 +504,7 @@ ntf-recurring =
 msg-purchase-pay = Your order is ready. Tap the button below to pay.
 msg-purchase-link-choice = You already have a { $plan_name } subscription. Renew it or buy another one?
 msg-purchase-new-choice = You already have a paid subscription. Are you sure you want to buy another one instead of renewing it?
+msg-purchase-renew-choice = You already have a paid subscription { $plan_name }. Renew it or buy another one?
 
 btn-purchase =
     .duration = { $period } — { $is_free ->
@@ -537,6 +538,10 @@ btn-purchase =
     .confirm-new-icon = ✅
     .cancel-new = Cancel
     .cancel-new-icon = ❌
+    .renew-instead = Renew
+    .renew-instead-icon = 🔄
+    .buy-another = Buy another one
+    .buy-another-icon = 💸
 
 msg-payment-result-success =
     <b>✅ Payment successful!</b>
