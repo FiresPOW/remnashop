@@ -47,15 +47,18 @@ from app.telegram.routers.purchase.handlers import (
     ORDER_ID_KEY,
     PAYMENT_URL_KEY,
     RENEW_INSTEAD_KEY,
+    RENEW_TARGET_KEY,
     checkout_data,
     checkout_error_key,
     on_confirm,
+    on_duration_back,
     on_email_input,
     on_method_selected,
     on_purchase_change,
     on_purchase_new,
     on_purchase_renew,
     on_purchase_start,
+    on_renew_instead,
     plans_for,
     price_in,
     select_duration,
@@ -304,7 +307,13 @@ def _owned(
     unlimited: bool = False,
     status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
 ) -> MagicMock:
-    return MagicMock(id=id, is_trial=trial, is_unlimited=unlimited, customer_status=status)
+    return MagicMock(
+        id=id,
+        is_trial=trial,
+        is_unlimited=unlimited,
+        customer_status=status,
+        plan_snapshot=MagicMock(plan_id=10),
+    )
 
 
 async def _start_new(owned: list, closed: frozenset[int] = frozenset()) -> AsyncMock:
@@ -336,6 +345,7 @@ async def test_new_purchase_with_a_running_paid_subscription_offers_its_renewal(
     manager = await _start_new([_owned(1, trial=True), _owned(2, status=status)])
 
     assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    assert manager.dialog_data[RENEW_TARGET_KEY] == {"id": 2, "plan_id": 10}
     manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
 
 
@@ -343,7 +353,46 @@ async def test_new_purchase_offers_only_subscriptions_a_renewal_would_accept() -
     manager = await _start_new([_owned(1), _owned(2)], closed=frozenset({1}))
 
     assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    assert manager.dialog_data[RENEW_TARGET_KEY] == {"id": 2, "plan_id": 10}
     manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+
+
+async def test_new_purchase_with_several_renewable_subscriptions_names_none() -> None:
+    manager = await _start_new([_owned(1), _owned(2)])
+
+    assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    assert manager.dialog_data[RENEW_TARGET_KEY] is None
+    manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+
+
+async def test_renew_instead_opens_the_renewal_of_the_only_subscription() -> None:
+    manager = _manager(
+        dialog_data={"purchase_type": "NEW", RENEW_TARGET_KEY: {"id": 2, "plan_id": 10}}
+    )
+
+    await on_renew_instead(MagicMock(), MagicMock(), manager)
+
+    assert manager.dialog_data["purchase_type"] == "RENEW"
+    assert manager.dialog_data[SELECTED_SUBSCRIPTION_KEY] == 2
+    assert manager.dialog_data["plan_id"] == 10
+    manager.switch_to.assert_awaited_once_with(Purchase.DURATION)
+
+
+async def test_back_from_that_renewal_returns_to_the_choice_as_a_new_purchase() -> None:
+    manager = _manager(
+        dialog_data={
+            "purchase_type": "RENEW",
+            SELECTED_SUBSCRIPTION_KEY: 2,
+            RENEW_TARGET_KEY: {"id": 2, "plan_id": 10},
+        }
+    )
+
+    await on_duration_back(MagicMock(), MagicMock(), manager)
+
+    assert manager.dialog_data["purchase_type"] == "NEW"
+    assert SELECTED_SUBSCRIPTION_KEY not in manager.dialog_data
+    manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+    manager.done.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -737,6 +786,8 @@ def test_purchase_texts_exist_in_each_locale(locale: str) -> None:
         "method",
         "link-renew",
         "link-new",
+        "renew-instead",
+        "buy-another",
     } <= messages["btn-purchase"]
     assert {
         "msg-purchase-plan",
@@ -746,6 +797,7 @@ def test_purchase_texts_exist_in_each_locale(locale: str) -> None:
         "msg-purchase-confirm",
         "msg-purchase-pay",
         "msg-purchase-link-choice",
+        "msg-purchase-renew-choice",
     } <= messages.keys()
 
 
