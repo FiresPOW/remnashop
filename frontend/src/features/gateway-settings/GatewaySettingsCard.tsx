@@ -1,6 +1,6 @@
 import type { ParseKeys } from "i18next";
 import { BookOpen, SlidersHorizontal } from "lucide-react";
-import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -141,7 +141,7 @@ export function GatewaySettingsCard({
     (field) =>
       field.kind !== "boolean" && field.kind !== "amount" && field.group === null && field.hidden_when === null,
   );
-  // amounts in the gateway's currency follow its own fields
+  // amounts in the gateway's currency: with the typed-in fields, after the currency one
   const amountFields = fields.filter((field) => field.kind === "amount");
   // a currency changed in this form isn't saved yet: its rules are only known to the server
   const currencyEdited = values.currency !== undefined && values.currency !== stored("currency");
@@ -159,6 +159,10 @@ export function GatewaySettingsCard({
   // the address the shop calls sits above the one the provider calls back
   const addressFields = ungroupedFields.filter((field) => field.kind === "url");
   const otherUngroupedFields = ungroupedFields.filter((field) => field.kind !== "url");
+  // the minimum goes right under the last typed-in field, before the pickers
+  const lastTextFieldIndex = otherUngroupedFields.findLastIndex(
+    (field) => field.kind !== "choice" && field.kind !== "ordered_choices",
+  );
   const isGroupOn = (key: string) => current(key) === "true";
   // a group: its switch, then the fields it shows while on
   const groups = fields
@@ -672,13 +676,17 @@ export function GatewaySettingsCard({
               <CopyInput id={`gateway-${gateway.type}-webhook`} value={webhookUrl} />
             </Field>
           )}
-          {otherUngroupedFields.map((field) =>
-            field.kind === "choice"
-              ? renderChoiceField(field)
-              : field.kind === "ordered_choices"
-                ? renderOrderedField(field)
-                : renderValueField(field),
-          )}
+          {otherUngroupedFields.map((field, index) => (
+            <Fragment key={field.key}>
+              {field.kind === "choice"
+                ? renderChoiceField(field)
+                : field.kind === "ordered_choices"
+                  ? renderOrderedField(field)
+                  : renderValueField(field)}
+              {index === lastTextFieldIndex && amountFields.map(renderValueField)}
+            </Fragment>
+          ))}
+          {lastTextFieldIndex === -1 && amountFields.map(renderValueField)}
           {dependsOn !== undefined && (
             <LabeledDivider>{t(`settings.gateways.dependentGroups.${dependsOn}` as ParseKeys)}</LabeledDivider>
           )}
@@ -691,7 +699,6 @@ export function GatewaySettingsCard({
               </Collapse>
             </div>
           ))}
-          {amountFields.map(renderValueField)}
           {markups !== null && (
             <MarkupFields
               gatewayType={gateway.type}
