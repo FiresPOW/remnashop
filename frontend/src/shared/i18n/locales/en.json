@@ -2095,6 +2095,7 @@
       "title": "Cabinet sign-in",
       "description": "Manage web cabinet sign-in methods for customers",
       "restrictDomains": "Only allowed email domains",
+      "noDomainsWarning": "The list is empty: new customers can’t sign in by email. Add domains or turn this off.",
       "requireEmail": "Require an email after Telegram sign-in",
       "requireEmailHint": "Customers without an email can’t use the cabinet until they confirm one.",
       "allowedDomains": "Allowed domains",
