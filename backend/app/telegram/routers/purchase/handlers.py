@@ -427,6 +427,7 @@ async def select_duration(
                 "name_key": _method_name_key(m, split),
                 "currency": m.currency.value,
                 "markup_percent": str(quotes[_method_id(m)].method_markup_percent),
+                "min_amount": quotes[_method_id(m)].min_amount_raise > 0,
                 "requires_email": m.requires_email,
                 "recurring_available": m.recurring_available,
                 "recurring_required": m.recurring_required,

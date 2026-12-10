@@ -111,6 +111,7 @@ def _quote(final: str = "199", base: str = "199", credit: str = "0") -> AsyncMoc
             method_base_price=Decimal(base),
             method_change_credit=Decimal(credit),
             method_markup_percent=Decimal(0),
+            min_amount_raise=Decimal(0),
         )
     )
 
@@ -949,6 +950,7 @@ async def test_method_buttons_carry_their_own_price() -> None:
             method_base_price=price,
             method_change_credit=Decimal(0),
             method_markup_percent=Decimal("3.5") if method is _CARD_METHOD else Decimal(0),
+            min_amount_raise=Decimal(0),
         )
 
     await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _CARD_METHOD], quote)

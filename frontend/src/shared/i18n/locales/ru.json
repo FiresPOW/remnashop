@@ -2027,7 +2027,8 @@
         "recurring_retry_minutes": "Повтор после сбоя кассы",
         "recurring_max_overdue_hours": "Окно повторов после окончания",
         "recurring_notice_lead_hours": "Уведомление до списания",
-        "recurring_consent_prechecked": "Галочка автопродления отмечена заранее"
+        "recurring_consent_prechecked": "Галочка автопродления отмечена заранее",
+        "min_amount": "Минимальная сумма платежа"
       },
       "choices": {
         "payment_methods": {
@@ -2053,7 +2054,13 @@
         "recurring_retry_minutes": "мин",
         "recurring_max_overdue_hours": "ч",
         "recurring_notice_lead_hours": "ч"
-      }
+      },
+      "fieldHints": {
+        "min_amount": "Платёж меньше этой суммы поднимается до неё. Пусто — значение по умолчанию для валюты шлюза."
+      },
+      "defaultValue": "По умолчанию: {{value}}",
+      "amountInvalid": "От {{min}} до 9999, не больше двух знаков после запятой.",
+      "amountInvalidWhole": "Целое число от {{min}} до 9999."
     },
     "webPush": {
       "title": "Push-уведомления",
@@ -4212,6 +4219,7 @@
       "planDiscount": "Скидка {{percent}}% · план",
       "markup": "Наценка +{{percent}}%",
       "methodMarkup": "Наценка способа оплаты +{{percent}}%",
+      "minAmountRaise": "Минимальный платёж: +{{amount}}",
       "customerEmail": "Почта для чека",
       "idempotencyKey": "Ключ идемпотентности",
       "createdAt": "Создана",
@@ -5386,6 +5394,7 @@
     "GATEWAY_FIELD_INVALID_CHOICE": "Выберите доступный режим оплаты.",
     "GATEWAY_RECOMMENDED_METHOD_INVALID": "Шлюз не предлагает этот способ оплаты.",
     "GATEWAY_FIELD_OUT_OF_RANGE": "Значение вне допустимого диапазона.",
+    "GATEWAY_MIN_AMOUNT_INVALID": "Минимальная сумма должна быть целой от 1 до 9999 в валюте без копеек или от 0,1 до 9999 с не больше чем двумя знаками после запятой.",
     "GATEWAY_NOTICE_AFTER_CHARGE": "Уведомление об автоплатеже должно приходить не позже списания: срок уведомления не может быть меньше срока списания.",
     "RECURRING_PAYMENT_IN_PROGRESS": "Автопродление этой подписки уже оплачивается.",
     "RECURRING_TERMS_CHANGED": "Условия автоплатежей изменились. Проверьте их и подтвердите снова.",

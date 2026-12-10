@@ -1943,7 +1943,8 @@
         "recurring_retry_minutes": "Retry after a provider error",
         "recurring_max_overdue_hours": "Stop retrying after expiry",
         "recurring_notice_lead_hours": "Notice before charge",
-        "recurring_consent_prechecked": "Auto-renewal box ticked in advance"
+        "recurring_consent_prechecked": "Auto-renewal box ticked in advance",
+        "min_amount": "Minimum payment amount"
       },
       "choices": {
         "payment_methods": {
@@ -1969,7 +1970,13 @@
         "recurring_retry_minutes": "min",
         "recurring_max_overdue_hours": "h",
         "recurring_notice_lead_hours": "h"
-      }
+      },
+      "fieldHints": {
+        "min_amount": "A smaller payment is raised to this amount. Blank: the default for the gateway’s currency."
+      },
+      "defaultValue": "Default: {{value}}",
+      "amountInvalid": "From {{min}} to 9999, at most two decimal places.",
+      "amountInvalidWhole": "A whole number from {{min}} to 9999."
     },
     "webPush": {
       "title": "Push notifications",
@@ -4102,6 +4109,7 @@
       "planDiscount": "{{percent}}% off · plan",
       "markup": "+{{percent}}% markup",
       "methodMarkup": "+{{percent}}% payment method markup",
+      "minAmountRaise": "Minimum payment: +{{amount}}",
       "customerEmail": "Receipt email",
       "idempotencyKey": "Idempotency key",
       "createdAt": "Created at",
@@ -5258,6 +5266,7 @@
     "GATEWAY_FIELD_INVALID_CHOICE": "Select an available payment mode.",
     "GATEWAY_RECOMMENDED_METHOD_INVALID": "This payment method isn’t offered by the gateway.",
     "GATEWAY_FIELD_OUT_OF_RANGE": "The value is outside the allowed range.",
+    "GATEWAY_MIN_AMOUNT_INVALID": "The minimum amount must be from 1 to 9999 and whole in a currency priced in whole units, or from 0.1 to 9999 with at most two decimals.",
     "GATEWAY_NOTICE_AFTER_CHARGE": "The auto-renewal notice must come no later than the charge: its lead can't be shorter than the charge lead.",
     "RECURRING_PAYMENT_IN_PROGRESS": "An automatic renewal payment for this subscription is already in progress.",
     "RECURRING_TERMS_CHANGED": "The auto-renewal terms changed. Review and confirm them again.",
