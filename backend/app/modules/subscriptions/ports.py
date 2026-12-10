@@ -29,3 +29,10 @@ class OpenOrderCounter(Protocol):
 
 class RecurringPaymentCloser(Protocol):
     async def close_for_plan_change(self, subscription_id: int) -> None: ...
+
+
+class PlanDiscountUsage(Protocol):
+    # paid purchases at the plan's discount per plan, each counted from its sale's start
+    async def count_paid_plan_discounts(
+        self, user_id: int, since_by_plan: dict[int, Optional[datetime]]
+    ) -> dict[int, int]: ...

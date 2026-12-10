@@ -20,8 +20,9 @@ from app.modules.api_tokens import ApiTokenRepository
 from app.modules.backups import BackupRepository
 from app.modules.broadcasts import BroadcastRepository
 from app.modules.email import read_smtp_failure
-from app.modules.event_log import EventOutboxRepository
+from app.modules.event_log import EventLogRepository, EventOutboxRepository
 from app.modules.overview.dto import AttentionDto, AttentionItemDto, AttentionKind
+from app.modules.overview.node_offline import offline_since
 from app.modules.overview.system_health import (
     GATEWAY_FAILED_SPIKE,
     GATEWAY_FAILED_WINDOW,
@@ -79,6 +80,7 @@ class GetAttentionUseCase(UseCase[None, AttentionDto]):
         settings_repository: SettingsRepository,
         broadcast_repository: BroadcastRepository,
         outbox_repository: EventOutboxRepository,
+        event_log_repository: EventLogRepository,
         api_token_repository: ApiTokenRepository,
         user_repository: UserRepository,
         plan_repository: PlanRepository,
@@ -94,6 +96,7 @@ class GetAttentionUseCase(UseCase[None, AttentionDto]):
         self._settings_repository = settings_repository
         self._broadcast_repository = broadcast_repository
         self._outbox_repository = outbox_repository
+        self._event_log_repository = event_log_repository
         self._api_token_repository = api_token_repository
         self._user_repository = user_repository
         self._plan_repository = plan_repository
@@ -149,16 +152,18 @@ class GetAttentionUseCase(UseCase[None, AttentionDto]):
             return [
                 AttentionItemDto(kind=AttentionKind.PANEL_UNAVAILABLE, severity="critical", count=1)
             ]
+        offline = [n.name for n in nodes if not n.is_connected and not n.is_disabled]
+        async with self._uow:
+            since = await offline_since(self._event_log_repository, offline)
         return [
             AttentionItemDto(
                 kind=AttentionKind.NODE_OFFLINE,
                 severity="critical",
                 count=1,
-                subject=n.name,
-                since=n.last_status_change,
+                subject=name,
+                since=since.get(name),
             )
-            for n in nodes
-            if not n.is_connected and not n.is_disabled
+            for name in offline
         ]
 
     async def _panel_users_missing(self, perms: set[Permission]) -> list[AttentionItemDto]:

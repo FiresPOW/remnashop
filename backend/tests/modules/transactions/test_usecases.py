@@ -201,6 +201,7 @@ def create_checkout_use_case(
             SettingsRepository(plan_repository.session),
             make_change_credit_calculator(plan_repository.session, remnawave_sdk),
             gateway_repository,
+            TransactionRepository(plan_repository.session),
         ),
         user_repository,
         gateway_repository,
@@ -487,6 +488,7 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
                     session, RemnawaveSDK(client=httpx.AsyncClient(base_url="http://unused"))
                 ),
                 GatewayRepository(session),
+                TransactionRepository(session),
             ),
             UserRepository(session),
             GatewayRepository(session),
@@ -577,6 +579,7 @@ async def test_concurrent_free_checkouts_stop_at_the_cap(
                     discount_percent=100,
                     discount_starts_at=None,
                     discount_ends_at=None,
+                    discount_purchase_limit=None,
                 )
             )
             await plans.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
@@ -1039,7 +1042,7 @@ async def test_a_bot_checkout_returns_the_customer_to_the_bot(
 def _stars_checkout(plan: PlanDto) -> CreateCheckoutDto:
     return CreateCheckoutDto(
         channel=PurchaseChannel.CABINET,
-        in_telegram=False,
+        in_telegram=True,
         plan_id=plan.id,
         duration_days=30,
         currency=Currency.XTR,

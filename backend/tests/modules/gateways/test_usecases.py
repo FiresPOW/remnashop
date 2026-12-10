@@ -351,6 +351,23 @@ async def test_channels_change_is_audited(
     assert (event.action, event.changed_fields) == ("channels", ["telegram_enabled"])
 
 
+async def test_stars_cannot_be_offered_in_the_cabinet(
+    gateway_repository: GatewayRepository, uow: UnitOfWork
+) -> None:
+    use_case = UpdateGatewayChannelsUseCase(gateway_repository, _RecordingPublisher(), uow)  # type: ignore[arg-type]
+
+    with pytest.raises(ValidationError) as error:
+        await use_case(
+            OWNER,
+            UpdateGatewayChannelsDto(type=PaymentGatewayType.TELEGRAM_STARS, cabinet_enabled=True),
+        )
+
+    assert error.value.code is ErrorCode.GATEWAY_CABINET_UNSUPPORTED
+    assert not (
+        await gateway_repository.get_by_type(PaymentGatewayType.TELEGRAM_STARS)
+    ).cabinet_enabled
+
+
 async def test_regular_user_cannot_change_channels(
     gateway_repository: GatewayRepository, uow: UnitOfWork
 ) -> None:

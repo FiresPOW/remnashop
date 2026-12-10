@@ -9,6 +9,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import Currency, PaymentGatewayType, PaymentMethodKind, PlanAvailability
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import NotFoundError
+from app.core.utils.time import datetime_now
 from app.modules.gateways import GatewayRepository, gateway_min_amount, markup_method
 from app.modules.plans import PlanDto, PlanRepository
 from app.modules.pricing import PricingRepository
@@ -23,6 +24,7 @@ from app.modules.transactions.dto import PriceQuote
 from app.modules.transactions.gateways.registry import gateway_currency
 from app.modules.transactions.ports import PromocodeLiveness
 from app.modules.transactions.pricing import min_amount_on_step, quote_price
+from app.modules.transactions.repository import TransactionRepository
 from app.modules.users import UserDto, UserRepository
 
 
@@ -50,6 +52,7 @@ class CheckoutPricer:
         settings_repository: SettingsRepository,
         change_credit_calculator: ChangeCreditCalculator,
         gateway_repository: GatewayRepository,
+        transaction_repository: TransactionRepository,
     ) -> None:
         self._plan_repository = plan_repository
         self._user_repository = user_repository
@@ -61,6 +64,7 @@ class CheckoutPricer:
         self._settings_repository = settings_repository
         self._change_credit_calculator = change_credit_calculator
         self._gateway_repository = gateway_repository
+        self._transaction_repository = transaction_repository
 
     async def load_purchasable_plan(
         self,
@@ -143,6 +147,12 @@ class CheckoutPricer:
     ) -> PriceQuote:
         async with self._uow:
             rates = await self._pricing_repository.get_rate_table()
+            uses = 0
+            if plan.discount_purchase_limit is not None and plan.active_discount(datetime_now()):
+                counts = await self._transaction_repository.count_paid_plan_discounts(
+                    user.id, {plan.id: plan.discount_starts_at}
+                )
+                uses = counts.get(plan.id, 0)
             return quote_price(
                 plan,
                 duration_days,
@@ -152,6 +162,7 @@ class CheckoutPricer:
                 change_credit=change_credit,
                 method_markup_percent=method_markup_percent,
                 gateway_min_amount=gateway_min_amount,
+                plan_discount_uses=uses,
             )
 
     async def method_markup(

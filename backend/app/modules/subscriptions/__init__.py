@@ -25,6 +25,8 @@ from app.modules.subscriptions.eligibility import (
     get_owned_target,
 )
 from app.modules.subscriptions.events import (
+    NodeConnectionLostEvent,
+    NodeConnectionRestoredEvent,
     PanelSyncDirection,
     SubscriptionAddOnGrantedEvent,
     SubscriptionChangedEvent,
@@ -57,6 +59,7 @@ from app.modules.subscriptions.ports import (
     OpenOrderCounter,
     OrderFailer,
     PaidOrderHold,
+    PlanDiscountUsage,
     RecurringPaymentCloser,
     ReferrerLookup,
 )
@@ -106,6 +109,8 @@ __all__ = [
     "ListOwnActiveSubscriptionsUseCase",
     "ListOwnSubscriptionsUseCase",
     "LiveSubscriptionDto",
+    "NodeConnectionLostEvent",
+    "NodeConnectionRestoredEvent",
     "OpenOrderCounter",
     "OrderFailer",
     "PaidOrderHold",
@@ -113,6 +118,7 @@ __all__ = [
     "PanelSyncDirection",
     "PanelTrafficUsage",
     "PlanCatalogDto",
+    "PlanDiscountUsage",
     "PlanSnapshot",
     "PlanSnapshotResponse",
     "PurchaseEligibility",

@@ -71,6 +71,7 @@ def quote_price(
     change_credit: Decimal = ZERO_AMOUNT,
     method_markup_percent: Decimal = ZERO_AMOUNT,
     gateway_min_amount: Optional[Decimal] = None,
+    plan_discount_uses: int = 0,
 ) -> PriceQuote:
     rate = rates.for_currency(currency)
     base_price = apply_markup(
@@ -78,7 +79,7 @@ def quote_price(
     )
     # what the plan being changed was paid comes off first, discounts apply to the rest
     payable = _after_credit(base_price, change_credit, rate)
-    plan_discount_percent = plan.active_discount(datetime_now())
+    plan_discount_percent = plan.active_discount(datetime_now(), plan_discount_uses)
     if payable == 0 or plan_discount_percent >= 100 or plan.is_trial:
         # already free, or a paid trial: the customer's own discounts (a one-shot
         # one above all) are kept for a real purchase; the plan's sale still applies

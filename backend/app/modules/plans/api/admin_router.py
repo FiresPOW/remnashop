@@ -257,6 +257,7 @@ async def update_plan_discount(
             discount_percent=payload.discount_percent,
             discount_starts_at=payload.discount_starts_at,
             discount_ends_at=payload.discount_ends_at,
+            discount_purchase_limit=payload.discount_purchase_limit,
         ),
     )
     return PlanResponse.model_validate(plan, from_attributes=True)

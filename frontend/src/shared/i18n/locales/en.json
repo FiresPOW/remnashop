@@ -1110,6 +1110,7 @@
         "squads": "Subscription squads changed",
         "delete_device": "Subscription device removed",
         "delete_all_devices": "All subscription devices removed",
+        "link_panel_user": "Subscription linked from the panel",
         "pull_from_panel": "Subscription pulled from panel",
         "push_to_panel": "Subscription pushed to panel",
         "refund_rollback": "Subscription rolled back after refund"
@@ -1597,6 +1598,13 @@
       "accentColorLabel": "Accent color",
       "presetsLabel": "Presets",
       "shaderEnabledLabel": "Background shader",
+      "snowEnabledLabel": "Snow",
+      "snowHint": "A seasonal touch: snow falls while you work and settles when you step away",
+      "snowHintCabinet": "A seasonal touch: snow falls while a customer browses and settles when they step away",
+      "snowOnlyFlakes": "Snowfall only",
+      "snowOnlyFlakesHint": "Flakes, no drifts",
+      "snowWithDrifts": "With snowdrifts",
+      "snowWithDriftsHint": "Snow settles on the cards",
       "shaderOwnBaseLabel": "Custom base color",
       "shaderBase": "Base color",
       "shaderToneAuto": "Tone {{number}} · auto",
@@ -1824,6 +1832,7 @@
         "telegramHint": "The bot and the cabinet opened as a Mini App.",
         "cabinet": "Web cabinet",
         "cabinetHint": "The cabinet opened in a browser.",
+        "cabinetStarsHint": "Stars are paid only in Telegram.",
         "warning": "Telegram allows only Stars for digital goods in bots and Mini Apps and may block a bot that takes other payments.",
         "sharedShopWarning": "Both channels pay into one shop. YooKassa’s security team may block a shop that takes payments from several platforms: turn on a separate shop for the web cabinet or payment through paygate."
       },
@@ -2593,6 +2602,9 @@
     "SUBSCRIPTIONS_DEVICES_DELETE": "Delete subscription devices",
     "SUBSCRIPTIONS_DEVICES_DELETE_ALL": "Delete all subscription devices",
     "SUBSCRIPTIONS_PANEL_DIFF_VIEW": "View differences with the panel",
+    "SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW": "View matching panel users",
+    "SUBSCRIPTIONS_PANEL_USER_LOOKUP": "Look up a user in the panel",
+    "SUBSCRIPTIONS_LINK_PANEL_USER": "Link a panel user",
     "SUBSCRIPTIONS_PANEL_SQUADS_VIEW": "View squad names from the panel",
     "SUBSCRIPTIONS_PULL_FROM_PANEL": "Pull subscriptions from the panel",
     "SUBSCRIPTIONS_PUSH_TO_PANEL": "Push subscriptions to the panel",
@@ -3185,7 +3197,7 @@
     },
     "delete": {
       "title": "Delete advertising link?",
-      "confirm": "Permanently delete “{{name}}”? This cannot be undone.",
+      "confirm": "Permanently delete “{{name}}”? Its statistics will be lost; users who came through it stay. This cannot be undone.",
       "error": "Failed to delete the advertising link."
     },
     "stats": {
@@ -3956,7 +3968,10 @@
       "startsPlaceholder": "Right away",
       "endsLabel": "Ends after",
       "endsPlaceholder": "No end date",
-      "stackingHint": "Applies to every duration of the plan. A user’s own discount is taken off the already discounted price: −20% and −10% make −28%.",
+      "limitLabel": "Discounted purchases per customer",
+      "limitPlaceholder": "Unlimited",
+      "limitHint": "Paid purchases of this plan since the start date, or ever without one; refunds don’t count",
+      "stackingHint": "Applies to every duration of the plan. A user’s own discount comes off after it: 1000 − 20% = 800, then 800 − 10% = 720.",
       "saved": "Discount saved.",
       "error": "Failed to save the discount.",
       "badge": "−{{percent}}%",
@@ -4905,7 +4920,7 @@
     "ADMIN_REQUIRED": "Admin access required.",
     "AD_LINK_CHANNEL_UNAVAILABLE": "This channel is not available for the link.",
     "AD_LINK_CODE_TAKEN": "A link with this code already exists.",
-    "AD_LINK_HAS_ATTRIBUTIONS": "The link already has users attributed to it — deactivate it instead of deleting.",
+    "AD_LINK_HAS_ATTRIBUTIONS": "The link already has users attributed to it — deactivate it first.",
     "AD_LINK_NOT_FOUND": "Ad link not found.",
     "AD_LINK_NO_CHANNEL": "The link must allow at least one channel.",
     "ALLOWED_LIST_EMPTY": "Add at least one allowed user.",
@@ -5042,6 +5057,7 @@
     "EVENT_LOG_ENTRY_NOT_FOUND": "Event log entry not found.",
     "FLUENT_SYNTAX_INVALID": "The text has a Fluent syntax error.",
     "FREE_DURATION_NOT_RENEWABLE": "A free duration can’t be renewed.",
+    "GATEWAY_CABINET_UNSUPPORTED": "This gateway can’t be offered in the web cabinet.",
     "GATEWAY_CURRENCY_INVALID": "This gateway doesn’t support the selected currency.",
     "GATEWAY_CURRENCY_UNSUPPORTED": "This gateway doesn’t accept this currency.",
     "GATEWAY_EMAIL_REQUIRED": "This gateway requires an email.",
@@ -5108,6 +5124,9 @@
     "OAUTH_STATE_INVALID": "The sign-in session expired — try again.",
     "OWNER_ALREADY_EXISTS": "The owner account already exists.",
     "PANEL_SYNC_RUNNING": "A sync with the panel is already running.",
+    "PANEL_USER_ALREADY_LINKED": "This panel user already has a subscription.",
+    "PANEL_USER_NOT_FOUND": "User not found in the panel.",
+    "PANEL_USER_TOO_RECENT": "This panel user was created less than an hour ago, a purchase may be in progress. Try again later.",
     "PASSKEYS_DISABLED": "Passkeys are disabled.",
     "PASSKEYS_NOT_CONFIGURED": "Passkeys aren’t set up.",
     "PASSKEY_CHALLENGE_EXPIRED": "The passkey request expired — try again.",
@@ -5801,5 +5820,58 @@
     "leaveConfirmTitle": "Leave without saving?",
     "leaveConfirmText": "Unsaved changes to this guide will be lost.",
     "leaveConfirmButton": "Leave"
+  },
+  "userPanelSync": {
+    "title": "Sync with the panel",
+    "tabs": {
+      "subscriptions": "Remnashop",
+      "panel": "Remnawave"
+    },
+    "noSubscriptions": "No subscriptions",
+    "noCandidates": "No matches by Telegram ID or email",
+    "inSync": "Matches",
+    "missingInPanel": "Not in Remnawave",
+    "differs_one": "Differs in {{count}} field",
+    "differs_other": "Differs in {{count}} fields",
+    "squadsGone": "The subscription’s squads are gone from Remnawave: replace them in the subscription.",
+    "openSubscription": "Open subscription",
+    "choice": {
+      "keep": "Leave",
+      "pull": "From the panel",
+      "push": "To the panel",
+      "recreate": "Create in the panel"
+    },
+    "chosen": {
+      "pull": "Will be pulled from the panel",
+      "push": "Will be pushed to the panel",
+      "recreate": "Will be created in the panel"
+    },
+    "match": {
+      "TELEGRAM_ID": "Telegram",
+      "EMAIL": "Email",
+      "MANUAL": "Search"
+    },
+    "state": {
+      "RECENT": "Created less than an hour ago",
+      "LINKED_ELSEWHERE": "Belongs to user #{{id}}"
+    },
+    "until": "Until {{date}}",
+    "plan": "plan {{name}}",
+    "respectLimit": "Respect the subscription limit",
+    "lookup": {
+      "placeholder": "Username, ID or short UUID",
+      "alreadyListed": "This user is already in the list.",
+      "linkedHere": "This user is already linked to subscription #{{id}}.",
+      "error": "Failed to find the user."
+    },
+    "outcome": {
+      "pending": "Applying",
+      "done": "Done"
+    },
+    "apply": "Apply",
+    "applied": "Changes applied.",
+    "appliedWithErrors_one": "Failed to apply {{count}} change.",
+    "appliedWithErrors_other": "Failed to apply {{count}} changes.",
+    "error": "Failed to apply the change."
   }
 }

@@ -701,3 +701,34 @@ def test_min_amount_rounds_up_to_cents() -> None:
     )
 
     assert quote.final_price == Decimal("1.01")
+
+
+def _limited_plan() -> PlanDto:
+    return _discounted_plan(20).model_copy(update={"discount_purchase_limit": 1})
+
+
+def test_quote_price_exhausted_plan_discount_keeps_the_personal_one() -> None:
+    quote = quote_price(
+        _limited_plan(),
+        30,
+        Currency.RUB,
+        _user(personal_discount=10),
+        _rates(),
+        plan_discount_uses=1,
+    )
+    assert quote.plan_discount_percent == 0
+    assert quote.discount_percent == 10
+    assert quote.final_price == Decimal("450")
+
+
+def test_quote_price_within_limit_applies_the_plan_discount() -> None:
+    quote = quote_price(
+        _limited_plan(),
+        30,
+        Currency.RUB,
+        _user(personal_discount=10),
+        _rates(),
+        plan_discount_uses=0,
+    )
+    assert quote.plan_discount_percent == 20
+    assert quote.final_price == Decimal("360")

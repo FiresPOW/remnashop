@@ -179,7 +179,7 @@ async def update_gateway_settings(
     return _gateway(gateway, currencies)
 
 
-@router.patch("/{gateway_type}", response_model=GatewayResponse)
+@router.patch("/{gateway_type}", response_model=GatewayResponse, responses=error_responses(400))
 @inject
 async def update_gateway(
     gateway_type: PaymentGatewayType,
