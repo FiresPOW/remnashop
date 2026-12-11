@@ -21535,26 +21535,14 @@
             "title": "Channel Url"
           },
           "revoke_trial_on_bot_block": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revoke Trial On Bot Block"
+            "default": false,
+            "title": "Revoke Trial On Bot Block",
+            "type": "boolean"
           },
           "revoke_trial_on_channel_leave": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Revoke Trial On Channel Leave"
+            "default": false,
+            "title": "Revoke Trial On Channel Leave",
+            "type": "boolean"
           },
           "trial_channel_guard": {
             "default": false,
