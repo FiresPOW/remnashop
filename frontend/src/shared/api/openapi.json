@@ -2073,6 +2073,8 @@
           "panel_unavailable",
           "node_offline",
           "gateway_failures",
+          "signup_surge",
+          "trial_surge",
           "smtp_failed",
           "backup_failed",
           "backup_overdue",
@@ -4323,6 +4325,9 @@
             "title": "Captcha Enabled",
             "type": "boolean"
           },
+          "captcha_mode": {
+            "$ref": "#/components/schemas/CaptchaMode"
+          },
           "captcha_provider": {
             "$ref": "#/components/schemas/CaptchaProvider"
           },
@@ -4386,6 +4391,7 @@
           "email_required",
           "captcha_enabled",
           "captcha_provider",
+          "captcha_mode",
           "captcha_site_key",
           "is_captcha_configured"
         ],
@@ -4598,6 +4604,14 @@
         "title": "CabinetSettingsResponse",
         "type": "object"
       },
+      "CaptchaMode": {
+        "enum": [
+          "ALWAYS",
+          "SURGE"
+        ],
+        "title": "CaptchaMode",
+        "type": "string"
+      },
       "CaptchaProvider": {
         "enum": [
           "TURNSTILE",
@@ -4698,6 +4712,10 @@
             "title": "Method Markup Percent",
             "type": "string"
           },
+          "min_amount_raise": {
+            "title": "Min Amount Raise",
+            "type": "string"
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -4712,7 +4730,8 @@
           "discount_source",
           "final_price",
           "currency",
-          "method_markup_percent"
+          "method_markup_percent",
+          "min_amount_raise"
         ],
         "title": "CheckoutQuoteResponse",
         "type": "object"
@@ -6303,10 +6322,6 @@
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
-          "min_amount": {
-            "title": "Min Amount",
-            "type": "string"
-          },
           "rate": {
             "title": "Rate",
             "type": "string"
@@ -6319,8 +6334,7 @@
           "currency",
           "rate",
           "rounding_mode",
-          "charm_ending",
-          "min_amount"
+          "charm_ending"
         ],
         "title": "CurrencyRateResponse",
         "type": "object"
@@ -8042,6 +8056,7 @@
           "GATEWAY_FIELD_OUT_OF_RANGE",
           "GATEWAY_NOTICE_AFTER_CHARGE",
           "GATEWAY_FIELD_UNKNOWN",
+          "GATEWAY_MIN_AMOUNT_INVALID",
           "GATEWAY_FIELD_INVALID_CHOICE",
           "GATEWAY_RECOMMENDED_METHOD_INVALID",
           "GATEWAY_NOT_AVAILABLE",
@@ -8892,7 +8907,8 @@
               "boolean",
               "url",
               "choice",
-              "ordered_choices"
+              "ordered_choices",
+              "amount"
             ],
             "title": "Kind",
             "type": "string"
@@ -9045,6 +9061,16 @@
             "title": "Cabinet Enabled",
             "type": "boolean"
           },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "defaults": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Defaults",
+            "type": "object"
+          },
           "flags": {
             "additionalProperties": {
               "type": "boolean"
@@ -9108,7 +9134,9 @@
           "telegram_enabled",
           "cabinet_enabled",
           "is_recommended",
-          "recommended_method"
+          "recommended_method",
+          "currency",
+          "defaults"
         ],
         "title": "GatewayResponse",
         "type": "object"
@@ -14132,18 +14160,6 @@
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
-          "min_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Min Amount"
-          },
           "rate": {
             "anyOf": [
               {
@@ -14163,8 +14179,7 @@
         "required": [
           "currency",
           "rate",
-          "rounding_mode",
-          "min_amount"
+          "rounding_mode"
         ],
         "title": "PreviewRateChangeRequest",
         "type": "object"
@@ -20284,6 +20299,10 @@
             "title": "Method Markup Percent",
             "type": "string"
           },
+          "min_amount_raise": {
+            "title": "Min Amount Raise",
+            "type": "string"
+          },
           "payment_method": {
             "anyOf": [
               {
@@ -20381,6 +20400,7 @@
           "plan_discount_percent",
           "markup_percent",
           "method_markup_percent",
+          "min_amount_raise",
           "final_price",
           "change_credit",
           "customer_email",
@@ -21612,6 +21632,16 @@
             ],
             "title": "Captcha Enabled"
           },
+          "captcha_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptchaMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "captcha_provider": {
             "anyOf": [
               {
@@ -21775,18 +21805,6 @@
             ],
             "title": "Charm Ending"
           },
-          "min_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Min Amount"
-          },
           "rate": {
             "anyOf": [
               {
@@ -21805,8 +21823,7 @@
         },
         "required": [
           "rate",
-          "rounding_mode",
-          "min_amount"
+          "rounding_mode"
         ],
         "title": "UpdateCurrencyRateRequest",
         "type": "object"
