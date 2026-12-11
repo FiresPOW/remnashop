@@ -205,6 +205,22 @@
         "why": "Customers cannot pay by this method, and the shop loses revenue.",
         "fix": "Check the gateway settings and its merchant dashboard: keys, shop status, limits. If the failure is on the gateway’s side, disable it temporarily."
       },
+      "signupSurge": {
+        "title": "Sign-up surge",
+        "sub_one": "{{formatted}} new customer in the last hour",
+        "sub_other": "{{formatted}} new customers in the last hour",
+        "what": "In the last hour the bot and the cabinet got 5 times more sign-ups than a usual hour of the past week, and at least 30.",
+        "why": "This is often scripted mass sign-up: farming trials or flooding other people’s mailboxes with sign-in codes.",
+        "fix": "If this isn’t your own campaign, turn on the captcha in the cabinet sign-in settings. In “On surge” mode it has already turned on and goes off an hour after the surge ends."
+      },
+      "trialSurge": {
+        "title": "Trial surge",
+        "sub_one": "{{formatted}} trial in the last hour",
+        "sub_other": "{{formatted}} trials in the last hour",
+        "what": "In the last hour the bot and the cabinet gave out 5 times more trials than a usual hour of the past week, and at least 20.",
+        "why": "Mass trial farming loads the servers and eats traffic without bringing purchases.",
+        "fix": "If this isn’t your own campaign, turn on the captcha in the cabinet sign-in settings. In “On surge” mode it has already turned on. Check the new customers in the users list."
+      },
       "smtpFailed": {
         "title": "Email sending failure",
         "sub": "{{profile}} · last error {{since}}",
@@ -330,7 +346,8 @@
         "apiTokens": "Go to API tokens",
         "plans": "Go to plans",
         "pricing": "Go to pricing",
-        "subscriptions": "Go to subscriptions"
+        "subscriptions": "Go to subscriptions",
+        "cabinetAuth": "Cabinet sign-in settings"
       }
     },
     "revenue": {
@@ -2115,7 +2132,13 @@
         "title": "Captcha on email sign-in",
         "provider": "Provider",
         "siteKey": "Site key",
-        "secretKey": "Secret key"
+        "secretKey": "Secret key",
+        "mode": "When to ask",
+        "modes": {
+          "ALWAYS": "Always",
+          "SURGE": "On surge"
+        },
+        "modeHint": "“On surge” turns the captcha on by itself when sign-ups or trials in the bot and the cabinet run 5 times above a usual hour, and off an hour after the surge ends."
       },
       "guides": {
         "captcha": {
