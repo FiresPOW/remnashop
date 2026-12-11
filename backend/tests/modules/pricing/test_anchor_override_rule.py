@@ -17,7 +17,6 @@ from app.modules.plans.dto import (
     SetAddOnPriceOverrideDto,
     SetMatrixPricesDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SetPlanPriceOverrideDto,
 )
 from app.modules.plans.repository import PlanRepository
@@ -32,10 +31,7 @@ async def _plan_with_duration(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     return await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("3.99"))]
     )
 
 

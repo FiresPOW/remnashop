@@ -11,6 +11,7 @@ import {
   MailCheck,
   MonitorSmartphone,
   Receipt,
+  RefreshCw,
   RotateCcw,
   Send,
   Settings2,
@@ -22,6 +23,7 @@ import {
   Unlock,
   User,
   UserMinus,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -47,6 +49,8 @@ import {
 } from "@features/user-details/UserActivityTabs";
 import { EventsTab, ProfileTab, SessionsTab } from "@features/user-details/UserDetailsTabs";
 import { useUserActions } from "@features/user-details/use-user-actions";
+import { UserPanelSyncDialog } from "@features/user-panel-sync/UserPanelSyncDialog";
+import { AttachInvitedDialog } from "@features/user-referrals/AttachInvitedDialog";
 import { useAsyncResource } from "@shared/lib/use-async-resource";
 import { useMeasuredHeight } from "@shared/lib/use-measured-height";
 import { initials } from "@shared/lib/initials";
@@ -139,6 +143,15 @@ function UserDetailsDialogBody({
   const canGrant =
     !isDeleted && accountPermissions.includes("SUBSCRIPTIONS_GRANT") && accountPermissions.includes("PLANS_VIEW");
   const [isGranting, setIsGranting] = useState(false);
+  const canAttachInvited =
+    !isDeleted &&
+    accountPermissions.includes("REFERRALS_INVITED_ATTACH") &&
+    accountPermissions.includes("REFERRALS_INVITED_ATTACH_PREVIEW");
+  const [isAttachingInvited, setIsAttachingInvited] = useState(false);
+  const canPanelSync = !isDeleted && accountPermissions.includes("SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW");
+  const [isPanelSyncing, setIsPanelSyncing] = useState(false);
+  // remounts the invited tab once someone is attached
+  const [invitedVersion, setInvitedVersion] = useState(0);
   const canEditPermissions = admin !== null;
 
   const hasAny = (...required: Permission[]) => required.some((permission) => permissions.includes(permission));
@@ -147,7 +160,7 @@ function UserDetailsDialogBody({
     ...(canEditPermissions
       ? [{ key: "permissions" as const, label: t("admins.details.tabs.permissions"), icon: ShieldCheck }]
       : []),
-    ...(hasAny("TRANSACTIONS_VIEW", "TRANSACTIONS_SUMMARY_VIEW", "REFERRALS_VIEW")
+    ...(hasAny("TRANSACTIONS_VIEW", "REFERRALS_VIEW")
       ? [{ key: "analytics" as const, label: t("users.details.tabs.analytics"), icon: BarChart3 }]
       : []),
     ...(hasAny("SUBSCRIPTIONS_VIEW")
@@ -228,14 +241,14 @@ function UserDetailsDialogBody({
             {tab === "subscriptions" && <SubscriptionsTab key={subscriptionsVersion} userId={user.id} />}
             {tab === "transactions" && <TransactionsTab userId={user.id} />}
             {tab === "promocodes" && <PromocodesTab userId={user.id} />}
-            {tab === "invited" && <InvitedTab userId={user.id} />}
+            {tab === "invited" && <InvitedTab key={invitedVersion} userId={user.id} />}
             {tab === "sessions" && <SessionsTab userId={user.id} />}
             {tab === "events" && <EventsTab userId={user.id} by={user.role === "USER" ? "target" : "actor"} />}
           </div>
         </motion.div>
       </div>
 
-      {(available.length > 0 || canGrant || (tab === "permissions" && canEditPermissions)) && (
+      {(available.length > 0 || canGrant || canAttachInvited || (tab === "permissions" && canEditPermissions)) && (
         <div className={`${GLASS_DIALOG_FOOTER_CLASS} items-center justify-end`}>
           {tab === "permissions" && canEditPermissions && (
             <>
@@ -247,12 +260,18 @@ function UserDetailsDialogBody({
               </Button>
             </>
           )}
-          {(available.length > 0 || canGrant) && (
+          {(available.length > 0 || canGrant || canAttachInvited || canPanelSync) && (
             <ActionMenu
               trigger={{ label: t("users.details.actions"), icon: Settings2 }}
               items={[
                 ...(canGrant
                   ? [{ label: t("subscriptions.grant.open"), icon: Captions, onClick: () => setIsGranting(true) }]
+                  : []),
+                ...(canAttachInvited
+                  ? [{ label: t("referrals.attach.title"), icon: UserPlus, onClick: () => setIsAttachingInvited(true) }]
+                  : []),
+                ...(canPanelSync
+                  ? [{ label: t("userPanelSync.title"), icon: RefreshCw, onClick: () => setIsPanelSyncing(true) }]
                   : []),
                 ...(available.includes("toggleTrial")
                   ? [
@@ -319,11 +338,25 @@ function UserDetailsDialogBody({
         </div>
       )}
       {actions.dialogs}
+      {isPanelSyncing && (
+        <UserPanelSyncDialog
+          userId={user.id}
+          onApplied={() => setSubscriptionsVersion((version) => version + 1)}
+          onClose={() => setIsPanelSyncing(false)}
+        />
+      )}
       {isGranting && (
         <GrantSubscriptionDialog
           userId={user.id}
           onGranted={() => setSubscriptionsVersion((version) => version + 1)}
           onClose={() => setIsGranting(false)}
+        />
+      )}
+      {isAttachingInvited && (
+        <AttachInvitedDialog
+          userId={user.id}
+          onAttached={() => setInvitedVersion((version) => version + 1)}
+          onClose={() => setIsAttachingInvited(false)}
         />
       )}
     </>

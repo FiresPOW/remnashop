@@ -25,17 +25,15 @@ from app.modules.plans.addon_repository import AddOnRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SwitchAnchorCurrencyDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
-from app.modules.plans.usecases import SwitchAnchorCurrencyUseCase
+from app.modules.plans.usecases import SwitchAnchorCurrencyUseCase, UpdateCurrencyRateUseCase
 from app.modules.pricing.dto import UpdateCurrencyRateDto
 from app.modules.pricing.repository import PricingRepository
-from app.modules.pricing.usecases import UpdateCurrencyRateUseCase
 from app.modules.promocodes.availability import PromocodeLivenessCheck
 from app.modules.promocodes.repository import PromocodeRepository
 from app.modules.referrals.repository import ReferralRepository
@@ -93,13 +91,10 @@ async def _create_active_plan(plan_repository: PlanRepository, public_code: str)
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("2.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("2.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -117,6 +112,7 @@ async def _rub_catalog_price(
         PricingRepository(plan_repository.session),
         make_eligibility(plan_repository.session),
         uow,
+        TransactionRepository(plan_repository.session),
     )
     plans = (await list_active_plans(OWNER)).plans
     catalog_plan = next(p for p in plans if p.id == plan.id)
@@ -126,6 +122,7 @@ async def _rub_catalog_price(
 
 async def test_rate_change_moves_catalog_but_not_existing_order(
     plan_repository: PlanRepository,
+    addon_repository: AddOnRepository,
     pricing_repository: PricingRepository,
     transaction_repository: TransactionRepository,
     subscription_repository: SubscriptionRepository,
@@ -151,7 +148,6 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
             rate=Decimal("90"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
 
@@ -171,6 +167,8 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
             SubscriptionRepository(plan_repository.session),
             SettingsRepository(plan_repository.session),
             make_change_credit_calculator(plan_repository.session, remnawave_sdk),
+            gateway_repository,
+            TransactionRepository(plan_repository.session),
         ),
         user_repository,
         gateway_repository,
@@ -208,14 +206,15 @@ async def test_rate_change_moves_catalog_but_not_existing_order(
     order = await transaction_repository.get_by_id(result.order_id)
     assert order.base_price == Decimal("180")  # 2.00 * 90
 
-    await UpdateCurrencyRateUseCase(pricing_repository, uow, event_publisher)(
+    await UpdateCurrencyRateUseCase(
+        pricing_repository, plan_repository, addon_repository, uow, event_publisher
+    )(
         OWNER,
         UpdateCurrencyRateDto(
             currency=Currency.RUB,
             rate=Decimal("100"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         ),
     )
 
@@ -244,7 +243,6 @@ async def test_switch_anchor_leaves_catalog_stable(
             rate=Decimal("95"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     plan = await _create_active_plan(plan_repository, "integration-anchor-plan")

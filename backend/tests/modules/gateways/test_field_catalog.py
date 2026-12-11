@@ -1,10 +1,11 @@
 import pytest
 
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
 from app.modules.gateways.field_catalog import (
     GATEWAY_FIELD_CATALOG,
+    GatewayFieldKind,
     gateway_flags,
     gateway_values,
     is_gateway_configured,
@@ -13,6 +14,7 @@ from app.modules.gateways.field_catalog import (
 )
 from app.modules.gateways.gateway_settings import (
     YooKassaSettings,
+    yookassa_payment_methods,
     yookassa_recurring_enabled,
     yookassa_recurring_required,
 )
@@ -24,7 +26,10 @@ def test_all_gateway_types_have_a_catalog_entry() -> None:
 
 def test_telegram_stars_has_only_an_optional_flag_and_is_always_configured() -> None:
     fields = GATEWAY_FIELD_CATALOG[PaymentGatewayType.TELEGRAM_STARS]
-    assert [(f.key, f.required) for f in fields] == [("require_paid_purchase", False)]
+    assert [(f.key, f.required) for f in fields] == [
+        ("min_amount", False),
+        ("require_paid_purchase", False),
+    ]
     assert is_gateway_configured(PaymentGatewayType.TELEGRAM_STARS, {})
 
 
@@ -91,7 +96,7 @@ def test_validate_gateway_field_values_ignores_an_absent_currency() -> None:
 
 def test_paypalych_signs_with_the_api_token_only() -> None:
     keys = {spec.key for spec in GATEWAY_FIELD_CATALOG[PaymentGatewayType.PAYPALYCH]}
-    assert keys == {"api_token", "shop_id", "currency"}
+    assert keys == {"api_token", "shop_id", "currency", "min_amount"}
 
 
 def test_customer_email_and_ip_are_not_gateway_settings() -> None:
@@ -209,3 +214,47 @@ def test_recurring_timings_read_back_their_defaults_until_set() -> None:
     assert values["recurring_notice_lead_hours"] == "48"
     assert values["recurring_max_overdue_hours"] == "96"
     assert values["recurring_retry_minutes"] == "10"
+
+
+def test_yookassa_payment_methods_keep_their_order() -> None:
+    assert yookassa_payment_methods({"payment_methods": "SBP,BANK_CARD,ALL"}) == [
+        PaymentMethodKind.SBP,
+        PaymentMethodKind.BANK_CARD,
+        None,
+    ]
+
+
+@pytest.mark.parametrize("values", [{}, {"payment_methods": ""}])
+def test_yookassa_without_payment_methods_is_an_empty_list(values: dict[str, str]) -> None:
+    assert yookassa_payment_methods(values) == []
+
+
+def test_yookassa_payment_methods_skip_unknown_and_repeated() -> None:
+    assert yookassa_payment_methods({"payment_methods": "SBP,FOO,SBP"}) == [PaymentMethodKind.SBP]
+
+
+def test_yookassa_payment_methods_field_is_an_ordered_choice() -> None:
+    field = next(
+        f for f in GATEWAY_FIELD_CATALOG[PaymentGatewayType.YOOKASSA] if f.key == "payment_methods"
+    )
+    assert field.kind is GatewayFieldKind.ORDERED_CHOICES
+    assert not field.required
+    assert set(field.options) == {kind.value for kind in PaymentMethodKind} | {"ALL"}
+    assert len(field.options) == 7
+
+
+def test_yookassa_payment_methods_read_back() -> None:
+    values = gateway_values(PaymentGatewayType.YOOKASSA, {"payment_methods": "SBP,ALL"})
+    assert values["payment_methods"] == "SBP,ALL"
+
+
+@pytest.mark.parametrize("raw", ["SBP,FOO", "SBP,SBP", "SBP,"])
+def test_yookassa_payment_methods_reject_unknown_or_repeated(raw: str) -> None:
+    with pytest.raises(ValidationError) as error:
+        validate_gateway_field_values(PaymentGatewayType.YOOKASSA, {"payment_methods": raw})
+    assert error.value.code == ErrorCode.GATEWAY_FIELD_INVALID_CHOICE
+
+
+@pytest.mark.parametrize("raw", ["", "ALL", "TPAY,ALFA_PAY,YOO_MONEY,SBERPAY"])
+def test_yookassa_payment_methods_accept_known(raw: str) -> None:
+    validate_gateway_field_values(PaymentGatewayType.YOOKASSA, {"payment_methods": raw})

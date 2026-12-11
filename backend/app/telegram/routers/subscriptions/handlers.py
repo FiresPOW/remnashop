@@ -189,6 +189,12 @@ async def on_open_subscriptions(
     await open_subscriptions(dialog_manager, await list_own_subscriptions(user))
 
 
+async def on_open_connect(
+    callback: CallbackQuery, widget: Keyboard, dialog_manager: DialogManager
+) -> None:
+    await dialog_manager.start(Subscriptions.CONNECT, mode=StartMode.RESET_STACK)
+
+
 @inject
 async def on_open_devices(
     callback: CallbackQuery,

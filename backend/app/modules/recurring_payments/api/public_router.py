@@ -89,6 +89,7 @@ async def checkout_recurring_terms(
             purchase_type=payload.purchase_type,
             channel=PurchaseChannel.CABINET,
             gateway_type=payload.gateway_type,
+            payment_method=payload.payment_method,
             in_telegram=auth.telegram_mini_app,
             target_subscription_id=payload.target_subscription_id,
             plan_code=payload.plan_code,

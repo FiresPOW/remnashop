@@ -1,5 +1,6 @@
 from datetime import timedelta
 from decimal import Decimal
+from typing import Optional
 from uuid import uuid4
 
 import pytest
@@ -14,17 +15,19 @@ from app.core.utils.time import datetime_now
 from app.modules.plans.addon_repository import AddOnRepository
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanAccessDto,
+    PlanDto,
+    PlanPartsDto,
+    PlanSquadsDto,
     ReorderPlansDto,
     SetMatrixPricesDto,
     SetPlanDurationBasePriceDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SetPlanPriceOverrideDto,
-    UpdatePlanAccessDto,
     UpdatePlanDiscountDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
+from app.modules.plans.events import PlanChangedEvent
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.usecases import (
     CreatePlanUseCase,
@@ -32,10 +35,7 @@ from app.modules.plans.usecases import (
     ListPlansUseCase,
     ReorderPlansUseCase,
     SetMatrixPricesUseCase,
-    SetPlanDurationsUseCase,
-    UpdatePlanAccessUseCase,
     UpdatePlanDiscountUseCase,
-    UpdatePlanSquadsUseCase,
     UpdatePlanUseCase,
 )
 from app.modules.pricing import PricingRepository
@@ -43,6 +43,7 @@ from app.modules.promocodes.dto import CreatePromocodeDto
 from app.modules.promocodes.plan_references import PromocodePlanReferences
 from app.modules.promocodes.repository import PromocodeRepository
 from app.modules.users.dto import UserDto
+from tests.fakes.events import RecordingEventPublisher
 
 OWNER = UserDto(login="owner", name="owner", role=Role.OWNER, language=Locale.EN)
 REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
@@ -50,16 +51,13 @@ REGULAR_USER = UserDto(id=2, name="Bob", role=Role.USER, language=Locale.EN)
 
 async def _add_minimal_squad(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan_id, internal_squads=[uuid4()], external_squad=None)
+        plan_id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
 
 
 async def _add_minimal_duration(plan_repository: PlanRepository, plan_id: int) -> None:
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan_id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))],
-        )
+        plan_id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))]
     )
 
 
@@ -218,13 +216,17 @@ async def test_owner_can_set_plan_durations(
             public_code="basic", name="Basic", type=PlanType.BOTH, traffic_limit=100, device_limit=3
         )
     )
-    use_case = SetPlanDurationsUseCase(plan_repository, uow, event_publisher)
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
 
     updated = await use_case(
         OWNER,
-        SetPlanDurationsDto(
+        UpdatePlanDto(
             plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("299.00"))],
+            parts=PlanPartsDto(
+                durations=[
+                    SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("299.00"))
+                ],
+            ),
         ),
     )
 
@@ -244,14 +246,16 @@ async def test_set_plan_durations_keeps_a_trial_to_one_duration(
             is_trial=True,
         )
     )
-    use_case = SetPlanDurationsUseCase(plan_repository, uow, event_publisher)
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
     items = [
         SetPlanDurationDto(days=days, order_index=index, base_price=Decimal("0"))
         for index, days in enumerate([3, 7])
     ]
 
     with pytest.raises(ValidationError) as error:
-        await use_case(OWNER, SetPlanDurationsDto(plan_id=created.id, durations=items))
+        await use_case(
+            OWNER, UpdatePlanDto(plan_id=created.id, parts=PlanPartsDto(durations=items))
+        )
 
     assert error.value.code is ErrorCode.PLAN_TRIAL_SINGLE_DURATION
 
@@ -275,11 +279,13 @@ async def test_set_plan_durations_accepts_a_free_plan_and_an_unlimited_trial(
         )
     )
 
-    plan = await SetPlanDurationsUseCase(plan_repository, uow, event_publisher)(
+    plan = await UpdatePlanUseCase(plan_repository, uow, event_publisher)(
         OWNER,
-        SetPlanDurationsDto(
+        UpdatePlanDto(
             plan_id=created.id,
-            durations=[SetPlanDurationDto(days=days, order_index=0, base_price=Decimal("0"))],
+            parts=PlanPartsDto(
+                durations=[SetPlanDurationDto(days=days, order_index=0, base_price=Decimal("0"))],
+            ),
         ),
     )
 
@@ -299,14 +305,16 @@ async def test_set_plan_durations_accepts_unlimited_on_paid_plan(
         )
     )
 
-    plan = await SetPlanDurationsUseCase(plan_repository, uow, event_publisher)(
+    plan = await UpdatePlanUseCase(plan_repository, uow, event_publisher)(
         OWNER,
-        SetPlanDurationsDto(
+        UpdatePlanDto(
             plan_id=created.id,
-            durations=[
-                SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("500")),
-                SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("9.99")),
-            ],
+            parts=PlanPartsDto(
+                durations=[
+                    SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("500")),
+                    SetPlanDurationDto(days=30, order_index=1, base_price=Decimal("9.99")),
+                ],
+            ),
         ),
     )
 
@@ -327,10 +335,7 @@ async def test_update_plan_turns_an_unlimited_plan_into_a_trial(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("500"))],
-        )
+        created.id, [SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("500"))]
     )
 
     plan = await UpdatePlanUseCase(plan_repository, uow, event_publisher)(
@@ -349,10 +354,12 @@ async def test_regular_user_cannot_set_plan_durations(
             public_code="basic", name="Basic", type=PlanType.BOTH, traffic_limit=100, device_limit=3
         )
     )
-    use_case = SetPlanDurationsUseCase(plan_repository, uow, event_publisher)
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
 
     with pytest.raises(PermissionDeniedError):
-        await use_case(REGULAR_USER, SetPlanDurationsDto(plan_id=created.id, durations=[]))
+        await use_case(
+            REGULAR_USER, UpdatePlanDto(plan_id=created.id, parts=PlanPartsDto(durations=[]))
+        )
 
 
 async def test_owner_can_update_plan_access(
@@ -363,15 +370,19 @@ async def test_owner_can_update_plan_access(
             public_code="basic", name="Basic", type=PlanType.BOTH, traffic_limit=100, device_limit=3
         )
     )
-    use_case = UpdatePlanAccessUseCase(plan_repository, uow, event_publisher)
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
 
     updated = await use_case(
         OWNER,
-        UpdatePlanAccessDto(
+        UpdatePlanDto(
             plan_id=created.id,
-            availability=PlanAvailability.ALLOWED,
-            allowed_telegram_ids=[111],
-            allowed_emails=[],
+            parts=PlanPartsDto(
+                access=PlanAccessDto(
+                    availability=PlanAvailability.ALLOWED,
+                    allowed_telegram_ids=[111],
+                    allowed_emails=[],
+                )
+            ),
         ),
     )
 
@@ -387,16 +398,20 @@ async def test_regular_user_cannot_update_plan_access(
             public_code="basic", name="Basic", type=PlanType.BOTH, traffic_limit=100, device_limit=3
         )
     )
-    use_case = UpdatePlanAccessUseCase(plan_repository, uow, event_publisher)
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
 
     with pytest.raises(PermissionDeniedError):
         await use_case(
             REGULAR_USER,
-            UpdatePlanAccessDto(
+            UpdatePlanDto(
                 plan_id=created.id,
-                availability=PlanAvailability.ALLOWED,
-                allowed_telegram_ids=[],
-                allowed_emails=[],
+                parts=PlanPartsDto(
+                    access=PlanAccessDto(
+                        availability=PlanAvailability.ALLOWED,
+                        allowed_telegram_ids=[],
+                        allowed_emails=[],
+                    )
+                ),
             ),
         )
 
@@ -409,12 +424,15 @@ async def test_owner_can_update_plan_squads(
             public_code="basic", name="Basic", type=PlanType.BOTH, traffic_limit=100, device_limit=3
         )
     )
-    use_case = UpdatePlanSquadsUseCase(plan_repository, uow, event_publisher)
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
     squad = uuid4()
 
     updated = await use_case(
         OWNER,
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[squad], external_squad=None),
+        UpdatePlanDto(
+            plan_id=created.id,
+            parts=PlanPartsDto(squads=PlanSquadsDto(internal_squads=[squad], external_squad=None)),
+        ),
     )
 
     assert updated.internal_squads == [squad]
@@ -428,12 +446,15 @@ async def test_regular_user_cannot_update_plan_squads(
             public_code="basic", name="Basic", type=PlanType.BOTH, traffic_limit=100, device_limit=3
         )
     )
-    use_case = UpdatePlanSquadsUseCase(plan_repository, uow, event_publisher)
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
 
     with pytest.raises(PermissionDeniedError):
         await use_case(
             REGULAR_USER,
-            UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[], external_squad=None),
+            UpdatePlanDto(
+                plan_id=created.id,
+                parts=PlanPartsDto(squads=PlanSquadsDto(internal_squads=[], external_squad=None)),
+            ),
         )
 
 
@@ -553,19 +574,52 @@ async def test_owner_can_set_and_clear_plan_discount(
             discount_percent=25,
             discount_starts_at=None,
             discount_ends_at=ends_at,
+            discount_purchase_limit=3,
         ),
     )
     assert updated.discount_percent == 25
     assert updated.discount_ends_at == ends_at
+    assert updated.discount_purchase_limit == 3
+    assert (await plan_repository.get_by_id(created.id)).discount_purchase_limit == 3
 
     cleared = await use_case(
         OWNER,
         UpdatePlanDiscountDto(
-            plan_id=created.id, discount_percent=0, discount_starts_at=None, discount_ends_at=None
+            plan_id=created.id,
+            discount_percent=0,
+            discount_starts_at=None,
+            discount_ends_at=None,
+            discount_purchase_limit=None,
         ),
     )
     assert cleared.discount_percent == 0
     assert cleared.discount_ends_at is None
+    assert cleared.discount_purchase_limit is None
+
+
+def _discounted(limit: Optional[int]) -> PlanDto:
+    return PlanDto(
+        id=1,
+        public_code="basic",
+        name="Basic",
+        type=PlanType.BOTH,
+        traffic_limit=100,
+        device_limit=3,
+        discount_percent=30,
+        discount_purchase_limit=limit,
+    )
+
+
+def test_active_discount_without_limit_ignores_uses() -> None:
+    assert _discounted(None).active_discount(datetime_now(), used=5) == 30
+
+
+def test_active_discount_within_limit() -> None:
+    assert _discounted(2).active_discount(datetime_now(), used=1) == 30
+
+
+def test_active_discount_exhausted_limit() -> None:
+    assert _discounted(1).active_discount(datetime_now(), used=1) == 0
 
 
 async def test_plan_discount_must_start_before_it_ends(
@@ -587,6 +641,7 @@ async def test_plan_discount_must_start_before_it_ends(
                 discount_percent=10,
                 discount_starts_at=now,
                 discount_ends_at=now,
+                discount_purchase_limit=None,
             ),
         )
 
@@ -609,6 +664,7 @@ async def test_regular_user_cannot_set_plan_discount(
                 discount_percent=10,
                 discount_starts_at=None,
                 discount_ends_at=None,
+                discount_purchase_limit=None,
             ),
         )
 
@@ -754,10 +810,7 @@ async def test_update_plan_saves_other_edits_of_a_migrated_unlimited_trial(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("0"))],
-        )
+        created.id, [SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("0"))]
     )
 
     plan = await UpdatePlanUseCase(plan_repository, uow, event_publisher)(
@@ -765,3 +818,110 @@ async def test_update_plan_saves_other_edits_of_a_migrated_unlimited_trial(
     )
 
     assert plan.name == "Trial"
+
+
+async def test_update_plan_needs_the_permission_of_each_part_it_saves(
+    plan_repository: PlanRepository, uow: UnitOfWork, event_publisher: EventPublisher
+) -> None:
+    created = await plan_repository.create(
+        CreatePlanDto(
+            public_code="parts", name="Parts", type=PlanType.BOTH, traffic_limit=100, device_limit=3
+        )
+    )
+    admin = UserDto(
+        name="admin",
+        role=Role.ADMIN,
+        language=Locale.EN,
+        permission_revokes=[Permission.PLANS_DURATIONS_MANAGE.value],
+    )
+    use_case = UpdatePlanUseCase(plan_repository, uow, event_publisher)
+    durations = [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("9.99"))]
+
+    with pytest.raises(PermissionDeniedError):
+        await use_case(
+            admin,
+            UpdatePlanDto(
+                plan_id=created.id, name="Renamed", parts=PlanPartsDto(durations=durations)
+            ),
+        )
+    renamed = await use_case(admin, UpdatePlanDto(plan_id=created.id, name="Renamed"))
+
+    assert renamed.name == "Renamed"
+    assert renamed.durations == []
+
+
+async def _plan_events(
+    plan_repository: PlanRepository, uow: UnitOfWork, data: UpdatePlanDto
+) -> dict[str, list[str]]:
+    recorder = RecordingEventPublisher()
+    await UpdatePlanUseCase(plan_repository, uow, recorder)(OWNER, data)
+    return {
+        event.action: event.changed_fields
+        for event in recorder.events
+        if isinstance(event, PlanChangedEvent)
+    }
+
+
+async def test_plan_update_records_the_fields_it_changed(
+    plan_repository: PlanRepository, uow: UnitOfWork
+) -> None:
+    created = await plan_repository.create(
+        CreatePlanDto(
+            public_code="audit", name="Audit", type=PlanType.BOTH, traffic_limit=100, device_limit=3
+        )
+    )
+
+    events = await _plan_events(
+        plan_repository,
+        uow,
+        UpdatePlanDto(
+            plan_id=created.id,
+            name="Audit 2",
+            device_limit=5,
+            traffic_limit=100,
+            parts=PlanPartsDto(
+                squads=PlanSquadsDto(internal_squads=[uuid4()], external_squad=None),
+                access=PlanAccessDto(
+                    availability=PlanAvailability.NEW,
+                    allowed_telegram_ids=[],
+                    allowed_emails=[],
+                ),
+            ),
+        ),
+    )
+
+    assert events == {
+        "update": ["device_limit", "name"],
+        "squads": ["internal_squads"],
+        "access": ["availability"],
+    }
+
+
+async def test_plan_discount_records_the_fields_it_changed(
+    plan_repository: PlanRepository, uow: UnitOfWork
+) -> None:
+    created = await plan_repository.create(
+        CreatePlanDto(
+            public_code="audit-sale",
+            name="Audit Sale",
+            type=PlanType.BOTH,
+            traffic_limit=100,
+            device_limit=3,
+        )
+    )
+    data = UpdatePlanDiscountDto(
+        plan_id=created.id,
+        discount_percent=25,
+        discount_starts_at=None,
+        discount_ends_at=None,
+        discount_purchase_limit=3,
+    )
+    recorder = RecordingEventPublisher()
+    use_case = UpdatePlanDiscountUseCase(plan_repository, uow, recorder)
+
+    await use_case(OWNER, data)
+    await use_case(OWNER, data)
+
+    assert [
+        event.changed_fields for event in recorder.events if isinstance(event, PlanChangedEvent)
+    ] == [["discount_percent", "discount_purchase_limit"], []]

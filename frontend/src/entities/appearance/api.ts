@@ -1,7 +1,7 @@
 import { apiDelete, apiGet, apiPatch, apiPost, apiUpload, BASE_URL } from "@shared/api/http";
 import type { ApiSchema } from "@shared/api/schemas";
 
-export type AppearanceImageKind = "logo" | "favicon" | "app-icon";
+export type AppearanceImageKind = ApiSchema<"AppearanceImageKind">;
 
 export type AppearanceTarget = ApiSchema<"AppearanceTarget">;
 
@@ -41,7 +41,7 @@ export async function uploadAppearanceImage(
 ): Promise<AppearanceSettings> {
   const formData = new FormData();
   formData.append("file", file);
-  const result = await apiUpload<AppearanceSettings>(`/settings/appearance/${target}/${kind}`, formData);
+  const result = await apiUpload<AppearanceSettings>(`/settings/appearance/${target}/images/${kind}`, formData);
   imageVersion = Date.now();
   return result;
 }
@@ -50,7 +50,7 @@ export async function deleteAppearanceImage(
   target: AppearanceTarget,
   kind: AppearanceImageKind,
 ): Promise<AppearanceSettings> {
-  const result = await apiDelete<AppearanceSettings>(`/settings/appearance/${target}/${kind}`);
+  const result = await apiDelete<AppearanceSettings>(`/settings/appearance/${target}/images/${kind}`);
   imageVersion = Date.now();
   return result;
 }
@@ -58,5 +58,5 @@ export async function deleteAppearanceImage(
 // public image endpoints: unlike banners no Authorization header, so a plain
 // <img src> works
 export function appearanceImageUrl(target: AppearanceTarget, kind: AppearanceImageKind): string {
-  return `${BASE_URL}/appearance/${target}/${kind}?v=${imageVersion}`;
+  return `${BASE_URL}/appearance/${target}/${kind.replace("_", "-")}?v=${imageVersion}`;
 }

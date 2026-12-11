@@ -18,7 +18,6 @@ from app.modules.settings.bot_commands import BOT_COMMANDS
 from app.modules.subscriptions import PlanCatalogDto
 from app.modules.users import UserDto
 from app.telegram.dialogs.rendering import label_with_icon
-from app.telegram.i18n import build_translator_hub
 from app.telegram.legal_gate import LegalAcceptCallback, LegalDocumentCallback, gate_message_key
 from app.telegram.middlewares.requirements import CHANNEL_CHECK_CALLBACK
 from app.telegram.routers import legal as legal_router
@@ -31,13 +30,13 @@ from app.telegram.routers.legal.handlers import (
 from app.telegram.routers.legal.keyboard import legal_keyboard
 from app.telegram.routers.purchase.getters import confirm_getter
 from tests.fakes.aiogram_bot import FakeAiogramSession
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_hub
 
 _USER: Any = SimpleNamespace(id=1, telegram_id=9, language=Locale.EN, log="[user 1]")
 
 
 def _hub(locale: Locale = Locale.EN) -> Any:
-    return build_translator_hub([locale], {locale: seeded_fluent_source(locale)}, locale)
+    return seeded_hub(locale)
 
 
 def _revision(
@@ -269,7 +268,8 @@ async def test_confirm_window_shows_terms_notice_only_with_documents(locale: Loc
     manager.dialog_data = {
         "plan_id": 10,
         "purchase_type": "NEW",
-        "prices": {"USD": "2.5"},
+        "prices": {"CRYPTOMUS": "2.5"},
+        "price_key": "CRYPTOMUS",
         "plan_name": "Plan",
         "duration_days": 30,
         "currency": "USD",
@@ -351,7 +351,7 @@ async def _press_accept(
     callback.message = message
     callback.answer = AsyncMock()
     dialog_manager = MagicMock(start=AsyncMock())
-    accept = MagicMock(execute=AsyncMock(return_value=pending_after))
+    accept = AsyncMock(return_value=pending_after)
     await on_legal_accept(
         callback,
         LegalAcceptCallback(ids="1,2"),
@@ -364,9 +364,10 @@ async def _press_accept(
         AsyncMock(),
         dispatcher or MagicMock(feed_update=AsyncMock()),
     )
-    (call,) = accept.execute.await_args_list
-    assert call.args[0].revision_ids == [1, 2]
-    assert call.args[0].channel == PurchaseChannel.BOT
+    (call,) = accept.await_args_list
+    assert call.args[0] is _GATE_USER
+    assert call.args[1].revision_ids == [1, 2]
+    assert call.args[1].channel == PurchaseChannel.BOT
     return message, dialog_manager.start, callback.answer
 
 

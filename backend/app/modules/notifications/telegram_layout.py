@@ -101,6 +101,13 @@ class _Card:
             return ""
         return self.renderer.text(self.locale, f"gateway-name.{gateway_type}") or str(gateway_type)
 
+    def paid_with(self, gateway_type: object, method: object) -> str:
+        gateway = self.gateway(gateway_type)
+        if not gateway or not method:
+            return gateway
+        name = self.renderer.text(self.locale, f"gateway-method-name.{method}") or str(method)
+        return f"{gateway} · {name}"
+
     def money(self, amount: object, currency: object) -> str:
         if amount is None or currency is None:
             return ""
@@ -201,6 +208,19 @@ LAYOUTS: Final[dict[str, CardLayout]] = {
             ("kind", _enum("backup-kind", "kind"), False),
             ("run", _arg("run_id"), True),
             _ERROR,
+        )
+    ),
+    "BackupS3UploadFailedEvent": CardLayout(
+        details=(
+            ("kind", _enum("backup-kind", "kind"), False),
+            ("run", _arg("run_id"), True),
+            _ERROR,
+        )
+    ),
+    "BackupRestoredEvent": CardLayout(
+        details=(
+            ("kind", _enum("backup-kind", "kind"), False),
+            ("file", _arg("key"), True),
         )
     ),
     "BonusDaysRenewalStuckEvent": CardLayout(
@@ -329,7 +349,11 @@ def _payment(card: _Card) -> Optional[CardBlock]:
     refund = _REFUNDS.get(card.event_type)
     rows: list[CardRow] = [
         ("ID", "" if order_id is None else str(order_id), True),
-        (card.label("payment-method"), card.gateway(gateway), False),
+        (
+            card.label("payment-method"),
+            card.paid_with(gateway, order.payment_method if order is not None else None),
+            False,
+        ),
         (card.label("amount"), card.money(amount, currency), False),
         (card.label("refund"), card.label(refund) if refund else "", False),
     ]
@@ -391,7 +415,11 @@ def _plan(card: _Card) -> Optional[CardBlock]:
     if card.data.subscription is None:
         return None
     plan = card.data.subscription.plan_snapshot
-    values = _plan_values(card, plan.to_json(), expires=not card.data.subscription.is_unlimited)
+    sold = plan.to_json()
+    # a renewal leaves the snapshot's term at the first purchase's; the event has the paid one
+    if isinstance(card.payload.get("duration_days"), int):
+        sold["duration_days"] = card.payload["duration_days"]
+    values = _plan_values(card, sold, expires=not card.data.subscription.is_unlimited)
     previous = card.payload.get("previous_plan_snapshot")
     if isinstance(previous, dict):
         # a plan change shows what changed: "old → new"

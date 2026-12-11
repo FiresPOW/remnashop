@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 from enum import auto
 from typing import Final, Literal, Optional
 
-from app.core.enums import OAuthProvider, UpperStrEnum
+from app.core.enums import Locale, OAuthProvider, UpperStrEnum
 from app.modules.cabinet_auth import TelegramProfileDto
 from app.modules.oauth import CABINET_ONLY_PROVIDERS, OAuthProfile
 from app.modules.users import UserDto
@@ -73,3 +73,70 @@ class MergeTicketDto:
     user_id: int
     other_user_id: int
     claim: IdentityClaimDto
+
+
+@dataclass(frozen=True, kw_only=True)
+class UnlinkIdentityDto:
+    kind: IdentityKind
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class ConfirmMergeDto:
+    token: str
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class RequestLinkEmailCodeDto:
+    email: str
+    locale: Locale
+
+
+@dataclass(frozen=True, kw_only=True)
+class VerifyLinkEmailCodeDto:
+    email: str
+    code: str
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class TelegramLinkSignInDto:
+    token: str
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class RequestTelegramLinkDto:
+    # the bot asks to confirm and this tab polls; without it, the old /link/bot button
+    confirm_in_bot: bool = False
+
+
+@dataclass(frozen=True, kw_only=True)
+class TelegramLinkRequestDto:
+    """What the bot shows before the Telegram account confirms a link."""
+
+    user_id: int
+    account: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class CheckTelegramLinkDto:
+    token: str
+    client_ip: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class TelegramLinkCheckDto:
+    # None while the bot hasn't been answered
+    result: Optional[LinkResultDto] = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class OAuthLinkCallbackDto:
+    provider: OAuthProvider
+    code: str
+    state: str
+    # the binding cookie set by the authorize step
+    binding: Optional[str]
+    client_ip: str

@@ -45,6 +45,10 @@ def referral_url(bot_username: str, code: str) -> str:
     return f"https://t.me/{bot_username}?start={REFERRAL_START_PREFIX}{code}"
 
 
+def cabinet_referral_url(cabinet_url: str, code: str) -> str:
+    return f"{cabinet_url}/?ref={code}"
+
+
 @inject
 async def referrals_getter(
     dialog_manager: DialogManager,
@@ -111,7 +115,14 @@ async def referrals_getter(
         if stats.referral_code and me.username
         else ""
     )
-    data["copy_text"] = label_with_icon(runner, "btn-referrals.copy")
+    # a friend without Telegram signs up in the cabinet, so only with a browser sign-in
+    data["cabinet_referral_url"] = (
+        cabinet_referral_url(config.cabinet.url, stats.referral_code)
+        if stats.referral_code
+        and config.cabinet.url
+        and (await get_cabinet_auth_settings.system()).has_browser_sign_in
+        else ""
+    )
     # referral_url reaches the text through resolve_variable_kwargs
     data["window_text"] = render_window_text(
         runner,

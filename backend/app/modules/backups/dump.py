@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Final
 
 from app.core.config import AppConfig
+from app.core.restore_gate import RESTORE_DIRECTORY
 from app.modules.backups.provenance import sign_backup_file
 
 BACKUP_FILE_MODE: Final[int] = 0o600
@@ -89,6 +90,8 @@ def _build_assets_zip(media_dir: Path, final_path: Path, stop: threading.Event) 
                 if root_path == backups_dir or backups_dir in root_path.parents:
                     dirs[:] = []
                     continue
+                if root_path == media_dir:
+                    dirs[:] = [name for name in dirs if name != RESTORE_DIRECTORY]
                 for name in files:
                     # a thread can't be canceled from outside: it checks between files
                     if stop.is_set():

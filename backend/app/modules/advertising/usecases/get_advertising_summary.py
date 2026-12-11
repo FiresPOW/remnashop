@@ -19,7 +19,7 @@ from app.modules.transactions import TransactionRepository
 
 
 class GetAdvertisingSummaryUseCase(UseCase[GetAdvertisingSummaryDto, AdvertisingSummaryDto]):
-    required_permission = Permission.AD_LINKS_SUMMARY_VIEW
+    required_permission = Permission.AD_LINKS_VIEW
 
     def __init__(
         self,

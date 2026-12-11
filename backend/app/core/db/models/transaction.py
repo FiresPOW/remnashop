@@ -14,6 +14,7 @@ from app.core.enums import (
     DiscountSource,
     FulfillmentHold,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     TransactionStatus,
@@ -98,6 +99,8 @@ class Transaction(BaseSql, TimestampMixin):
     # the gateway's merchant account the payment was created in, where a gateway
     # has more than one (YooKassa's per-channel shops); None: its only or main one
     gateway_account: Mapped[Optional[str]] = mapped_column(String())
+    # chosen at checkout, or the one it was paid with when the gateway's own page chose
+    payment_method: Mapped[Optional[PaymentMethodKind]]
     status: Mapped[TransactionStatus] = mapped_column(
         default=TransactionStatus.PENDING, server_default="PENDING"
     )
@@ -111,6 +114,14 @@ class Transaction(BaseSql, TimestampMixin):
     discount_from_promocode: Mapped[bool] = mapped_column(default=False, server_default="false")
     # the customer's markup, already in base_price
     markup_percent: Mapped[int] = mapped_column(default=0, server_default="0")
+    # the chosen payment method's, on top of final_price; not part of the plan's price
+    method_markup_percent: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), default=Decimal(0), server_default="0"
+    )
+    # what the order was raised by to reach the gateway's minimum; not part of the plan's price
+    min_amount_raise: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), default=Decimal(0), server_default="0"
+    )
     # the plan's promotion, applied before discount_percent
     plan_discount_percent: Mapped[int] = mapped_column(default=0, server_default="0")
     final_price: Mapped[Decimal] = mapped_column(Numeric(10, 2))

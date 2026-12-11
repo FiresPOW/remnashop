@@ -28,10 +28,9 @@ from app.modules.plans.addon_repository import AddOnRepository
 from app.modules.plans.dto import (
     CreateAddOnDto,
     CreatePlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.repository import PricingRepository
@@ -76,13 +75,10 @@ async def _create_subscription(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     plan = await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     use_case = PurchaseSubscriptionUseCase(

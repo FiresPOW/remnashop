@@ -5,6 +5,7 @@ from typing import Literal, Optional, TypeAlias
 from pydantic import field_validator
 
 from app.core.dto import ResponseModel
+from app.core.enums import PurchaseChannel
 from app.core.security.permissions import Permission, PermissionPolicy
 from app.modules.users.dto import UserDto
 
@@ -34,6 +35,8 @@ class UserResponse(ResponseModel):
     bonus_days: int
     is_trial_available: bool
     created_at: Optional[datetime]
+    last_seen_at: Optional[datetime] = None
+    last_seen_channel: Optional[PurchaseChannel] = None
     deleted_at: Optional[datetime] = None
     email_undeliverable_at: Optional[datetime] = None
 
@@ -63,6 +66,7 @@ class CurrentUserResponse(ResponseModel):
     role: RoleName
     effective_permissions: list[Permission]
     password_change_required: bool
+    is_review_account: bool
     language: str
     email: Optional[str]
     telegram_id: Optional[int]

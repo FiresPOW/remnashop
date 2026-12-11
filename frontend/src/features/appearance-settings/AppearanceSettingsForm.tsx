@@ -1,4 +1,4 @@
-import { Globe, Palette, RotateCcw, Upload, X } from "lucide-react";
+import { Globe, Palette, RotateCcw, Snowflake, Upload, X } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,6 +30,7 @@ import { BrandLogo } from "@shared/ui/BrandLogo";
 import { ColorPickerField } from "@shared/ui/ColorPickerField";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { ErrorState } from "@shared/ui/glass/EmptyState";
+import { IconCircle } from "@shared/ui/glass/IconCircle";
 import { Field } from "@shared/ui/glass/Field";
 import { Input } from "@shared/ui/glass/Input";
 import { Section } from "@shared/ui/glass/Section";
@@ -48,13 +49,13 @@ const ACCEPTED_FILE_TYPES = `image/jpeg,image/png,image/webp,${SVG_MIME_TYPE}`;
 const IMAGE_LIMITS: Record<AppearanceImageKind, { minSide: number; maxSide: number; maxKb: number }> = {
   logo: { minSide: 128, maxSide: 1024, maxKb: 1024 },
   favicon: { minSide: 32, maxSide: 512, maxKb: 256 },
-  "app-icon": { minSide: 512, maxSide: 1024, maxKb: 1024 },
+  app_icon: { minSide: 512, maxSide: 1024, maxKb: 1024 },
 };
 
 const IMAGE_FLAGS: Record<AppearanceImageKind, "has_logo" | "has_favicon" | "has_app_icon"> = {
   logo: "has_logo",
   favicon: "has_favicon",
-  "app-icon": "has_app_icon",
+  app_icon: "has_app_icon",
 };
 
 const ACCENT_COLOR_PRESETS: readonly string[] = [
@@ -211,12 +212,63 @@ function InnerCard({ children }: { children: ReactNode }) {
   return <div className={`flex flex-col gap-3 p-3.5 ${GLASS_INNER_CARD_CLASS}`}>{children}</div>;
 }
 
+const SNOW_PREVIEW_FLAKES: [number, number][] = [
+  [12, 6],
+  [36, 14],
+  [60, 4],
+  [24, 34],
+  [70, 30],
+];
+
+// a thumbnail: a card under falling flakes, capped with snow when drifts are on
+function SnowOption({
+  drifts,
+  active,
+  title,
+  hint,
+  onSelect,
+}: {
+  drifts: boolean;
+  active: boolean;
+  title: string;
+  hint: string;
+  onSelect: () => void;
+}) {
+  return (
+    <Pressable
+      type="button"
+      onClick={onSelect}
+      className={`flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors ${
+        active ? "border-primary/35 bg-primary/15" : "border-glass-border bg-white/[0.03] hover:bg-white/[0.06]"
+      }`}
+    >
+      <span className="relative h-12 w-20 shrink-0 overflow-hidden rounded-xl bg-black/30">
+        {SNOW_PREVIEW_FLAKES.map(([left, top]) => (
+          <span key={left} className="absolute size-[3px] rounded-full bg-white/80" style={{ left, top }} />
+        ))}
+        <span className="absolute inset-x-2.5 top-4 bottom-2 rounded-lg bg-white/10" />
+        {drifts && <span className="absolute inset-x-2.5 top-3 h-1.5 rounded-t-lg rounded-b-sm bg-white/90" />}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-sm font-medium text-foreground">{title}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span>
+      </span>
+    </Pressable>
+  );
+}
+
 // The cabinet's card has no live preview: it would repaint the dashboard, not the cabinet.
 export function AppearanceSettingsForm({ target }: { target: AppearanceTarget }) {
   const { t } = useTranslation();
   const isDashboard = target === "dashboard";
   const reloadAppearance = useReloadAppearance();
-  const { setPreviewColor, setPreviewShaderColors, setPreviewShaderEnabled } = useAppearancePreview();
+  const {
+    setPreviewColor,
+    setPreviewShaderColors,
+    setPreviewShaderEnabled,
+    setPreviewSnowEnabled,
+    setPreviewSnowDriftsEnabled,
+  } = useAppearancePreview();
   const permissions = usePermissions();
   // null: nothing stored, the default name applies
   const [brandName, setBrandName] = useState<string | null>(null);
@@ -233,6 +285,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   const [shaderTones, setShaderTones] = useState<(string | null)[]>([...NO_PINNED_TONES]);
   const [shaderColorsTouched, setShaderColorsTouched] = useState(false);
   const [shaderEnabled, setShaderEnabled] = useState(true);
+  const [snowEnabled, setSnowEnabled] = useState(false);
+  const [snowDriftsEnabled, setSnowDriftsEnabled] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
@@ -253,6 +307,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     setShaderTones(data.shader_tones ?? [...NO_PINNED_TONES]);
     setShaderColorsTouched(false);
     setShaderEnabled(data.shader_enabled);
+    setSnowEnabled(data.snow_enabled);
+    setSnowDriftsEnabled(data.snow_drifts_enabled);
   };
 
   const [state, , setData] = useAsyncResource((signal) => getAppearance(target, signal), {
@@ -286,6 +342,15 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     if (isDashboard) setPreviewShaderEnabled(shaderEnabled);
   }, [isDashboard, shaderEnabled, setPreviewShaderEnabled]);
 
+  // off until loaded, so an enabled snowfall isn't blanked while the form fetches
+  const isLoaded = state.kind === "ready";
+  useEffect(() => {
+    if (isDashboard && isLoaded) {
+      setPreviewSnowEnabled(snowEnabled);
+      setPreviewSnowDriftsEnabled(snowDriftsEnabled);
+    }
+  }, [isDashboard, isLoaded, snowEnabled, snowDriftsEnabled, setPreviewSnowEnabled, setPreviewSnowDriftsEnabled]);
+
   // AppearanceProvider outlives this form: leaving unsaved must drop the preview
   useEffect(() => {
     if (!isDashboard) return;
@@ -293,8 +358,17 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
       setPreviewColor(null);
       setPreviewShaderColors(null);
       setPreviewShaderEnabled(null);
+      setPreviewSnowEnabled(null);
+      setPreviewSnowDriftsEnabled(null);
     };
-  }, [isDashboard, setPreviewColor, setPreviewShaderColors, setPreviewShaderEnabled]);
+  }, [
+    isDashboard,
+    setPreviewColor,
+    setPreviewShaderColors,
+    setPreviewShaderEnabled,
+    setPreviewSnowEnabled,
+    setPreviewSnowDriftsEnabled,
+  ]);
 
   const setAccent = (value: string) => {
     if (!ACCENT_COLOR_PRESETS.includes(value.toLowerCase())) {
@@ -338,6 +412,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
         shader_base: shaderColorsTouched ? (ownShaderBase ? shaderBase : "") : undefined,
         shader_tones: shaderColorsTouched ? shaderTones : undefined,
         shader_enabled: shaderEnabled,
+        snow_enabled: snowEnabled,
+        snow_drifts_enabled: snowDriftsEnabled,
       });
       seedBranding(saved);
       setData(saved);
@@ -356,14 +432,14 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     setIsResetting(true);
     try {
       // Each image goes through its own delete endpoint so its permission still applies.
-      if (state.kind === "ready" && state.data.has_logo && permissions.includes("APPEARANCE_LOGO_DELETE")) {
+      if (state.kind === "ready" && state.data.has_logo && permissions.includes("APPEARANCE_IMAGE_DELETE")) {
         await deleteAppearanceImage(target, "logo");
       }
-      if (state.kind === "ready" && state.data.has_favicon && permissions.includes("APPEARANCE_FAVICON_DELETE")) {
+      if (state.kind === "ready" && state.data.has_favicon && permissions.includes("APPEARANCE_IMAGE_DELETE")) {
         await deleteAppearanceImage(target, "favicon");
       }
-      if (state.kind === "ready" && state.data.has_app_icon && permissions.includes("APPEARANCE_APP_ICON_DELETE")) {
-        await deleteAppearanceImage(target, "app-icon");
+      if (state.kind === "ready" && state.data.has_app_icon && permissions.includes("APPEARANCE_IMAGE_DELETE")) {
+        await deleteAppearanceImage(target, "app_icon");
       }
       const data = await resetAppearanceSettings(target);
       seedBranding(data);
@@ -385,12 +461,12 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
   };
 
   const canManage = permissions.includes("APPEARANCE_SETTINGS_MANAGE");
-  const canReset = permissions.includes("APPEARANCE_SETTINGS_RESET");
-  const canLogo = permissions.includes("APPEARANCE_LOGO_UPLOAD") || permissions.includes("APPEARANCE_LOGO_DELETE");
+  const canReset = permissions.includes("APPEARANCE_SETTINGS_MANAGE");
+  const canLogo = permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canFavicon =
-    permissions.includes("APPEARANCE_FAVICON_UPLOAD") || permissions.includes("APPEARANCE_FAVICON_DELETE");
+    permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canAppIcon =
-    permissions.includes("APPEARANCE_APP_ICON_UPLOAD") || permissions.includes("APPEARANCE_APP_ICON_DELETE");
+    permissions.includes("APPEARANCE_IMAGE_UPLOAD") || permissions.includes("APPEARANCE_IMAGE_DELETE");
   const canImages = canLogo || canFavicon || canAppIcon;
 
   const dirty =
@@ -398,7 +474,9 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
     (isBrandNameChanged ||
       colorTouched ||
       shaderColorsTouched ||
-      shaderEnabled !== state.data.shader_enabled);
+      shaderEnabled !== state.data.shader_enabled ||
+      snowEnabled !== state.data.snow_enabled ||
+      snowDriftsEnabled !== state.data.snow_drifts_enabled);
 
   const resetButton = canReset && (
     <Button variant="glassDanger" isLoading={isResetting} onClick={() => setIsResetConfirmOpen(true)}>
@@ -456,8 +534,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                           hasImage={state.data.has_logo}
                           label={t("settings.appearance.logoLabel")}
                           hint={t("settings.appearance.logoHint")}
-                          canUpload={permissions.includes("APPEARANCE_LOGO_UPLOAD")}
-                          canDelete={permissions.includes("APPEARANCE_LOGO_DELETE")}
+                          canUpload={permissions.includes("APPEARANCE_IMAGE_UPLOAD")}
+                          canDelete={permissions.includes("APPEARANCE_IMAGE_DELETE")}
                           onChanged={(hasImage) => handleImageChanged("logo", hasImage)}
                         />
                         </div>
@@ -470,8 +548,8 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                           hasImage={state.data.has_favicon}
                           label={t("settings.appearance.faviconLabel")}
                           hint={t("settings.appearance.faviconHint")}
-                          canUpload={permissions.includes("APPEARANCE_FAVICON_UPLOAD")}
-                          canDelete={permissions.includes("APPEARANCE_FAVICON_DELETE")}
+                          canUpload={permissions.includes("APPEARANCE_IMAGE_UPLOAD")}
+                          canDelete={permissions.includes("APPEARANCE_IMAGE_DELETE")}
                           onChanged={(hasImage) => handleImageChanged("favicon", hasImage)}
                         />
                         </div>
@@ -480,13 +558,13 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                         <div className="min-w-0 flex-1">
                         <ImageSlot
                           target={target}
-                          kind="app-icon"
+                          kind="app_icon"
                           hasImage={state.data.has_app_icon}
                           label={t("settings.appearance.appIconLabel")}
                           hint={t("settings.appearance.appIconHint")}
-                          canUpload={permissions.includes("APPEARANCE_APP_ICON_UPLOAD")}
-                          canDelete={permissions.includes("APPEARANCE_APP_ICON_DELETE")}
-                          onChanged={(hasImage) => handleImageChanged("app-icon", hasImage)}
+                          canUpload={permissions.includes("APPEARANCE_IMAGE_UPLOAD")}
+                          canDelete={permissions.includes("APPEARANCE_IMAGE_DELETE")}
+                          onChanged={(hasImage) => handleImageChanged("app_icon", hasImage)}
                         />
                         </div>
                       )}
@@ -545,9 +623,7 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                         onChange={setShaderEnabled}
                       />
                     </div>
-                    <div
-                      className={`flex flex-col gap-2.5 transition-opacity ${shaderEnabled ? "" : "pointer-events-none opacity-40"}`}
-                    >
+                    <div className="flex flex-col gap-2.5">
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-sm text-foreground">{t("settings.appearance.shaderOwnBaseLabel")}</span>
                         <Switch
@@ -585,7 +661,41 @@ export function AppearanceSettingsForm({ target }: { target: AppearanceTarget })
                       </div>
                     </div>
                   </div>
+
                 </InnerCard>
+              )}
+
+              {canManage && (
+                <div className="lg:col-span-2">
+                  <InnerCard>
+                    <div className="flex items-center gap-3">
+                      <IconCircle icon={Snowflake} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">{t("settings.appearance.snowEnabledLabel")}</p>
+                        <p className="text-xs text-muted-foreground">{t(isDashboard ? "settings.appearance.snowHint" : "settings.appearance.snowHintCabinet")}</p>
+                      </div>
+                      <Switch checked={snowEnabled} onChange={setSnowEnabled} />
+                    </div>
+                    <div
+                      className={`grid gap-2 transition-opacity sm:grid-cols-2 ${snowEnabled ? "" : "pointer-events-none opacity-40"}`}
+                    >
+                      <SnowOption
+                        drifts={false}
+                        active={!snowDriftsEnabled}
+                        title={t("settings.appearance.snowOnlyFlakes")}
+                        hint={t("settings.appearance.snowOnlyFlakesHint")}
+                        onSelect={() => setSnowDriftsEnabled(false)}
+                      />
+                      <SnowOption
+                        drifts
+                        active={snowDriftsEnabled}
+                        title={t("settings.appearance.snowWithDrifts")}
+                        hint={t("settings.appearance.snowWithDriftsHint")}
+                        onSelect={() => setSnowDriftsEnabled(true)}
+                      />
+                    </div>
+                  </InnerCard>
+                </div>
               )}
             </div>
         )}

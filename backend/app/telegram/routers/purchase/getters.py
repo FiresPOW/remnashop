@@ -16,6 +16,7 @@ from app.core.enums import (
     PurchaseType,
 )
 from app.core.exceptions import AppError
+from app.core.utils.telegram_text import plain_to_html
 from app.modules.legal import ListVisibleLegalDocumentsUseCase
 from app.modules.recurring_payments import (
     GetCheckoutRecurringTermsUseCase,
@@ -52,25 +53,29 @@ from app.telegram.routers.purchase.handlers import (
     RECURRING_ACCEPTED_KEY,
     RECURRING_DECLINED_KEY,
     RECURRING_TERMS_KEY,
+    RENEW_TARGET_KEY,
     catalog_query,
     checkout_data,
     checkout_quoter,
     clear_recurring_choice,
+    method_name_key,
     plans_for,
     price_in,
+    price_key,
     selected_plan,
+    selected_price,
+    selected_price_key,
 )
 
 
-def _price(prices: dict[str, str], currency: str) -> str:
-    return format_price(Decimal(prices[currency]))
+def _price(prices: dict[str, str], key: str) -> str:
+    return format_price(Decimal(prices[key]))
 
 
 def _original_price(data: dict[str, Any]) -> str:
     # empty without a discount: the confirm text drops the line
-    currency = data["currency"]
-    base = data.get("base_prices", {}).get(currency)
-    if base is None or Decimal(base) <= Decimal(data["prices"][currency]):
+    base = data.get("base_prices", {}).get(selected_price_key(data))
+    if base is None or Decimal(base) <= selected_price(data):
         return ""
     return format_price(Decimal(base))
 
@@ -303,13 +308,18 @@ async def method_getter(
         ),
         "methods": [
             {
-                "id": method["gateway_type"],
+                "id": method.get("id", method["gateway_type"]),
+                "is_recommended": method.get("is_recommended", False),
                 "label": label_with_icon(
                     runner,
                     "btn-purchase.method",
-                    gateway=runner.get(f"gateway-name.{method['gateway_type']}"),
-                    price=_price(data["prices"], method["currency"]),
+                    gateway=runner.get(
+                        method.get("name_key") or f"gateway-name.{method['gateway_type']}"
+                    ),
+                    price=_price(data["prices"], price_key(method)),
                     currency_symbol=Currency(method["currency"]).symbol,
+                    markup=Decimal(method.get("markup_percent", "0")),
+                    min_amount=1 if method.get("min_amount") else 0,
                 ),
             }
             for method in data.get("methods", [])
@@ -370,14 +380,14 @@ async def confirm_getter(
         clear_recurring_choice(data)
     if terms is not None:
         data[RECURRING_TERMS_KEY] = terms.model_dump(mode="json")
-        data["prices"][data["currency"]] = str(terms.initial_amount)
-        data.setdefault("base_prices", {})[data["currency"]] = str(terms.amount_limit)
+        data["prices"][selected_price_key(data)] = str(terms.initial_amount)
+        data.setdefault("base_prices", {})[selected_price_key(data)] = str(terms.amount_limit)
         if prechecked and not data.get(RECURRING_DECLINED_KEY):
             # the shop starts the box ticked: these terms, until the customer unticks it
             data.setdefault(RECURRING_ACCEPTED_KEY, terms.terms_id)
     accepted = bool(terms and data.get(RECURRING_ACCEPTED_KEY) == terms.terms_id)
     notices = [html.escape(terms.summary)] if terms else []
-    if data.get("recurring_required") and Decimal(data["prices"][data["currency"]]) > 0:
+    if data.get("recurring_required") and selected_price(data) > 0:
         notices.append(render_window_text(runner, "frg-purchase-recurring-required"))
     if (
         renewed is not None
@@ -406,12 +416,12 @@ async def confirm_getter(
             traffic_limit=traffic_limit,
             device_limit=device_limit,
             period=format_period(runner, data["duration_days"]),
-            price=_price(data["prices"], data["currency"]),
-            is_free=int(Decimal(data["prices"][data["currency"]]) == 0),
+            price=_price(data["prices"], selected_price_key(data)),
+            is_free=int(selected_price(data) == 0),
             original_price=_original_price(data),
             currency_symbol=Currency(data["currency"]).symbol,
             # a free order has no method to name: the line drops
-            method=runner.get(f"gateway-name.{data['gateway_type']}")
+            method=TrustedHtml(plain_to_html(runner.get(method_name_key(data))))
             if data["gateway_type"]
             else "",
             type_notice=_type_notice(runner, purchase_type, data),
@@ -426,7 +436,7 @@ async def confirm_getter(
         "recurring_terms": terms is not None,
         "can_pay": not data.get("recurring_required", False)
         or accepted
-        or Decimal(data["prices"][data["currency"]]) == 0,
+        or selected_price(data) == 0,
         "recurring_on_text": label_with_icon(runner, "btn-recurring.consent-off"),
         "recurring_off_text": label_with_icon(runner, "btn-recurring.consent-on"),
         "recurring_terms_text": label_with_icon(runner, "btn-recurring.terms"),
@@ -504,12 +514,34 @@ async def link_choice_getter(
 @inject
 async def new_choice_getter(
     dialog_manager: DialogManager,
+    list_own_subscriptions: FromDishka[ListOwnSubscriptionsUseCase],
     i18n: FromDishka[TranslatorHub],
     **kwargs: Any,
 ) -> dict[str, Any]:
     runner = _runner(dialog_manager, i18n)
+    user: UserDto = dialog_manager.middleware_data[USER_KEY]
+    target = dialog_manager.dialog_data.get(RENEW_TARGET_KEY)
+    single = (
+        next((s for s in await list_own_subscriptions(user) if s.id == target["id"]), None)
+        if target
+        else None
+    )
+    if single is None:
+        return {
+            "window_text": render_window_text(runner, "msg-purchase-new-choice"),
+            "single": False,
+            "renew_text": "",
+            "confirm_text": label_with_icon(runner, "btn-purchase.confirm-new"),
+            "cancel_text": label_with_icon(runner, "btn-purchase.cancel-new"),
+        }
     return {
-        "window_text": render_window_text(runner, "msg-purchase-new-choice"),
-        "confirm_text": label_with_icon(runner, "btn-purchase.confirm-new"),
+        "window_text": render_window_text(
+            runner,
+            "msg-purchase-renew-choice",
+            plan_name=single.plan_snapshot.display_name(user.language),
+        ),
+        "single": True,
+        "renew_text": label_with_icon(runner, "btn-purchase.renew-instead"),
+        "confirm_text": label_with_icon(runner, "btn-purchase.buy-another"),
         "cancel_text": label_with_icon(runner, "btn-purchase.cancel-new"),
     }

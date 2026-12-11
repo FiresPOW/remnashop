@@ -1,6 +1,9 @@
-import { Copy, Globe, Hash, Layers, Receipt, RefreshCw, Settings, TrendingUp, User } from "lucide-react";
+import { Check, Copy, Database, Globe, Hash, Layers, Receipt, RefreshCw, Settings, TrendingUp, User } from "lucide-react";
+import type { ParseKeys } from "i18next";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 
+import { OrderedChoicesField } from "@features/gateway-settings/OrderedChoicesField";
 import { DebugSection, Specimen } from "@pages/debug/debug-ui";
 import { useKit } from "@pages/debug/use-kit";
 import { normalizeEmail } from "@shared/lib/chip-normalizers";
@@ -54,6 +57,8 @@ export function FieldsSection() {
   const [date, setDate] = useState("2026-09-29");
   const [dateTime, setDateTime] = useState("2026-09-29T18:30");
   const [range, setRange] = useState({ start: "2026-09-10", end: "2026-09-18" });
+  const [methods, setMethods] = useState("SBP,BANK_CARD,ALL");
+  const { t } = useTranslation();
   const options = [
     { value: "ru", label: "Русский", icon: Globe },
     { value: "en", label: "English", icon: Globe },
@@ -155,6 +160,17 @@ export function FieldsSection() {
       </Specimen>
       <Specimen name="TextInput" usage={k("u.editorFields")} stage="stretch">
         <TextInput defaultValue="42" />
+      </Specimen>
+      <Specimen name="OrderedChoicesField" usage={k("u.orderedChoices")} stage="stretch">
+        <Field label={t("settings.gateways.fields.payment_methods")}>
+          <OrderedChoicesField
+            options={["SBP", "BANK_CARD", "SBERPAY", "TPAY", "ALFA_PAY", "YOO_MONEY", "ALL"]}
+            value={methods}
+            labelOf={(value) => t(`settings.gateways.choices.payment_methods.${value}` as ParseKeys)}
+            onChange={setMethods}
+            disabled={false}
+          />
+        </Field>
       </Specimen>
     </DebugSection>
   );
@@ -285,6 +301,9 @@ export function TablesSection() {
             </ListRow>
           </div>
         </div>
+      </Specimen>
+      <Specimen name="ListRow · selected" usage={k("u.listRowSelected")} stage="stretch" wide>
+        <SelectableRows />
       </Specimen>
       <Specimen name="table · page" usage={k("u.table")} stage="stretch">
         <div className={PANEL}>
@@ -439,6 +458,27 @@ function RowsDemo() {
           </SectionRows>
         </div>
       </div>
+    </div>
+  );
+}
+
+function SelectableRows() {
+  const k = useKit();
+  const [selected, setSelected] = useState(1);
+  return (
+    <div className="flex flex-col gap-2">
+      {["03.12.2026", "02.12.2026", "01.12.2026"].map((date, index) => (
+        <ListRow
+          key={date}
+          selected={index === selected}
+          onClick={() => setSelected(index)}
+          className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3"
+        >
+          <IconCircle icon={Database} />
+          <CellText title={k("s.backupFile")} sub={date} />
+          {index === selected ? <Check size={18} className="text-primary" /> : <span />}
+        </ListRow>
+      ))}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import asyncio
+from dataclasses import replace
 from datetime import timedelta
 from decimal import Decimal
 from typing import Optional
@@ -8,10 +9,12 @@ import pytest
 from sqlalchemy import update
 
 from app.core.db.models.transaction import Transaction
+from app.core.db.uow import UnitOfWork
 from app.core.enums import (
     Currency,
     DiscountSource,
     PaymentGatewayType,
+    PaymentMethodKind,
     PromocodeRewardType,
     PurchaseChannel,
     PurchaseType,
@@ -28,12 +31,15 @@ from app.modules.transactions.events import (
     TransactionPartiallyRefundedEvent,
     TransactionRefundedEvent,
 )
+from app.modules.transactions.fulfillment import settle_verified_payment
 from app.modules.transactions.gateways.base import ProviderPayment, WebhookAck, WebhookSignal
 from app.modules.transactions.gateways.factory import PaymentGatewayFactory
+from app.modules.transactions.repository import TransactionRepository
 from app.modules.transactions.usecases import (
     HandlePaymentWebhookUseCase,
     PruneExpiredTransactionsUseCase,
 )
+from app.modules.users import UserRepository
 from app.modules.users.dto import UpdateUserDto
 from tests.fakes.dispatch import RecordingDispatch
 from tests.fakes.events import RecordingEventPublisher
@@ -643,3 +649,43 @@ async def test_refund_for_an_unknown_order_is_ignored(
     )
 
     assert publisher.events == []
+
+
+@pytest.mark.parametrize(
+    ("chosen", "paid_with", "stored"),
+    [
+        (None, PaymentMethodKind.SBP, PaymentMethodKind.SBP),
+        (PaymentMethodKind.BANK_CARD, PaymentMethodKind.SBP, PaymentMethodKind.BANK_CARD),
+        (None, None, None),
+    ],
+)
+async def test_settling_records_the_method_only_when_none_was_chosen(
+    chosen: Optional[PaymentMethodKind],
+    paid_with: Optional[PaymentMethodKind],
+    stored: Optional[PaymentMethodKind],
+    transaction_repository: TransactionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    user_id: int,
+    plan_id: int,
+) -> None:
+    async with uow:
+        order = await transaction_repository.create(
+            replace(
+                _pending_order(user_id=user_id, plan_id=plan_id, source=DiscountSource.NONE),
+                payment_method=chosen,
+            )
+        )
+
+    settled = await settle_verified_payment(
+        order,
+        replace(_PAID, payment_method=paid_with),
+        transaction_repository=transaction_repository,
+        user_repository=user_repository,
+        event_publisher=RecordingEventPublisher(),
+        uow=uow,
+        dispatch=RecordingDispatch(),
+    )
+
+    assert settled
+    assert (await transaction_repository.get_by_id(order.id)).payment_method is stored

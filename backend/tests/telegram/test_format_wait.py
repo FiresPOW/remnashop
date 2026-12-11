@@ -5,8 +5,8 @@ import pytest
 import app.telegram.i18n as i18n
 from app.core.enums import Locale
 from app.core.utils.time import datetime_now
-from app.telegram.i18n import build_translator_hub, format_wait
-from tests.seeded_translations import seeded_fluent_source
+from app.telegram.i18n import format_wait
+from tests.seeded_translations import seeded_hub
 
 
 @pytest.mark.parametrize(
@@ -26,6 +26,6 @@ def test_wait_is_days_and_hours_or_hours_and_minutes(
 ) -> None:
     now = datetime_now()
     monkeypatch.setattr(i18n, "datetime_now", lambda: now)
-    hub = build_translator_hub([Locale.RU], {Locale.RU: seeded_fluent_source(Locale.RU)}, Locale.RU)
+    hub = seeded_hub(Locale.RU)
 
     assert format_wait(hub.get_translator_by_locale("ru"), now + left) == expected

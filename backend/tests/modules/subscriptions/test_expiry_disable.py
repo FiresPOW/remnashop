@@ -21,7 +21,6 @@ from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
 )
 from app.modules.plans.repository import PlanRepository
@@ -156,6 +155,20 @@ def test_customer_sees_an_expiry_switch_off_as_expired() -> None:
     assert response.status is SubscriptionStatus.EXPIRED
 
 
+@pytest.mark.parametrize("status", [SubscriptionStatus.ACTIVE, SubscriptionStatus.LIMITED])
+def test_customer_sees_a_live_row_past_its_expiry_as_expired(status: SubscriptionStatus) -> None:
+    now = datetime_now()
+    stale = _row(status=status, is_trial=True, expire_at=now - timedelta(hours=1))
+    running = _row(status=status, expire_at=now + timedelta(hours=1))
+    by_admin = _row(status=SubscriptionStatus.DISABLED, expire_at=now - timedelta(hours=1))
+
+    assert stale.customer_status is SubscriptionStatus.EXPIRED
+    assert running.customer_status is status
+    assert by_admin.customer_status is SubscriptionStatus.DISABLED
+    response = OwnSubscriptionResponse.from_dto(stale, secret="s", locale=Locale.EN)
+    assert response.status is SubscriptionStatus.EXPIRED
+
+
 class _Rule:
     def __init__(
         self,
@@ -237,10 +250,7 @@ async def _plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 

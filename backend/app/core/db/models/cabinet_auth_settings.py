@@ -1,6 +1,7 @@
+from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import String
+from sqlalchemy import DateTime, String
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -8,7 +9,7 @@ from app.core.constants import DEFAULT_ALLOWED_EMAIL_DOMAINS
 from app.core.db.base import BaseSql
 from app.core.db.encrypted_string import EncryptedString
 from app.core.db.timestamp import TimestampMixin
-from app.core.enums import CaptchaProvider
+from app.core.enums import CaptchaMode, CaptchaProvider
 
 
 class CabinetAuthSettings(BaseSql, TimestampMixin):
@@ -33,5 +34,13 @@ class CabinetAuthSettings(BaseSql, TimestampMixin):
     captcha_provider: Mapped[CaptchaProvider] = mapped_column(
         default=CaptchaProvider.TURNSTILE, server_default="TURNSTILE"
     )
+    captcha_mode: Mapped[CaptchaMode] = mapped_column(
+        default=CaptchaMode.ALWAYS, server_default="ALWAYS"
+    )
     captcha_site_key: Mapped[Optional[str]] = mapped_column(String(255))
     captcha_secret_key: Mapped[Optional[str]] = mapped_column(EncryptedString())
+    # the site-review account's credentials (users.is_review_account); the
+    # password is kept readable so the owner can pass it on
+    review_login: Mapped[Optional[str]] = mapped_column(String(32))
+    review_password: Mapped[Optional[str]] = mapped_column(EncryptedString())
+    review_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))

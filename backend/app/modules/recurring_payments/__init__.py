@@ -14,6 +14,7 @@ from app.modules.recurring_payments.events import (
 )
 from app.modules.recurring_payments.policy import RecurringReason
 from app.modules.recurring_payments.ports import RecurringTermsTexts
+from app.modules.recurring_payments.restored_database import pause_restored_recurring
 from app.modules.recurring_payments.usecases import (
     GetCheckoutRecurringTermsUseCase,
     GetOwnRecurringPaymentUseCase,
@@ -36,4 +37,5 @@ __all__ = [
     "SetOwnRecurringPaymentUseCase",
     "SetRecurringPaymentDto",
     "get_recurring_payments_providers",
+    "pause_restored_recurring",
 ]

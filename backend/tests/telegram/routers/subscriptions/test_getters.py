@@ -24,7 +24,6 @@ from app.telegram.dialogs.context import (
     selected_subscription_id,
 )
 from app.telegram.dialogs.rendering import UNAVAILABLE_BUTTONS_KEY, label_with_icon
-from app.telegram.i18n import build_translator_hub
 from app.telegram.routers.subscriptions.dialog import subscription_card
 from app.telegram.routers.subscriptions.getters import (
     DEVICE_HAS_NAME_KEY,
@@ -37,7 +36,7 @@ from app.telegram.routers.subscriptions.handlers import (
     AUTO_RENEW_CONFIRM_OFF_KEY,
     SELECTED_HWID_KEY,
 )
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_hub
 
 
 @pytest.fixture(autouse=True)
@@ -64,7 +63,13 @@ def _user() -> MagicMock:
 
 
 def _subscription(id: int, url: str) -> MagicMock:
-    return MagicMock(id=id, url=url, status=SubscriptionStatus.ACTIVE, effective_device_limit=1)
+    return MagicMock(
+        id=id,
+        url=url,
+        status=SubscriptionStatus.ACTIVE,
+        customer_status=SubscriptionStatus.ACTIVE,
+        effective_device_limit=1,
+    )
 
 
 async def test_condition_data_uses_the_selected_subscription() -> None:
@@ -88,6 +93,18 @@ async def test_condition_data_without_a_selection_uses_the_first_subscription() 
     data = await build_condition_data(_user(), active, trial, MagicMock(), cabinet_url="")
 
     assert data["connect_url"] == "https://a"
+
+
+async def test_condition_data_without_a_selection_links_the_first_working_subscription() -> None:
+    limited = _subscription(1, "https://a")
+    limited.status = limited.customer_status = SubscriptionStatus.LIMITED
+    active = [limited, _subscription(2, "https://b"), _subscription(3, "")]
+    trial = AsyncMock(return_value=MagicMock(is_trial_available=False, plan=None))
+
+    data = await build_condition_data(_user(), active, trial, MagicMock(), cabinet_url="")
+
+    assert data["connect_url"] == "https://b"
+    assert data["connectable_count"] == 1
 
 
 async def test_condition_data_for_a_gone_selection_has_no_subscription() -> None:
@@ -272,7 +289,7 @@ async def test_subscription_terms_can_be_read_before_enabling_and_while_paused(
 
 
 def test_retry_notice_shows_the_reason_and_actual_next_attempt():
-    hub = build_translator_hub([Locale.RU], {Locale.RU: seeded_fluent_source(Locale.RU)}, Locale.RU)
+    hub = seeded_hub(Locale.RU)
     state = RecurringPaymentStateDto(
         subscription_id=1,
         enabled=True,
@@ -314,7 +331,7 @@ async def test_paused_subscription_keeps_the_withdrawal_button(monkeypatch):
     monkeypatch.setattr(getters, "window_banner", AsyncMock(return_value=None))
     monkeypatch.setattr(getters, "render_dialog_buttons", AsyncMock(return_value=[]))
     monkeypatch.setattr(getters, "render_window_text", lambda *args, **kwargs: "Subscription")
-    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    hub = seeded_hub(Locale.EN)
     result = await getters.subscription_card_getter.__dishka_orig_func__(
         manager,
         config=MagicMock(),
@@ -357,7 +374,7 @@ async def test_the_card_asks_to_keep_auto_renewal_before_turning_it_off(monkeypa
     monkeypatch.setattr(
         getters, "render_window_text", lambda runner, key, **kwargs: rendered.append(key) or key
     )
-    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    hub = seeded_hub(Locale.EN)
     result = await getters.subscription_card_getter.__dishka_orig_func__(
         manager,
         config=MagicMock(),
@@ -402,7 +419,7 @@ async def test_a_card_with_auto_renewal_off_draws_its_enable_button(monkeypatch)
     monkeypatch.setattr(getters, "window_banner", AsyncMock(return_value=None))
     monkeypatch.setattr(getters, "render_dialog_buttons", AsyncMock(return_value=[]))
     monkeypatch.setattr(getters, "render_window_text", lambda *args, **kwargs: "Subscription")
-    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    hub = seeded_hub(Locale.EN)
     data = await getters.subscription_card_getter.__dishka_orig_func__(
         manager,
         config=MagicMock(),
@@ -421,7 +438,7 @@ async def test_a_card_with_auto_renewal_off_draws_its_enable_button(monkeypatch)
 
 
 def test_withdrawal_during_a_sent_payment_says_the_payment_may_complete() -> None:
-    hub = build_translator_hub([Locale.EN], {Locale.EN: seeded_fluent_source(Locale.EN)}, Locale.EN)
+    hub = seeded_hub(Locale.EN)
     state = RecurringPaymentStateDto(
         subscription_id=7,
         enabled=False,

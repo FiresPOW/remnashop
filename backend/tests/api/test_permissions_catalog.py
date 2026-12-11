@@ -99,7 +99,6 @@ def test_dialogs_permissions_registered() -> None:
         Permission.DIALOGS_WINDOWS_BUTTONS_UPDATE,
         Permission.DIALOGS_WINDOWS_CREATE,
         Permission.DIALOGS_WINDOWS_DELETE,
-        Permission.DIALOGS_WINDOWS_RESET,
         Permission.DIALOGS_WINDOWS_RESET_ALL,
     ):
         assert perm in PERMISSION_METADATA

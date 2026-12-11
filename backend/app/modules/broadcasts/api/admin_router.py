@@ -20,8 +20,6 @@ from app.core.constants import (
     SEARCH_MAX_LENGTH,
 )
 from app.core.enums import BroadcastChannel, BroadcastRecipientStatus, BroadcastStatus
-from app.core.exceptions import PermissionDeniedError
-from app.core.security.permissions import Permission, PermissionPolicy
 from app.modules.broadcasts.api.schemas import (
     AudiencePreviewResponse,
     BroadcastEmailImageResponse,
@@ -304,8 +302,7 @@ async def upload_broadcast_media(
 ) -> BroadcastResponse:
     # raw body, no File()/Form(): FastAPI would parse a form before require_admin runs;
     # the permission is checked before the body too, so a refused caller uploads nothing
-    if not PermissionPolicy.has_permission(actor, Permission.BROADCASTS_MEDIA_SET):
-        raise PermissionDeniedError
+    use_case.check_permissions(actor)
     async with _receive_upload(request, config.media_dir, BROADCAST_MEDIA_MAX_BYTES) as upload:
         result = await use_case(
             actor,
@@ -359,8 +356,7 @@ async def upload_broadcast_email_image(
     actor: Actor = Depends(require_admin),
 ) -> BroadcastEmailImageResponse:
     # permission before the body, as with media: a refused caller uploads nothing
-    if not PermissionPolicy.has_permission(actor, Permission.BROADCASTS_EMAIL_IMAGE_ADD):
-        raise PermissionDeniedError
+    use_case.check_permissions(actor)
     async with _receive_upload(request, config.media_dir, MAX_EMAIL_IMAGE_BYTES) as upload:
         result = await use_case(
             actor,

@@ -1,6 +1,6 @@
 from dataclasses import replace
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any, Final, Optional
 from uuid import uuid4
 
 import pytest
@@ -21,8 +21,10 @@ from app.modules.subscriptions.credit_segment_repository import CreditSegmentRep
 from app.modules.subscriptions.dto import (
     PushSubscriptionToPanelDto,
     SubscriptionDto,
+    SubscriptionSquadsDto,
     SyncSubscriptionStatusDto,
     SyncToPanelOptionsDto,
+    UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
@@ -34,7 +36,7 @@ from app.modules.subscriptions.usecases import (
     PushSubscriptionToPanelUseCase,
     SyncAllToPanelUseCase,
     SyncSubscriptionStatusUseCase,
-    UpdateSubscriptionSquadsUseCase,
+    UpdateSubscriptionUseCase,
 )
 from app.modules.users.dto import UserDto
 from app.modules.users.repository import UserRepository
@@ -60,6 +62,33 @@ def _sync(
             subscription_repository, CreditSegmentRepository(subscription_repository.session)
         ),
         sdk or unused_sdk(),
+        SettingsRepository(subscription_repository.session),
+    )
+
+
+# both reach the panel, so both race a grace switch the same way
+_RACING_EDITS: Final[list[dict[str, Any]]] = [
+    {"squads": SubscriptionSquadsDto(internal_squads=[_PLAN_SQUAD], external_squad=None)},
+    {"device_limit": 9},
+]
+
+
+def _update_use_case(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    remnawave_sdk: RemnawaveSDK,
+    event_publisher: EventPublisher,
+    uow: UnitOfWork,
+) -> UpdateSubscriptionUseCase:
+    return UpdateSubscriptionUseCase(
+        subscription_repository,
+        user_repository,
+        remnawave_sdk,
+        event_publisher,
+        uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
         SettingsRepository(subscription_repository.session),
     )
 
@@ -452,7 +481,9 @@ async def test_failed_push_out_of_grace_is_marked_for_the_restore_cron(
     assert marked.panel_restore_due_at is not None
 
 
-async def test_squad_edit_racing_grace_entry_is_marked_for_the_restore_cron(
+@pytest.mark.parametrize("edit", _RACING_EDITS)
+async def test_edit_racing_grace_entry_is_marked_for_the_restore_cron(
+    edit: dict[str, Any],
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     settings_repository: SettingsRepository,
@@ -474,22 +505,22 @@ async def test_squad_edit_racing_grace_entry_is_marked_for_the_restore_cron(
         return await real_update_user(request)
 
     monkeypatch.setattr(remnawave_sdk.users, "update_user", grace_enters_meanwhile)
-    use_case = UpdateSubscriptionSquadsUseCase(
+    use_case = _update_use_case(
         subscription_repository, user_repository, remnawave_sdk, event_publisher, uow
     )
 
     await use_case(
         OWNER,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=before.id, internal_squads=[_PLAN_SQUAD], external_squad=None
-        ),
+        UpdateSubscriptionDto(subscription_id=before.id, **edit),
     )
 
     marked = await subscription_repository.get_by_id(before.id)
     assert marked.panel_restore_due_at is not None
 
 
-async def test_reverse_squad_race_grace_ended_during_the_edit_is_marked(
+@pytest.mark.parametrize("edit", _RACING_EDITS)
+async def test_reverse_edit_race_grace_ended_during_the_edit_is_marked(
+    edit: dict[str, Any],
     subscription_repository: SubscriptionRepository,
     user_repository: UserRepository,
     settings_repository: SettingsRepository,
@@ -513,15 +544,13 @@ async def test_reverse_squad_race_grace_ended_during_the_edit_is_marked(
         return await real_get(subscription_id)
 
     monkeypatch.setattr(subscription_repository, "get_by_id_for_update", renewal_lands_meanwhile)
-    use_case = UpdateSubscriptionSquadsUseCase(
+    use_case = _update_use_case(
         subscription_repository, user_repository, remnawave_sdk, event_publisher, uow
     )
 
     await use_case(
         OWNER,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=graced.id, internal_squads=[_PLAN_SQUAD], external_squad=None
-        ),
+        UpdateSubscriptionDto(subscription_id=graced.id, **edit),
     )
 
     marked = await subscription_repository.get_by_id(graced.id)

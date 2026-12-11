@@ -15,6 +15,7 @@ from app.core.enums import (
     LegalAcceptanceTrigger,
     LegalDocumentKind,
     PaymentGatewayType,
+    PaymentMethodKind,
     PurchaseChannel,
     PurchaseType,
     SubscriptionStatus,
@@ -57,6 +58,7 @@ from app.modules.transactions.fulfillment import dispatch_fulfillment
 from app.modules.transactions.gateways.factory import PaymentGatewayFactory
 from app.modules.transactions.gateways.registry import GATEWAY_REGISTRY, gateway_currency
 from app.modules.transactions.gateways.telegram_stars import with_bot_settings
+from app.modules.transactions.payment_method_check import assert_payment_method_offered
 from app.modules.transactions.ports import PaymentTexts, RecurringCheckout
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.transactions.unpaid_orders import give_back_purchase_discount
@@ -74,6 +76,7 @@ class _OrderTerms:
     gateway_type: Optional[PaymentGatewayType]
     gateway_settings: dict[str, str]
     gateway_account: Optional[str] = None
+    payment_method: Optional[PaymentMethodKind] = None
     currency: Currency
     quote: PriceQuote
     customer_email: Optional[str]
@@ -355,7 +358,15 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             else ZERO_AMOUNT
         )
         return await self._pricer.quote(
-            plan, data.duration_days, currency, user, change_credit=change_credit
+            plan,
+            data.duration_days,
+            currency,
+            user,
+            change_credit=change_credit,
+            method_markup_percent=await self._pricer.method_markup(
+                data.gateway_type, data.payment_method
+            ),
+            gateway_min_amount=await self._pricer.gateway_min_amount(data.gateway_type, currency),
         )
 
     async def _order_terms(
@@ -373,6 +384,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
         )
         async with self._uow:
             gateway_settings = await self._load_gateway_settings(user_id, gateway_type, data)
+            assert_payment_method_offered(gateway_type, gateway_settings, data.payment_method)
             customer_email = await self._resolve_customer_email(
                 data, user, gateway_type, gateway_settings
             )
@@ -390,6 +402,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
             gateway_type=gateway_type,
             gateway_settings=gateway_settings,
             gateway_account=gateway_account,
+            payment_method=data.payment_method,
             currency=data.currency,
             quote=quote,
             customer_email=customer_email,
@@ -473,7 +486,7 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 plan_id=data.plan_id,
                 plan_snapshot=PlanSnapshot.from_plan(
                     plan,
-                    price_paid=quote.final_price,
+                    price_paid=quote.plan_price,
                     currency=terms.currency,
                     duration_days=data.duration_days,
                 ),
@@ -484,11 +497,14 @@ class CreateCheckoutUseCase(UseCase[CreateCheckoutDto, CheckoutResultDto, UserDt
                 target_subscription_id=data.target_subscription_id,
                 gateway_type=terms.gateway_type,
                 gateway_account=terms.gateway_account,
+                payment_method=terms.payment_method,
                 base_price=quote.base_price,
                 discount_percent=quote.discount_percent,
                 discount_source=quote.discount_source,
                 plan_discount_percent=quote.plan_discount_percent,
                 markup_percent=quote.markup_percent,
+                method_markup_percent=quote.method_markup_percent,
+                min_amount_raise=quote.min_amount_raise,
                 final_price=quote.final_price,
                 change_credit=quote.change_credit,
                 anchor_base_price=quote.anchor_base_price,

@@ -14,6 +14,7 @@ from app.core.enums import (
     Currency,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PromocodeRewardType,
     SubscriptionStatus,
 )
@@ -269,6 +270,30 @@ def test_a_tag_matched_import_with_an_end_date_shows_no_term() -> None:
     assert not renderer.missing
 
 
+def test_a_renewal_shows_the_paid_term_not_the_first_purchase() -> None:
+    # the subscription's snapshot keeps the 30 days it was sold with
+    renderer = _renderer(Locale.RU)
+    payload = {**_PAYLOAD, "duration_days": 90, "added_days": 90}
+    args = notification_args(payload, None, Locale.EN)
+    title, body = renderer.render(Locale.RU, "SubscriptionRenewedEvent", args)
+
+    card = build_telegram_card(
+        renderer,
+        Locale.RU,
+        event_type="SubscriptionRenewedEvent",
+        payload=payload,
+        args=args,
+        data=_data(),
+        build=_BUILD,
+        title=title,
+        body=body,
+        notes="",
+    )
+
+    assert "• <b>Длительность</b>: 90 дней</blockquote>" in card
+    assert not renderer.missing
+
+
 def test_a_plan_change_shows_old_and_new_plan_side_by_side() -> None:
     renderer = _renderer(Locale.RU)
     previous = {"name": "Базовый", "traffic_limit": 0, "device_limit": 3, "duration_days": 30}
@@ -440,3 +465,28 @@ def test_a_change_from_a_panel_import_shows_no_old_term() -> None:
     )
 
     assert "• <b>Длительность</b>: 30 дней</blockquote>" in card
+
+
+def test_payment_card_names_the_method_the_order_was_paid_with() -> None:
+    renderer = _renderer(Locale.RU)
+    data = _data()
+    assert data.order is not None
+    paid = data.order.model_copy(update={"payment_method": PaymentMethodKind.SBP})
+    args = notification_args(_PAYLOAD, "185.12.44.7", Locale.EN)
+    title, body = renderer.render(Locale.RU, "SubscriptionPurchasedEvent", args)
+
+    card = build_telegram_card(
+        renderer,
+        Locale.RU,
+        event_type="SubscriptionPurchasedEvent",
+        payload=_PAYLOAD,
+        args=args,
+        data=replace(data, order=paid),
+        build=_BUILD,
+        title=title,
+        body=body,
+        notes="",
+    )
+
+    assert "• <b>Способ оплаты</b>: YooKassa · СБП\n" in card
+    assert not renderer.missing

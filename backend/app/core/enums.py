@@ -155,6 +155,16 @@ class PurchaseChannel(UpperStrEnum):
     CABINET = auto()
 
 
+# a way to pay inside one gateway (YooKassa's SBP, card...), chosen before the redirect
+class PaymentMethodKind(UpperStrEnum):
+    SBP = auto()
+    BANK_CARD = auto()
+    SBERPAY = auto()
+    TPAY = auto()
+    ALFA_PAY = auto()
+    YOO_MONEY = auto()
+
+
 class LegalDocumentKind(UpperStrEnum):
     OFFER = auto()
     USER_AGREEMENT = auto()
@@ -205,9 +215,21 @@ class AccessMode(UpperStrEnum):
     RESTRICTED = auto()
 
 
+class BlacklistSubscriptionAction(UpperStrEnum):
+    NONE = auto()
+    DISABLE = auto()
+    DELETE = auto()
+
+
 class CaptchaProvider(UpperStrEnum):
     TURNSTILE = auto()
     HCAPTCHA = auto()
+
+
+class CaptchaMode(UpperStrEnum):
+    ALWAYS = auto()
+    # only while signups or trials surge across the bot and the cabinet
+    SURGE = auto()
 
 
 class SmtpSecurity(UpperStrEnum):
@@ -273,6 +295,11 @@ class BroadcastMediaType(UpperStrEnum):
 class BackupKind(UpperStrEnum):
     DATABASE = auto()
     ASSETS = auto()
+
+
+class S3AddressingStyle(StrEnum):
+    VIRTUAL = "virtual"
+    PATH = "path"
 
 
 class BackupRunStatus(UpperStrEnum):

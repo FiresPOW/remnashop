@@ -35,15 +35,14 @@ from app.modules.plans.dto import (
     CreateAddOnDto,
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     PriceBookDto,
     PricingChangePreviewDto,
     SetAddOnPriceOverrideDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     SetPlanPriceOverrideDto,
     SwitchAnchorCurrencyDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.plans.usecases import (
@@ -51,6 +50,7 @@ from app.modules.plans.usecases import (
     GetPriceBookUseCase,
     PreviewPricingChangeUseCase,
     SwitchAnchorCurrencyUseCase,
+    UpdateCurrencyRateUseCase,
 )
 from app.modules.pricing.dto import (
     PinnedPriceAction,
@@ -59,7 +59,6 @@ from app.modules.pricing.dto import (
     UpdateCurrencyRateDto,
 )
 from app.modules.pricing.repository import PricingRepository
-from app.modules.pricing.usecases import UpdateCurrencyRateUseCase
 from app.modules.transactions.dto import CreateTransactionDto
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users.dto import CreateUserDto, UserDto
@@ -79,13 +78,10 @@ async def _seed_catalog(
         )
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=created.id, internal_squads=[uuid4()], external_squad=None)
+        created.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("2.00"))],
-        )
+        created.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("2.00"))]
     )
     plan = await plan_repository.update(UpdatePlanDto(plan_id=created.id, is_active=True))
 
@@ -110,7 +106,6 @@ async def test_price_book_lists_derived_and_pinned_cells(
             rate=Decimal("95"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     plan, addon = await _seed_catalog(plan_repository, addon_repository)
@@ -142,19 +137,24 @@ async def test_price_book_lists_derived_and_pinned_cells(
 
 
 async def test_update_currency_rate_keeps_the_anchor_at_one(
-    pricing_repository: PricingRepository, uow: UnitOfWork, event_publisher: EventPublisher
+    plan_repository: PlanRepository,
+    addon_repository: AddOnRepository,
+    pricing_repository: PricingRepository,
+    uow: UnitOfWork,
+    event_publisher: EventPublisher,
 ) -> None:
     anchor = (await pricing_repository.get_rate_table()).anchor
 
     with pytest.raises(ValidationError) as error:
-        await UpdateCurrencyRateUseCase(pricing_repository, uow, event_publisher)(
+        await UpdateCurrencyRateUseCase(
+            pricing_repository, plan_repository, addon_repository, uow, event_publisher
+        )(
             OWNER,
             UpdateCurrencyRateDto(
                 currency=anchor,
                 rate=Decimal("2"),
                 rounding_mode=RoundingMode.INTEGER,
                 charm_ending=None,
-                min_amount=Decimal("0"),
             ),
         )
     assert error.value.code is ErrorCode.ANCHOR_RATE_FIXED
@@ -170,22 +170,20 @@ async def test_update_currency_rate_moves_the_book(
     await pricing_repository.get_rate_table()
     plan, _ = await _seed_catalog(plan_repository, addon_repository)
 
-    rows = await UpdateCurrencyRateUseCase(pricing_repository, uow, event_publisher)(
+    book = await UpdateCurrencyRateUseCase(
+        pricing_repository, plan_repository, addon_repository, uow, event_publisher
+    )(
         OWNER,
         UpdateCurrencyRateDto(
             currency=Currency.RUB,
             rate=Decimal("100"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         ),
     )
-    rub_row = next(r for r in rows if r.currency is Currency.RUB)
+    rub_row = next(r for r in book.rate_table if r.currency is Currency.RUB)
     assert rub_row.rate == Decimal("100")
 
-    book = await GetPriceBookUseCase(plan_repository, addon_repository, pricing_repository, uow)(
-        OWNER
-    )
     plan_row = next(row for row in book.plans if row.ref_id == plan.durations[0].id)
     rub_cell = next(c for c in plan_row.cells if c.currency is Currency.RUB)
     assert rub_cell.amount == Decimal("200")  # 2.00 * 100
@@ -205,7 +203,6 @@ async def test_switch_anchor_keeps_derived_prices_stable(
             rate=Decimal("95"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     plan, _ = await _seed_catalog(plan_repository, addon_repository)
@@ -249,7 +246,6 @@ async def test_switch_anchor_turns_a_pin_in_the_new_anchor_into_the_base_price(
             rate=Decimal("95"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     plan, addon = await _seed_catalog(plan_repository, addon_repository)
@@ -309,7 +305,6 @@ async def test_switch_anchor_rescales_transaction_anchor_amounts(
             rate=Decimal("90"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     buyer = await user_repository.create(CreateUserDto(name="buyer", telegram_id=950_001))
@@ -374,7 +369,6 @@ async def test_switch_anchor_rescales_loyalty_thresholds(
             rate=Decimal("90"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     loyalty = LoyaltyRepository(session)
@@ -382,6 +376,7 @@ async def test_switch_anchor_rescales_loyalty_thresholds(
         UpdateLoyaltySettingsDto(
             enabled=True,
             window_months=None,
+            counted_since=None,
             tiers=[LoyaltyTierDto(threshold=Decimal("10"), percent=3)],
         )
     )
@@ -414,7 +409,6 @@ async def test_preview_pricing_change_writes_nothing(
             rate=Decimal("95"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     plan, addon = await _seed_catalog(plan_repository, addon_repository)
@@ -437,7 +431,6 @@ async def test_preview_pricing_change_writes_nothing(
                 rate=Decimal("100"),
                 rounding_mode=RoundingMode.INTEGER,
                 charm_ending=None,
-                min_amount=Decimal("10"),
             )
         ),
     )
@@ -530,10 +523,7 @@ async def test_adjust_base_prices_selected_touches_only_the_listed_durations(
         )
     )
     other = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=other.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("5.00"))],
-        )
+        other.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("5.00"))]
     )
 
     book = await AdjustBasePricesUseCase(
@@ -564,13 +554,11 @@ async def _seed_ladder_plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     return await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
-                SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("1.00")),
-            ],
-        )
+        created.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
+            SetPlanDurationDto(days=90, order_index=1, base_price=Decimal("1.00")),
+        ],
     )
 
 
@@ -611,13 +599,11 @@ async def test_adjust_ladder_skips_unlimited_duration(
     await pricing_repository.get_rate_table()
     plan = await _seed_ladder_plan(plan_repository)
     plan = await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[
-                SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
-                SetPlanDurationDto(days=0, order_index=1, base_price=Decimal("50.00")),
-            ],
-        )
+        plan.id,
+        [
+            SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1.00")),
+            SetPlanDurationDto(days=0, order_index=1, base_price=Decimal("50.00")),
+        ],
     )
     use_case = AdjustBasePricesUseCase(
         plan_repository, addon_repository, pricing_repository, uow, event_publisher
@@ -802,7 +788,6 @@ async def test_preview_shows_what_applying_the_change_does(
             rate=Decimal("95"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     plan, addon = await _seed_catalog(plan_repository, addon_repository)
@@ -866,7 +851,6 @@ async def test_anchor_preview_shows_the_values_the_switch_rescales(
             rate=Decimal("90"),
             rounding_mode=RoundingMode.INTEGER,
             charm_ending=None,
-            min_amount=Decimal("10"),
         )
     )
     loyalty = LoyaltyRepository(session)
@@ -874,6 +858,7 @@ async def test_anchor_preview_shows_the_values_the_switch_rescales(
         UpdateLoyaltySettingsDto(
             enabled=True,
             window_months=None,
+            counted_since=None,
             tiers=[LoyaltyTierDto(threshold=Decimal("10.05"), percent=3)],
         )
     )
@@ -944,10 +929,7 @@ async def test_price_book_marks_a_free_trial_and_prices_it_at_zero(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=created.id,
-            durations=[SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))],
-        )
+        created.id, [SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))]
     )
     paid, _ = await _seed_catalog(plan_repository, addon_repository)
 
@@ -979,10 +961,7 @@ async def test_adjust_base_prices_leaves_a_free_trial_free(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=trial.id,
-            durations=[SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))],
-        )
+        trial.id, [SetPlanDurationDto(days=3, order_index=0, base_price=Decimal("0"))]
     )
     paid, _ = await _seed_catalog(plan_repository, addon_repository)
 

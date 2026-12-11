@@ -1,4 +1,5 @@
 import hashlib
+import re
 from pathlib import Path
 from typing import Final, Optional
 
@@ -17,6 +18,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.responses import Response
 from starlette.types import Scope
 
+from app.api.cabinet_build import record_cabinet_build
 from app.api.dependencies.public import get_auth_context, refuse_outside_cabinet
 from app.api.dependencies.rate_limit import global_rate_limit
 from app.api.errors import (
@@ -44,6 +46,7 @@ from app.core.constants import (
     TTL_2H,
 )
 from app.core.error_codes import ErrorCode
+from app.core.restore_middleware import RestoreMaintenanceMiddleware
 from app.core.security import create_docs_token, docs_token_session
 from app.core.utils.http import resolve_client_ip
 from app.modules.auth import SessionRepository
@@ -61,6 +64,9 @@ _SPA_CONTENT_SECURITY_POLICY: Final[str] = (
     "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 )
 _MIN_PROXY_SECRET_LENGTH: Final[int] = 32
+_RESTORE_STATUS_PATH: Final[re.Pattern[str]] = re.compile(
+    rf"{API_V1}/backups/restores/[0-9a-f-]{{36}}"
+)
 
 
 def resolve_cors(origins: list[str]) -> tuple[list[str], bool]:
@@ -219,7 +225,7 @@ def get_app(config: AppConfig, frontend_dist: Path = FRONTEND_DIST) -> FastAPI:
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
-        dependencies=[Depends(global_rate_limit)],
+        dependencies=[Depends(global_rate_limit), Depends(record_cabinet_build)],
         generate_unique_id_function=_operation_id,
         responses=GLOBAL_ERROR_RESPONSES,
     )
@@ -229,6 +235,11 @@ def get_app(config: AppConfig, frontend_dist: Path = FRONTEND_DIST) -> FastAPI:
     _warn_about_cabinet_proxy_secret(config)
     app.add_middleware(ClientIpMiddleware)
     app.add_middleware(BodySizeLimitMiddleware)
+    app.add_middleware(
+        RestoreMaintenanceMiddleware,
+        media_dir=config.media_dir,
+        open_get_path=_RESTORE_STATUS_PATH,
+    )
     app.add_middleware(SecurityHeadersMiddleware)
     cors_origins, allow_credentials = resolve_cors(list(config.origins))
     app.add_middleware(

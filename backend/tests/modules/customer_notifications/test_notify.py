@@ -41,7 +41,7 @@ from app.modules.notifications.dto import PushMessage
 from app.modules.notifications.render import NotificationRenderer
 from app.modules.notifications.repository import NotificationRepository
 from app.modules.plans import PlanRepository
-from app.modules.plans.dto import CreatePlanDto, SetPlanDurationDto, SetPlanDurationsDto
+from app.modules.plans.dto import CreatePlanDto, SetPlanDurationDto
 from app.modules.recurring_payments import RecurringDebitChecks
 from app.modules.recurring_payments.policy import recurring_policy
 from app.modules.recurring_payments.repository import RecurringPaymentRepository
@@ -100,6 +100,8 @@ ntf-customer-promocode-discount-expiring = { $percent }% off ends soon.
 ntf-customer-payments-restored = Payments are back.
     .title = Payments
 ntf-customer-subscription-traffic-threshold = Used { $percent }%. Renew { $can_renew }.
+    .title = Traffic
+ntf-customer-subscription-traffic-limited = Used up. Back { $reset_at }.
     .title = Traffic
 """
 _PURCHASED = "SubscriptionPurchasedEvent"
@@ -1141,10 +1143,7 @@ async def _plan(fx: _Fixture, code: str, price: str, *, allow_renewal: bool = Tr
         )
     )
     await plans.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal(price))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal(price))]
     )
     return plan.id
 
@@ -1170,6 +1169,23 @@ async def test_traffic_threshold_names_the_reset_date_and_renewal(fx: _Fixture) 
         "is_trial": "no",
         "reset_date": tomorrow,
         "can_renew": "yes",
+    }
+
+
+async def test_traffic_limited_names_the_reset_time(fx: _Fixture) -> None:
+    user = await fx.create(name="tl", telegram_id=8403)
+    subscription_id = await _traffic_subscription(
+        fx, user, 880_403, strategy=TrafficLimitStrategy.DAY
+    )
+
+    await fx.notify(user, "SubscriptionTrafficLimitedEvent", subscription_id=subscription_id)
+
+    (row,) = await fx.feed_rows(user)
+    tomorrow = (datetime_now() + timedelta(days=1)).strftime("%d.%m.%Y")
+    assert row.args == {
+        "is_trial": "no",
+        "traffic_strategy": "DAY",
+        "reset_at": f"{tomorrow} 00:00",
     }
 
 
@@ -1269,6 +1285,26 @@ async def test_traffic_threshold_is_dropped_once_the_subscription_is_not_active(
 ) -> None:
     user = await fx.create(name="tl", telegram_id=8403)
     subscription_id = await _traffic_subscription(fx, user, 880_403, status=status)
+
+    await fx.notify(
+        user,
+        "SubscriptionTrafficThresholdEvent",
+        subscription_id=subscription_id,
+        args={"percent": 95},
+    )
+
+    assert await fx.feed_rows(user) == []
+    assert fx.telegram.messages == []
+
+
+async def test_traffic_threshold_is_dropped_for_an_active_row_past_its_expiry(
+    fx: _Fixture,
+) -> None:
+    # the expiry webhook was lost: the row still says ACTIVE
+    user = await fx.create(name="tl", telegram_id=8404)
+    subscription_id = await _traffic_subscription(
+        fx, user, 880_404, expire_at=datetime_now() - timedelta(hours=1)
+    )
 
     await fx.notify(
         user,

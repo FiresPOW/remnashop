@@ -20,11 +20,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { type ComponentType, type FormEvent, type ReactNode, useState } from "react";
-import type { ParseKeys } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import {
-  type CreatePlanRequest,
   createPlan,
   DEFAULT_PLAN_ICON,
   type Plan,
@@ -33,10 +31,8 @@ import {
   type PlanBadge,
   type PlanTranslation,
   type PlanType,
-  setPlanDurations,
   updatePlan,
-  updatePlanAccess,
-  updatePlanSquads,
+  type UpdatePlanRequest,
 } from "@entities/plans/api";
 import { TRAFFIC_LIMIT_STRATEGIES, type TrafficLimitStrategy } from "@entities/subscriptions/api";
 import { listActiveLocales } from "@entities/translations/api";
@@ -100,7 +96,7 @@ interface PlanEditDialogProps {
   onSaved: (plan: Plan) => void;
 }
 
-// what setPlanDurations would change; unchanged durations aren't sent
+// unchanged durations aren't sent
 function durationsKey(rows: DurationRow[]): string {
   return JSON.stringify(rows.map((row) => [row.days, row.base_price]));
 }
@@ -158,14 +154,16 @@ function PlanEditDialogBody({
   const { t } = useTranslation();
   const permissions = usePermissions();
   const canShare = permissions.includes("PLANS_SHARE_VIEW");
-  const canManageDurations = permissions.includes("PLANS_DURATIONS_MANAGE");
-  const canManageSquads =
-    permissions.includes("PLANS_SQUADS_MANAGE") && permissions.includes("SUBSCRIPTIONS_PANEL_SQUADS_VIEW");
-  const canManageAccess = permissions.includes("PLANS_ACCESS_MANAGE");
   const close = useModalClose();
   const isCreate = plan === null;
-  // durations and squads have their own permissions, the plan's own fields need PLANS_UPDATE
-  const canEditFields = isCreate || permissions.includes("PLANS_UPDATE");
+  // one save: the plan's own permission, plus a part's own for each part it changes
+  const canEditFields = permissions.includes(isCreate ? "PLANS_CREATE" : "PLANS_UPDATE");
+  const canManageDurations = canEditFields && permissions.includes("PLANS_DURATIONS_MANAGE");
+  const canManageSquads =
+    canEditFields &&
+    permissions.includes("PLANS_SQUADS_MANAGE") &&
+    permissions.includes("SUBSCRIPTIONS_PANEL_SQUADS_VIEW");
+  const canManageAccess = canEditFields && permissions.includes("PLANS_ACCESS_MANAGE");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [name, setName] = useState(plan?.name ?? "");
   const [icon, setIcon] = useState<PlanIconValue>(
@@ -292,92 +290,44 @@ function PlanEditDialogBody({
       base_price: row.base_price,
     }));
 
+    const fields = {
+      name: name.trim(),
+      description: description.trim() || null,
+      tag: tag.trim() || null,
+      badge: isTrial ? null : badge || null,
+      ...icon,
+      type,
+      traffic_limit_strategy: strategy,
+      traffic_limit: parsedTrafficLimit,
+      device_limit: parsedDeviceLimit,
+      is_trial: isTrial,
+      allow_bonus_days: allowBonusDays,
+      allow_promocodes: allowPromocodes,
+      allow_renewal: allowRenewal,
+      translations: translationsPayload(translations),
+    };
+    const durationsChanged = durationsKey(durations) !== durationsKey(initialDurations);
+
     setIsSubmitting(true);
     try {
+      let saved: Plan;
       if (isCreate) {
-        const payload: CreatePlanRequest = {
-          name: name.trim(),
-          description: description.trim() || null,
-          tag: tag.trim() || null,
-          badge: isTrial ? null : badge || null,
-          ...icon,
-          type,
-          traffic_limit_strategy: strategy,
-          traffic_limit: parsedTrafficLimit,
-          device_limit: parsedDeviceLimit,
-          is_trial: isTrial,
-          allow_bonus_days: allowBonusDays,
-          allow_promocodes: allowPromocodes,
-          allow_renewal: allowRenewal,
-          translations: translationsPayload(translations),
-        };
-        let created = await createPlan(payload);
-        const steps: [() => Promise<Plan>, ParseKeys][] = [];
-        if (durationsPayload.length > 0) {
-          steps.push([() => setPlanDurations(created.id, durationsPayload), "plans.edit.durationsError"]);
-        }
-        if (squadsChanged) steps.push([() => updatePlanSquads(created.id, squads), "plans.edit.squadsError"]);
-        if (canManageAccess && access.availability !== "ALL") {
-          steps.push([() => updatePlanAccess(created.id, planAccessPayload(access)), "plans.edit.accessError"]);
-        }
-        for (const [step, errorKey] of steps) {
-          try {
-            created = await step();
-          } catch (err) {
-            // the plan exists now: another submit would create a second one, so the rest is left to editing
-            onSaved(created);
-            toast.error(t(errorKey, { error: getErrorMessage(err, t("common.errors.generic")) }));
-            close();
-            return;
-          }
-        }
-        toast.success(t("plans.edit.saved"));
-        onSaved(created);
+        saved = await createPlan({
+          ...fields,
+          ...(durationsChanged && { durations: durationsPayload }),
+          ...(squadsChanged && { squads }),
+          ...(canManageAccess && access.availability !== "ALL" && { access: planAccessPayload(access) }),
+        });
       } else {
-        // separate requests, not atomic: a failed later one leaves the fields saved without it
-        let updated = plan;
-        if (fieldsKey !== initialFieldsKey) {
-          updated = await updatePlan(plan.id, {
-            name: name.trim(),
-            description: description.trim() || null,
-            tag: tag.trim() || null,
-            badge: isTrial ? null : badge || null,
-            ...icon,
-            type,
-            traffic_limit_strategy: strategy,
-            traffic_limit: parsedTrafficLimit,
-            device_limit: parsedDeviceLimit,
-            is_trial: isTrial,
-            allow_bonus_days: allowBonusDays,
-            allow_promocodes: allowPromocodes,
-            allow_renewal: allowRenewal,
-            translations: translationsPayload(translations),
-          });
-        }
-        if (durationsKey(durations) !== durationsKey(initialDurations)) {
-          try {
-            updated = await setPlanDurations(plan.id, durationsPayload);
-          } catch (err) {
-            // the fields are already saved: the list shows them, the dialog stays open for another try
-            onSaved(updated);
-            toast.error(
-              t("plans.edit.durationsError", { error: getErrorMessage(err, t("common.errors.generic")) }),
-            );
-            return;
-          }
-        }
-        if (squadsChanged) {
-          try {
-            updated = await updatePlanSquads(plan.id, squads);
-          } catch (err) {
-            onSaved(updated);
-            toast.error(t("plans.edit.squadsError", { error: getErrorMessage(err, t("common.errors.generic")) }));
-            return;
-          }
-        }
-        toast.success(t("plans.edit.saved"));
-        onSaved(updated);
+        const payload: UpdatePlanRequest = {
+          ...(fieldsKey !== initialFieldsKey && fields),
+          ...(durationsChanged && { durations: durationsPayload }),
+          ...(squadsChanged && { squads }),
+        };
+        saved = Object.keys(payload).length > 0 ? await updatePlan(plan.id, payload) : plan;
       }
+      toast.success(t("plans.edit.saved"));
+      onSaved(saved);
       close();
     } catch (err) {
       toast.error(getErrorMessage(err, t("plans.edit.error")));

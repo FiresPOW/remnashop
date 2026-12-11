@@ -10,6 +10,39 @@ _BUNDLED_EXCEPTIONS = frozenset(
     {Permission.ADMINS_MANAGE, Permission.API_TOKENS_MANAGE, Permission.OWN_ACCOUNT_MANAGE}
 )
 
+# helpers of one operation, gated by that operation's permission: nobody grants a
+# page's summary without its list, a reset without the edit, a generated code
+# or a preview without the form it fills
+_COMPANIONS = frozenset(
+    {
+        # summaries and stats of a page
+        "GetUserListStatsUseCase",
+        "GetSubscriptionListStatsUseCase",
+        "GetPromocodeSummaryUseCase",
+        "GetBroadcastSummaryUseCase",
+        "GetTransactionSummaryUseCase",
+        "GetRecurringPaymentSummaryUseCase",
+        "GetReferralSummaryUseCase",
+        "GetBackupStatsUseCase",
+        "GetAdvertisingSummaryUseCase",
+        "GetAdLinkStatsUseCase",
+        # resets to the shipped default
+        "ResetLoyaltySettingsUseCase",
+        "ResetReferralSettingsUseCase",
+        "ResetAppearanceSettingsUseCase",
+        "ResetConnectGuideUseCase",
+        "RestoreDefaultBannerUseCase",
+        "ResetDialogWindowUseCase",
+        "ResetTranslationUseCase",
+        # generated codes and previews
+        "GeneratePromocodeCodeUseCase",
+        "GenerateAdLinkCodeUseCase",
+        "PreviewBroadcastAudienceUseCase",
+        "PreviewBroadcastEmailUseCase",
+        "PreviewPricingChangeUseCase",
+    }
+)
+
 
 def _discover_use_case_classes() -> list[type[UseCase]]:
     classes: list[type[UseCase]] = []
@@ -32,12 +65,9 @@ def _discover_use_case_classes() -> list[type[UseCase]]:
     return classes
 
 
-def test_required_permission_is_unique_per_use_case() -> None:
-    # A shared required_permission across two usecases means an OWNER can't
-    # grant one without the other, and an API token can't be scoped to less
-    # than the bundle. Only _BUNDLED_EXCEPTIONS share one on purpose.
+def _owners(classes: list[type[UseCase]]) -> dict[Permission, list[str]]:
     by_permission: dict[Permission, list[str]] = {}
-    for cls in _discover_use_case_classes():
+    for cls in classes:
         permission = cls.required_permission
         if (
             permission is None
@@ -46,17 +76,28 @@ def test_required_permission_is_unique_per_use_case() -> None:
         ):
             continue
         by_permission.setdefault(permission, []).append(cls.__qualname__)
+    return by_permission
 
+
+def test_required_permission_is_unique_per_use_case() -> None:
+    # A shared required_permission means an OWNER can't grant one usecase without
+    # the other, and an API token can't be scoped to less than the bundle
     duplicates = {
-        permission: names for permission, names in by_permission.items() if len(names) > 1
+        permission: names
+        for permission, names in _owners(_discover_use_case_classes()).items()
+        if len([name for name in names if name not in _COMPANIONS]) > 1
     }
     assert duplicates == {}, f"required_permission shared across usecases: {duplicates}"
 
 
+def test_every_companion_shares_its_operation_permission() -> None:
+    owners = _owners(_discover_use_case_classes())
+    shared = {name for names in owners.values() if len(names) > 1 for name in names}
+    assert _COMPANIONS <= shared, f"not sharing a permission: {_COMPANIONS - shared}"
+
+
 def test_discovery_actually_found_use_cases() -> None:
-    # Guards the guard: if discovery silently found zero usecases (e.g. a
-    # package layout change), the assertion above would trivially pass on an
-    # empty dict.
+    # guards the guard: zero usecases found would pass the checks above trivially
     assert len(_discover_use_case_classes()) > 20
 
 
@@ -73,16 +114,4 @@ def test_public_permission_is_exempt_from_uniqueness() -> None:
         async def _execute(self, actor, data):  # type: ignore[no-untyped-def]
             return None
 
-    # two usecases sharing PUBLIC aren't a shared capability and mustn't be flagged
-    by_permission: dict[Permission, list[str]] = {}
-    for cls in (_FakeUseCaseA, _FakeUseCaseB):
-        permission = cls.required_permission
-        if (
-            permission is None
-            or permission is Permission.PUBLIC
-            or permission in _BUNDLED_EXCEPTIONS
-        ):
-            continue
-        by_permission.setdefault(permission, []).append(cls.__qualname__)
-
-    assert by_permission == {}
+    assert _owners([_FakeUseCaseA, _FakeUseCaseB]) == {}

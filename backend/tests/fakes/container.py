@@ -1,4 +1,6 @@
+import httpx
 from dishka import AsyncContainer, Provider, Scope, make_async_container, provide
+from remnapy import RemnawaveSDK
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import AppConfig
@@ -6,6 +8,7 @@ from app.core.di.providers import get_core_providers
 from app.modules.providers import get_module_providers
 from app.modules.subscriptions.panel_squads import PanelSquadCatalog
 from tests.fakes.panel_squads import FixedPanelSquads
+from tests.fakes.remnawave import make_fake_remnawave_transport
 
 
 class _TestSessionProvider(Provider):
@@ -29,6 +32,18 @@ class _TestPanelSquadsProvider(Provider):
         return FixedPanelSquads()
 
 
+class _TestRemnawaveProvider(Provider):
+    scope = Scope.APP
+
+    # the real one calls the panel from .env and waits out its connect timeout
+    @provide
+    def get_remnawave(self) -> RemnawaveSDK:
+        transport, _, _ = make_fake_remnawave_transport()
+        return RemnawaveSDK(
+            client=httpx.AsyncClient(transport=transport, base_url="http://fake-panel.test/api")
+        )
+
+
 def make_test_container(
     session: AsyncSession, config: AppConfig, *providers: Provider
 ) -> AsyncContainer:
@@ -38,6 +53,7 @@ def make_test_container(
         *get_core_providers(),
         *get_module_providers(),
         _TestPanelSquadsProvider(),
+        _TestRemnawaveProvider(),
         *providers,
         _TestSessionProvider(session),
         context={AppConfig: config},

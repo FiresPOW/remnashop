@@ -66,7 +66,18 @@ class GetCheckoutRecurringTermsUseCase(
                 data.target_subscription_id if data.purchase_type is PurchaseType.RENEW else None,
             )
         user = await self._pricer.drop_dead_promocode_discounts(user)
-        quote = await self._pricer.quote(plan, data.duration_days, data.currency, user)
+        quote = await self._pricer.quote(
+            plan,
+            data.duration_days,
+            data.currency,
+            user,
+            method_markup_percent=await self._pricer.method_markup(
+                data.gateway_type, data.payment_method
+            ),
+            gateway_min_amount=await self._pricer.gateway_min_amount(
+                data.gateway_type, data.currency
+            ),
+        )
         if plan.is_trial or data.duration_days <= 0 or quote.final_price <= 0:
             return None
         return await build_recurring_terms(
@@ -77,9 +88,11 @@ class GetCheckoutRecurringTermsUseCase(
             target_subscription_id=data.target_subscription_id,
             purchase_type=data.purchase_type,
             initial_amount=quote.final_price,
-            amount_limit=quote.base_price,
+            amount_limit=quote.method_base_price,
             currency=data.currency,
             duration_days=data.duration_days,
             locale=data.legal_locale or user.language,
             channel=data.channel,
+            method_markup_percent=quote.method_markup_percent,
+            gateway_min_amount=quote.gateway_min_amount,
         )

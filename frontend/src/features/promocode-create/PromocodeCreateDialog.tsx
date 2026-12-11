@@ -41,7 +41,6 @@ const DAY_PRESETS = [1, 3, 7, 14, 30, 60];
 const DISABLED_REWARD_TYPES: PromocodeRewardType[] = ["TRAFFIC", "DEVICES"];
 
 interface PromocodeCreateDialogProps {
-  canGenerateCode: boolean;
   addons: AddOnListItem[];
   plans: Plan[];
   onClose: () => void;
@@ -57,7 +56,6 @@ export function PromocodeCreateDialog({ onClose, ...props }: PromocodeCreateDial
 }
 
 function PromocodeCreateDialogBody({
-  canGenerateCode,
   addons,
   plans,
   onSaved,
@@ -184,16 +182,14 @@ function PromocodeCreateDialogBody({
                   mono
                   className="min-w-0 flex-1"
                 />
-                {canGenerateCode && (
-                  <Button
-                    variant="glass"
-                    onClick={() => void handleGenerate()}
-                    icon={Dices}
-                    isLoading={isGenerating}
-                  >
-                    {t("promocodes.create.generate")}
-                  </Button>
-                )}
+                <Button
+                  variant="glass"
+                  onClick={() => void handleGenerate()}
+                  icon={Dices}
+                  isLoading={isGenerating}
+                >
+                  {t("promocodes.create.generate")}
+                </Button>
               </div>
             </Field>
           </div>

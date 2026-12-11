@@ -31,6 +31,7 @@ def test_registers_all_windows() -> None:
         "menu.device_confirm_delete_all",
         "menu.device_confirm_reissue",
         "subscriptions.list",
+        "subscriptions.connect",
         "subscriptions.card",
         "referrals.main",
         "referrals.about",
@@ -70,6 +71,30 @@ def test_registers_actions_and_conditions() -> None:
     conditions = {"trial_available", "has_device_limit", "connectable", "has_devices"}
     assert conditions <= catalog.condition_keys()
     assert "subscription_url" in catalog.variable_keys()
+
+
+@pytest.mark.parametrize(
+    ("single", "count", "direct", "choice"),
+    [
+        (True, 1, True, False),
+        (False, 0, False, False),
+        (False, 1, True, False),
+        (False, 2, False, True),
+    ],
+)
+def test_main_menu_connect_links_one_subscription_and_offers_a_choice_of_several(
+    single: bool, count: int, direct: bool, choice: bool
+) -> None:
+    register_all_flow_metadata()
+    data = {
+        "single_subscription": single,
+        "connectable": count > 0,
+        "connect_url": "https://sub.example/x" if count else "",
+        "connectable_count": count,
+    }
+
+    assert catalog.get_condition("menu_connectable")(data) is direct
+    assert catalog.get_condition("multi_connect_choice")(data) is choice
 
 
 def test_binds_action_handlers() -> None:
@@ -137,6 +162,7 @@ def test_calling_twice_is_idempotent() -> None:
         "menu.device_confirm_delete_all",
         "menu.device_confirm_reissue",
         "subscriptions.list",
+        "subscriptions.connect",
         "subscriptions.card",
         "referrals.main",
         "referrals.about",

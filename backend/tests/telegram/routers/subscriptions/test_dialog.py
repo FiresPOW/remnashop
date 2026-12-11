@@ -20,6 +20,7 @@ def test_subscriptions_dialog_includes_list_card_and_device_windows() -> None:
     states = {window.state for window in subscriptions_dialog_router.windows.values()}
     assert states == {
         Subscriptions.LIST,
+        Subscriptions.CONNECT,
         Subscriptions.CARD,
         Subscriptions.DEVICES,
         Subscriptions.DEVICE,

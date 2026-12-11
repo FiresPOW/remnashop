@@ -28,6 +28,8 @@ import {
   UserX,
   Wrench,
   X,
+  Gift,
+  UserPlus,
 } from "lucide-react";
 import { useEffect, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
@@ -81,6 +83,8 @@ const KIND_ICON: Record<AttentionKind, ComponentType<{ className?: string }>> = 
   panel_unavailable: CloudOff,
   node_offline: ServerOff,
   gateway_failures: CreditCard,
+  signup_surge: UserPlus,
+  trial_surge: Gift,
   smtp_failed: MailX,
   backup_failed: DatabaseX,
   backup_overdue: DatabaseBackup,
@@ -127,6 +131,12 @@ const backupsLink: AttentionLink = {
   allowed: settingsTabAllowed("backups"),
 };
 
+const cabinetAuthLink: AttentionLink = {
+  to: "/dashboard/settings/cabinet",
+  label: "dashboard.attention.actions.cabinetAuth",
+  allowed: settingsTabAllowed("cabinet"),
+};
+
 // node and panel items have none: those are managed in Remnawave; processes and
 // the event queue are fixed on the server
 const KIND_LINK: Partial<Record<AttentionKind, AttentionLink>> = {
@@ -135,6 +145,8 @@ const KIND_LINK: Partial<Record<AttentionKind, AttentionLink>> = {
     label: "dashboard.attention.actions.gateways",
     allowed: settingsTabAllowed("gateways"),
   },
+  signup_surge: cabinetAuthLink,
+  trial_surge: cabinetAuthLink,
   smtp_failed: {
     to: "/dashboard/settings/cabinet",
     label: "dashboard.attention.actions.email",
@@ -237,6 +249,12 @@ function itemText(item: AttentionItem, t: TFunction, language: string): { title:
           gateway: t(`settings.gateways.types.${item.subject}` as ParseKeys, { defaultValue: item.subject ?? "" }),
         }),
         sub: counted("dashboard.attention.gatewayFailures.sub"),
+      };
+    case "signup_surge":
+    case "trial_surge":
+      return {
+        title: t(`dashboard.attention.${KIND_KEY[item.kind]}.title` as ParseKeys),
+        sub: counted(`dashboard.attention.${KIND_KEY[item.kind]}.sub` as ParseKeys),
       };
     case "smtp_failed":
       return {
@@ -346,6 +364,8 @@ const KIND_KEY: Record<AttentionKind, string> = {
   panel_unavailable: "panelUnavailable",
   node_offline: "nodeOffline",
   gateway_failures: "gatewayFailures",
+  signup_surge: "signupSurge",
+  trial_surge: "trialSurge",
   smtp_failed: "smtpFailed",
   backup_failed: "backupFailed",
   backup_overdue: "backupOverdue",
@@ -410,8 +430,17 @@ function AttentionDialog({ item, onClose }: { item: AttentionItem; onClose: () =
   );
 }
 
+// figures shift every hour, so a hidden one stays hidden until the item goes away
+const ROLLING_KINDS: ReadonlySet<AttentionKind> = new Set(["expiring_paid"]);
+
 // a hidden item comes back once its object or start time changes, or its count grows
-const fingerprint = (item: AttentionItem) => `${item.kind}|${item.subject ?? ""}|${item.since ?? ""}`;
+const fingerprint = (item: AttentionItem) =>
+  ROLLING_KINDS.has(item.kind) ? item.kind : `${item.kind}|${item.subject ?? ""}|${item.since ?? ""}`;
+
+const isHidden = (item: AttentionItem, hidden: Record<string, number>) => {
+  const key = fingerprint(item);
+  return key in hidden && (ROLLING_KINDS.has(item.kind) || item.count <= hidden[key]);
+};
 
 // fingerprint → count when hidden
 function readDismissed(): Record<string, number> {
@@ -454,7 +483,7 @@ export function AttentionCard({ refreshKey }: { refreshKey: number }) {
   // an item that went away is forgotten, so the same problem shows again when it returns
   const live = new Set(all.map(fingerprint));
   const active = Object.fromEntries(Object.entries(dismissed).filter(([key]) => live.has(key)));
-  const items = all.filter((item) => !(fingerprint(item) in active && item.count <= active[fingerprint(item)]));
+  const items = all.filter((item) => !isHidden(item, active));
   const critical = items.filter((item) => item.severity === "critical").length;
   const warning = items.length - critical;
   const activeJson = JSON.stringify(active);

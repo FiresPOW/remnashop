@@ -7,12 +7,11 @@ from app.core.enums import Locale, PromocodeRewardType
 from app.core.error_codes import ErrorCode
 from app.core.utils.telegram_text import validate_telegram_html
 from app.telegram.dialogs.rendering import render_window_text
-from app.telegram.i18n import build_translator_hub
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_hub
 
 
 def _confirm(locale: Locale, reward_type: PromocodeRewardType, amount: int, plan: str = "") -> str:
-    hub = build_translator_hub([locale], {locale: seeded_fluent_source(locale, "menu.ftl")}, locale)
+    hub = seeded_hub(locale, "menu.ftl")
     runner: Any = hub.get_translator_by_locale(locale.value)
     return render_window_text(
         runner,

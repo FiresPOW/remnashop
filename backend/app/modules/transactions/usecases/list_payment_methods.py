@@ -1,14 +1,17 @@
-from typing import Final
+from dataclasses import replace
+from typing import Final, Optional
 
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Locale, PaymentGatewayType
+from app.core.enums import Locale, PaymentGatewayType, PaymentMethodKind
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
-from app.core.utils.telegram_text import premium_emoji_glyphs
+from app.core.utils.telegram_text import PREMIUM_EMOJI_RE
 from app.modules.gateways import (
     REQUIRE_PAID_PURCHASE_FIELD_KEY,
+    YOOKASSA_ALL_METHODS,
     GatewayRepository,
     gateway_flags,
+    yookassa_payment_methods,
     yookassa_recurring_enabled,
     yookassa_recurring_required,
 )
@@ -21,6 +24,7 @@ from app.modules.users import UserDto
 
 # edited in the translations editor, so the shop can say "Card / SBP" instead of a brand
 _GATEWAY_NAME_MESSAGE: Final[str] = "gateway-name"
+_METHOD_NAME_MESSAGE: Final[str] = "gateway-method-name"
 
 
 class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMethodDto], UserDto]):
@@ -44,7 +48,8 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
         methods: list[PaymentMethodDto] = []
         async with self._uow:
             shop_settings = await self._settings_repository.get_shop_settings()
-            names = await self._gateway_names(actor.language)
+            names = await self._names(_GATEWAY_NAME_MESSAGE, actor.language)
+            method_names: Optional[dict[str, str]] = None
             for gateway in await self._gateway_repository.get_all():
                 if (
                     not gateway.is_active
@@ -60,32 +65,60 @@ class ListPaymentMethodsUseCase(UseCase[ListPaymentMethodsDto, list[PaymentMetho
                     REQUIRE_PAID_PURCHASE_FIELD_KEY, False
                 ) and not await self._transaction_repository.has_paid_order_outside_stars(actor.id):
                     continue
-                methods.append(
-                    PaymentMethodDto(
-                        gateway_type=gateway.type,
-                        currency=gateway_currency(gateway.type, settings),
-                        name=names.get(gateway.type, gateway.type.value),
-                        # the client decides: ask for an email or hide the method
-                        requires_email=shop_settings.payment_email is None
-                        and gateway_class.requires_customer_email(settings),
-                        asks_email=shop_settings.payment_email is None,
-                        recurring_available=gateway.type is PaymentGatewayType.YOOKASSA
-                        and yookassa_recurring_enabled(gateway.values),
-                        recurring_required=gateway.type is PaymentGatewayType.YOOKASSA
-                        and yookassa_recurring_required(gateway.values),
-                    )
+                row = PaymentMethodDto(
+                    gateway_type=gateway.type,
+                    currency=gateway_currency(gateway.type, settings),
+                    name=names.get(gateway.type, gateway.type.value),
+                    # the client decides: ask for an email or hide the method
+                    requires_email=shop_settings.payment_email is None
+                    and gateway_class.requires_customer_email(settings),
+                    asks_email=shop_settings.payment_email is None,
+                    recurring_available=gateway.type is PaymentGatewayType.YOOKASSA
+                    and yookassa_recurring_enabled(gateway.values),
+                    recurring_required=gateway.type is PaymentGatewayType.YOOKASSA
+                    and yookassa_recurring_required(gateway.values),
+                    is_recommended=gateway.is_recommended,
                 )
-        return methods
+                kinds = (
+                    yookassa_payment_methods(settings)
+                    if gateway.type is PaymentGatewayType.YOOKASSA and data.split_methods
+                    else []
+                )
+                # the full page alone is the gateway's one row, named as the gateway
+                if not any(kinds):
+                    methods.append(row)
+                    continue
+                if method_names is None:
+                    method_names = await self._names(_METHOD_NAME_MESSAGE, actor.language)
+                methods.extend(
+                    replace(
+                        row,
+                        method=kind,
+                        name=_method_name(method_names, kind),
+                        is_recommended=gateway.is_recommended
+                        and kind == gateway.recommended_method,
+                    )
+                    for kind in kinds
+                )
+        # the recommended one leads; the rest keep the shop's gateway order
+        return sorted(methods, key=lambda method: not method.is_recommended)
 
-    async def _gateway_names(self, language: Locale) -> dict[str, str]:
+    async def _names(self, message: str, language: Locale) -> dict[str, str]:
         default_locale = await self._translation_repository.get_default_locale()
         entries = await self._translation_repository.list_message(
-            _GATEWAY_NAME_MESSAGE, [language, default_locale]
+            message, [language, default_locale]
         )
         names: dict[str, str] = {}
         # the customer's language wins; the default fills what it leaves blank
         for locale in (default_locale, language):
             for entry in entries:
-                if entry.locale is locale and entry.value.strip():
-                    names[entry.attribute_id] = premium_emoji_glyphs(entry.value)
+                # a premium emoji is the bot's icon: the cabinet shows the method's logo
+                name = PREMIUM_EMOJI_RE.sub("", entry.value).strip()
+                if entry.locale is locale and name:
+                    names[entry.attribute_id] = name
         return names
+
+
+def _method_name(names: dict[str, str], kind: Optional[PaymentMethodKind]) -> str:
+    key = kind.value if kind is not None else YOOKASSA_ALL_METHODS
+    return names.get(key, key)

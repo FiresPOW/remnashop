@@ -4,7 +4,13 @@ from typing import Any, Optional
 from app.core.enums import PlanAvailability, PlanBadge, PlanType
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ValidationError
-from app.modules.plans.dto import CreatePlanDto, PlanDto, SetPlanDurationDto, UpdatePlanDto
+from app.modules.plans.dto import (
+    CreatePlanDto,
+    PlanDto,
+    PlanPartsDto,
+    SetPlanDurationDto,
+    UpdatePlanDto,
+)
 
 
 def zero_irrelevant_limits(
@@ -47,10 +53,16 @@ def check_allowed_list(
         )
 
 
-def check_durations(plan: PlanDto, durations: list[SetPlanDurationDto]) -> None:
-    if plan.is_active and not durations:
+def check_durations(
+    durations: list[SetPlanDurationDto], *, is_active: bool, is_trial: bool
+) -> None:
+    if is_active and not durations:
         raise ValidationError(
             "Cannot remove all durations from an active plan", code=ErrorCode.PLAN_NO_DURATIONS
+        )
+    if is_trial and len(durations) > 1:
+        raise ValidationError(
+            "A trial plan has exactly one duration", code=ErrorCode.PLAN_TRIAL_SINGLE_DURATION
         )
     seen_days: set[int] = set()
     for duration in durations:
@@ -62,8 +74,19 @@ def check_durations(plan: PlanDto, durations: list[SetPlanDurationDto]) -> None:
         seen_days.add(duration.days)
 
 
+def _check_parts(parts: PlanPartsDto, *, is_active: bool, is_trial: bool) -> None:
+    if parts.durations is not None:
+        check_durations(parts.durations, is_active=is_active, is_trial=is_trial)
+    if parts.access is not None:
+        access = parts.access
+        check_allowed_list(access.availability, access.allowed_telegram_ids, access.allowed_emails)
+
+
 def normalize_new_plan(data: CreatePlanDto) -> CreatePlanDto:
     check_trial_badge(data.is_trial, data.badge)
+    _check_parts(data.parts, is_active=False, is_trial=data.is_trial)
+    if data.is_trial and data.parts.access is not None:
+        check_trial_availability(data.parts.access.availability)
     traffic_limit, device_limit = zero_irrelevant_limits(
         data.type, data.traffic_limit, data.device_limit
     )
@@ -71,17 +94,27 @@ def normalize_new_plan(data: CreatePlanDto) -> CreatePlanDto:
 
 
 def normalize_update(plan: PlanDto, data: UpdatePlanDto) -> UpdatePlanDto:
-    """Checks the plan as it would stand after `data` and returns `data` with
-    the limits its type implies and an orphaned icon fallback cleared."""
+    """Checks the plan as it would stand after `data`, its parts included, and
+    returns `data` with the limits its type implies and an orphaned icon
+    fallback cleared."""
     changes: dict[str, Any] = {
         field.name: getattr(data, field.name)
         for field in fields(data)
-        if field.name not in ("plan_id", "cleared", "translations")
+        if field.name not in ("plan_id", "cleared", "translations", "parts")
         and getattr(data, field.name) is not None
     }
+    parts = data.parts
+    if parts.squads is not None:
+        changes |= {
+            "internal_squads": parts.squads.internal_squads,
+            "external_squad": parts.squads.external_squad,
+        }
+    if parts.access is not None:
+        changes["availability"] = parts.access.availability
     after = plan.model_copy(update={**changes, **dict.fromkeys(data.cleared)})
 
-    if after.is_trial and not plan.is_trial:
+    _check_parts(parts, is_active=after.is_active, is_trial=after.is_trial)
+    if after.is_trial and (not plan.is_trial or parts.access is not None):
         check_trial_availability(after.availability)
     check_trial_badge(after.is_trial, after.badge)
     traffic_limit, device_limit = zero_irrelevant_limits(
@@ -92,7 +125,7 @@ def normalize_update(plan: PlanDto, data: UpdatePlanDto) -> UpdatePlanDto:
             raise ValidationError(
                 "Cannot activate a plan with no squads", code=ErrorCode.PLAN_NO_SQUADS
             )
-        if not after.durations:
+        if not (after.durations if parts.durations is None else parts.durations):
             raise ValidationError(
                 "Cannot activate a plan with no durations", code=ErrorCode.PLAN_NO_DURATIONS
             )

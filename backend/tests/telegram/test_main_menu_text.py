@@ -19,11 +19,11 @@ from app.telegram.routers.menu.getters import (
     menu_subscription,
     subscription_menu_values,
 )
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_fluent_source, seeded_hub
 
 
 def _runner(locale: Locale) -> Any:
-    hub = build_translator_hub([locale], {locale: seeded_fluent_source(locale, "menu.ftl")}, locale)
+    hub = seeded_hub(locale, "menu.ftl")
     return hub.get_translator_by_locale(locale.value)
 
 

@@ -57,7 +57,17 @@ class QuoteCheckoutUseCase(UseCase[QuoteCheckoutDto, PriceQuote, UserDto]):
             actor.id, data.change_subscription_id, data.duration_days, data.currency
         )
         quote = await self._pricer.quote(
-            plan, data.duration_days, data.currency, user, change_credit=change_credit
+            plan,
+            data.duration_days,
+            data.currency,
+            user,
+            change_credit=change_credit,
+            method_markup_percent=await self._pricer.method_markup(
+                data.gateway_type, data.payment_method
+            ),
+            gateway_min_amount=await self._pricer.gateway_min_amount(
+                data.gateway_type, data.currency
+            ),
         )
         if target is None or data.duration_days == 0:
             return quote

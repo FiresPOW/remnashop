@@ -38,6 +38,7 @@ SHORT_RETENTION_EVENT_TYPES: Final[frozenset[str]] = frozenset(
         "BackupCompletedEvent",
         "DailyReportEvent",
         "BackupFailedEvent",
+        "BackupS3UploadFailedEvent",
         "BotStartedEvent",
         "BotStoppedEvent",
         "NodeBillingDueEvent",

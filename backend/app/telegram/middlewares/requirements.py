@@ -22,7 +22,7 @@ from app.core.constants import (
 )
 from app.core.enums import PurchaseChannel
 from app.core.utils.telegram_text import html_to_plain, plain_to_html
-from app.modules.legal import GetPendingLegalDocumentsUseCase
+from app.modules.legal import GetPendingLegalDocumentsDto, GetPendingLegalDocumentsUseCase
 from app.modules.settings import (
     BotRequirementsDto,
     BotStatusKind,
@@ -134,8 +134,8 @@ class RequirementsMiddleware(EventTypedMiddleware):
         container: AsyncContainer = data[CONTAINER_KEY]
         runner = get_translator(await container.get(TranslatorHub), user)
 
-        pending = await (await container.get(GetPendingLegalDocumentsUseCase)).execute(
-            user, PurchaseChannel.BOT, user.language
+        pending = await (await container.get(GetPendingLegalDocumentsUseCase))(
+            user, GetPendingLegalDocumentsDto(channel=PurchaseChannel.BOT, locale=user.language)
         )
         if pending.documents:
             await _remember_stopped(event, user, await container.get(Redis))

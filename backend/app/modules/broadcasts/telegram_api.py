@@ -15,7 +15,7 @@ from app.core.telegram_api import (
     bot_api_error_text,
     bot_client,
 )
-from app.modules.broadcasts.mp4 import video_meta
+from app.core.utils.mp4 import video_meta
 
 _TIMEOUT_SECONDS: Final[float] = 30.0
 _HTML: Final[str] = "HTML"

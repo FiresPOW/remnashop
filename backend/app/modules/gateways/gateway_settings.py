@@ -1,9 +1,18 @@
+from decimal import Decimal, InvalidOperation
 from typing import Any, Final, Literal, Mapping, NewType, Optional, Self, cast
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    JsonValue,
+    SecretStr,
+    ValidationError,
+    model_validator,
+)
 from pydantic.config import JsonDict
 
-from app.core.enums import PaymentGatewayType
+from app.core.enums import Currency, PaymentGatewayType, PaymentMethodKind
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PaymentGatewayError
 
@@ -11,6 +20,15 @@ from app.core.exceptions import PaymentGatewayError
 NumericStr = NewType("NumericStr", str)
 # an https:// address the server calls, checked when saved
 HttpsUrlStr = NewType("HttpsUrlStr", str)
+# an amount in the gateway's own currency, as the admin typed it
+AmountStr = NewType("AmountStr", str)
+MIN_AMOUNT_KEY: Final[str] = "min_amount"
+# a blank minimum, by the gateway's currency
+DEFAULT_MIN_AMOUNTS: Final[dict[Currency, Decimal]] = {
+    Currency.RUB: Decimal(1),
+    Currency.XTR: Decimal(1),
+    Currency.USD: Decimal("0.1"),
+}
 # json_schema_extra key: the boolean field a field sits under in the dashboard form
 FIELD_GROUP_KEY: Final[str] = "group"
 # json_schema_extra key on a group's switch: it means something only with every channel on
@@ -32,12 +50,23 @@ def _grouped(
 
 # field metadata read by the dashboard catalog: hide the field while another one holds this value
 HIDDEN_WHEN_KEY: Final[str] = "hidden_when"
+# json_schema_extra key: a comma-separated pick from these options, in the admin's order
+ORDERED_OPTIONS_KEY: Final[str] = "ordered_options"
+# the YooKassa payment page with every method on it, as one entry of the method list
+YOOKASSA_ALL_METHODS: Final[str] = "ALL"
+_YOOKASSA_METHOD_OPTIONS: Final[list[JsonValue]] = [
+    *(kind.value for kind in PaymentMethodKind),
+    YOOKASSA_ALL_METHODS,
+]
 
 
 class GatewaySettings(BaseModel):
     """A gateway's dashboard fields; the dashboard catalog is built from them."""
 
     model_config = ConfigDict(frozen=True)
+
+    # smallest order the gateway takes; blank: DEFAULT_MIN_AMOUNTS
+    min_amount: Optional[AmountStr] = None
 
     @property
     def splits_channels(self) -> bool:
@@ -57,6 +86,22 @@ class GatewaySettings(BaseModel):
             ) from None
 
 
+def gateway_min_amount(values: Mapping[str, str], currency: Currency) -> Decimal:
+    """The smallest order the gateway takes, in its currency: the stored one or the default."""
+    raw = values.get(MIN_AMOUNT_KEY, "").strip()
+    try:
+        amount = Decimal(raw) if raw else DEFAULT_MIN_AMOUNTS[currency]
+    except InvalidOperation:
+        return DEFAULT_MIN_AMOUNTS[currency]
+    # a legacy import copies settings unchecked: NaN would fail every checkout
+    return amount if amount.is_finite() and amount > 0 else DEFAULT_MIN_AMOUNTS[currency]
+
+
+def gateway_defaults(currency: Currency) -> dict[str, str]:
+    """What a blank field stands for, for the dashboard to show."""
+    return {MIN_AMOUNT_KEY: str(DEFAULT_MIN_AMOUNTS[currency])}
+
+
 class TelegramStarsSettings(GatewaySettings):
     require_paid_purchase: bool = False
 
@@ -71,6 +116,28 @@ def yookassa_payment_mode(values: dict[str, Any]) -> YooKassaPaymentMode:
             cast(YooKassaPaymentMode, mode) if mode in {"single", "recurring", "both"} else "single"
         )
     return "single"
+
+
+def yookassa_payment_methods(values: Mapping[str, Any]) -> list[Optional[PaymentMethodKind]]:
+    """The methods offered as separate rows, in order; None is the full payment page."""
+    methods: list[Optional[PaymentMethodKind]] = []
+    for raw in str(values.get("payment_methods") or "").split(","):
+        if raw == YOOKASSA_ALL_METHODS:
+            method: Optional[PaymentMethodKind] = None
+        elif raw in PaymentMethodKind.__members__:
+            method = PaymentMethodKind(raw)
+        else:
+            continue
+        if method not in methods:
+            methods.append(method)
+    return methods
+
+
+def markup_method(
+    gateway_type: PaymentGatewayType, method: Optional[PaymentMethodKind]
+) -> Optional[PaymentMethodKind]:
+    """The markup row an order uses: YooKassa's method, or the gateway as a whole."""
+    return method if gateway_type is PaymentGatewayType.YOOKASSA else None
 
 
 def yookassa_recurring_enabled(values: dict[str, Any]) -> bool:
@@ -145,6 +212,10 @@ class YooKassaSettings(GatewaySettings):
         None, json_schema_extra=_grouped("relay_enabled")
     )
     payment_mode: YooKassaPaymentMode = "single"
+    # empty: one row, the full payment page
+    payment_methods: Optional[str] = Field(
+        None, json_schema_extra={ORDERED_OPTIONS_KEY: _YOOKASSA_METHOD_OPTIONS}
+    )
     # the shop's call: the customer still sees the box and may untick it
     recurring_consent_prechecked: bool = Field(
         False, json_schema_extra={HIDDEN_WHEN_KEY: ["payment_mode", "single"]}

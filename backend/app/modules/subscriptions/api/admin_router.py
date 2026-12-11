@@ -16,8 +16,10 @@ from app.modules.subscriptions.api.schemas import (
     DeviceListResponse,
     DeviceResponse,
     GrantSubscriptionRequest,
+    LinkPanelUserRequest,
     MissingSquadListResponse,
     MissingSquadResponse,
+    PanelCandidateResponse,
     PanelSquadListResponse,
     PanelSquadResponse,
     PanelSyncDirectionStatusResponse,
@@ -32,20 +34,22 @@ from app.modules.subscriptions.api.schemas import (
     SubscriptionPanelDiffResponse,
     SubscriptionResponse,
     UpdateSubscriptionRequest,
-    UpdateSubscriptionSquadsRequest,
+    UserPanelCandidatesResponse,
 )
 from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
     ChangeSubscriptionPlanDto,
     GrantSubscriptionDto,
+    LinkPanelUserDto,
     ListSubscriptionsDto,
+    LookupPanelUserDto,
     PushSubscriptionToPanelDto,
     SetSubscriptionEnabledDto,
     SubscriptionSort,
+    SubscriptionSquadsDto,
     SyncFromPanelOptionsDto,
     SyncToPanelOptionsDto,
     UpdateSubscriptionDto,
-    UpdateSubscriptionSquadsDto,
 )
 from app.modules.subscriptions.usecases import (
     AdminDeleteAllDevicesUseCase,
@@ -59,17 +63,19 @@ from app.modules.subscriptions.usecases import (
     GetSubscriptionListStatsUseCase,
     GetSubscriptionPanelDiffUseCase,
     GetSubscriptionUseCase,
+    GetUserPanelCandidatesUseCase,
     GrantSubscriptionUseCase,
+    LinkPanelUserUseCase,
     ListMissingPanelSquadsUseCase,
     ListPanelSquadsUseCase,
     ListSubscriptionsUseCase,
+    LookupPanelUserUseCase,
     PullSubscriptionFromPanelUseCase,
     PushSubscriptionToPanelUseCase,
     ResetSubscriptionTrafficUseCase,
     SetSubscriptionEnabledUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
-    UpdateSubscriptionSquadsUseCase,
     UpdateSubscriptionUseCase,
 )
 
@@ -244,29 +250,14 @@ async def update_subscription(
                 for name in _CLEARABLE_FIELDS & payload.model_fields_set
                 if getattr(payload, name) is None
             ),
-        ),
-    )
-    return SubscriptionResponse.model_validate(subscription, from_attributes=True)
-
-
-@router.put(
-    "/{subscription_id:int}/squads",
-    response_model=SubscriptionResponse,
-    responses=error_responses(400, 404, 503),
-)
-@inject
-async def update_subscription_squads(
-    subscription_id: int,
-    payload: UpdateSubscriptionSquadsRequest,
-    use_case: FromDishka[UpdateSubscriptionSquadsUseCase],
-    actor: Actor = Depends(require_admin),
-) -> SubscriptionResponse:
-    subscription = await use_case(
-        actor,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=subscription_id,
-            internal_squads=payload.internal_squads,
-            external_squad=payload.external_squad,
+            squads=(
+                SubscriptionSquadsDto(
+                    internal_squads=payload.squads.internal_squads,
+                    external_squad=payload.squads.external_squad,
+                )
+                if payload.squads is not None
+                else None
+            ),
         ),
     )
     return SubscriptionResponse.model_validate(subscription, from_attributes=True)
@@ -299,6 +290,66 @@ async def delete_user_subscriptions(
 ) -> DeletedSubscriptionsResponse:
     return DeletedSubscriptionsResponse.model_validate(
         await use_case(actor, user_id), from_attributes=True
+    )
+
+
+@user_router.get(
+    "/{user_id:int}/panel-candidates",
+    response_model=UserPanelCandidatesResponse,
+    responses=error_responses(404, 503),
+)
+@inject
+async def get_user_panel_candidates(
+    user_id: int,
+    use_case: FromDishka[GetUserPanelCandidatesUseCase],
+    actor: Actor = Depends(require_admin),
+) -> UserPanelCandidatesResponse:
+    return UserPanelCandidatesResponse.model_validate(
+        await use_case(actor, user_id), from_attributes=True
+    )
+
+
+@user_router.get(
+    "/{user_id:int}/panel-candidates/lookup",
+    response_model=PanelCandidateResponse,
+    responses=error_responses(404, 503),
+)
+@inject
+async def lookup_panel_user(
+    user_id: int,
+    use_case: FromDishka[LookupPanelUserUseCase],
+    query: str = Query(min_length=1, max_length=SEARCH_MAX_LENGTH),
+    actor: Actor = Depends(require_admin),
+) -> PanelCandidateResponse:
+    return PanelCandidateResponse.model_validate(
+        await use_case(actor, LookupPanelUserDto(user_id=user_id, query=query)),
+        from_attributes=True,
+    )
+
+
+@user_router.post(
+    "/{user_id:int}/actions/link-panel-user",
+    response_model=SubscriptionResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses=error_responses(400, 404, 409, 503),
+)
+@inject
+async def link_panel_user(
+    user_id: int,
+    body: LinkPanelUserRequest,
+    use_case: FromDishka[LinkPanelUserUseCase],
+    actor: Actor = Depends(require_admin),
+) -> SubscriptionResponse:
+    return SubscriptionResponse.model_validate(
+        await use_case(
+            actor,
+            LinkPanelUserDto(
+                user_id=user_id,
+                remnawave_user_id=body.remnawave_user_id,
+                respect_subscription_limit=body.respect_subscription_limit,
+            ),
+        ),
+        from_attributes=True,
     )
 
 

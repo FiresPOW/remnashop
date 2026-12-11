@@ -15,6 +15,7 @@ from app.core.enums import (
     Currency,
     Locale,
     PaymentGatewayType,
+    PaymentMethodKind,
     PlanType,
     PurchaseChannel,
     PurchaseType,
@@ -46,17 +47,22 @@ from app.telegram.routers.purchase.handlers import (
     ORDER_ID_KEY,
     PAYMENT_URL_KEY,
     RENEW_INSTEAD_KEY,
+    RENEW_TARGET_KEY,
+    checkout_data,
     checkout_error_key,
     on_confirm,
+    on_duration_back,
     on_email_input,
     on_method_selected,
     on_purchase_change,
     on_purchase_new,
     on_purchase_renew,
     on_purchase_start,
+    on_renew_instead,
     plans_for,
     price_in,
     select_duration,
+    selected_price,
     start_purchase_steps,
 )
 from app.telegram.states import MainMenu, Purchase
@@ -102,7 +108,13 @@ def _manager(start_data: object = None, dialog_data: Optional[dict] = None) -> A
 def _quote(final: str = "199", base: str = "199", credit: str = "0") -> AsyncMock:
     return AsyncMock(
         return_value=MagicMock(
-            final_price=Decimal(final), base_price=Decimal(base), change_credit=Decimal(credit)
+            final_price=Decimal(final),
+            base_price=Decimal(base),
+            change_credit=Decimal(credit),
+            method_base_price=Decimal(base),
+            method_change_credit=Decimal(credit),
+            method_markup_percent=Decimal(0),
+            min_amount_raise=Decimal(0),
         )
     )
 
@@ -295,7 +307,13 @@ def _owned(
     unlimited: bool = False,
     status: SubscriptionStatus = SubscriptionStatus.ACTIVE,
 ) -> MagicMock:
-    return MagicMock(id=id, is_trial=trial, is_unlimited=unlimited, customer_status=status)
+    return MagicMock(
+        id=id,
+        is_trial=trial,
+        is_unlimited=unlimited,
+        customer_status=status,
+        plan_snapshot=MagicMock(plan_id=10),
+    )
 
 
 async def _start_new(owned: list, closed: frozenset[int] = frozenset()) -> AsyncMock:
@@ -327,6 +345,7 @@ async def test_new_purchase_with_a_running_paid_subscription_offers_its_renewal(
     manager = await _start_new([_owned(1, trial=True), _owned(2, status=status)])
 
     assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    assert manager.dialog_data[RENEW_TARGET_KEY] == {"id": 2, "plan_id": 10}
     manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
 
 
@@ -334,7 +353,46 @@ async def test_new_purchase_offers_only_subscriptions_a_renewal_would_accept() -
     manager = await _start_new([_owned(1), _owned(2)], closed=frozenset({1}))
 
     assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    assert manager.dialog_data[RENEW_TARGET_KEY] == {"id": 2, "plan_id": 10}
     manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+
+
+async def test_new_purchase_with_several_renewable_subscriptions_names_none() -> None:
+    manager = await _start_new([_owned(1), _owned(2)])
+
+    assert manager.dialog_data[RENEW_INSTEAD_KEY] is True
+    assert manager.dialog_data[RENEW_TARGET_KEY] is None
+    manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+
+
+async def test_renew_instead_opens_the_renewal_of_the_only_subscription() -> None:
+    manager = _manager(
+        dialog_data={"purchase_type": "NEW", RENEW_TARGET_KEY: {"id": 2, "plan_id": 10}}
+    )
+
+    await on_renew_instead(MagicMock(), MagicMock(), manager)
+
+    assert manager.dialog_data["purchase_type"] == "RENEW"
+    assert manager.dialog_data[SELECTED_SUBSCRIPTION_KEY] == 2
+    assert manager.dialog_data["plan_id"] == 10
+    manager.switch_to.assert_awaited_once_with(Purchase.DURATION)
+
+
+async def test_back_from_that_renewal_returns_to_the_choice_as_a_new_purchase() -> None:
+    manager = _manager(
+        dialog_data={
+            "purchase_type": "RENEW",
+            SELECTED_SUBSCRIPTION_KEY: 2,
+            RENEW_TARGET_KEY: {"id": 2, "plan_id": 10},
+        }
+    )
+
+    await on_duration_back(MagicMock(), MagicMock(), manager)
+
+    assert manager.dialog_data["purchase_type"] == "NEW"
+    assert SELECTED_SUBSCRIPTION_KEY not in manager.dialog_data
+    manager.switch_to.assert_awaited_once_with(Purchase.NEW_CHOICE)
+    manager.done.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
@@ -440,7 +498,8 @@ def _confirm_data(purchase_type: str) -> dict:
         "duration_days": 30,
         "currency": "RUB",
         "gateway_type": "YOOKASSA",
-        "prices": {"RUB": "199"},
+        "prices": {"YOOKASSA": "199"},
+        "price_key": "YOOKASSA",
     }
 
 
@@ -727,6 +786,8 @@ def test_purchase_texts_exist_in_each_locale(locale: str) -> None:
         "method",
         "link-renew",
         "link-new",
+        "renew-instead",
+        "buy-another",
     } <= messages["btn-purchase"]
     assert {
         "msg-purchase-plan",
@@ -736,6 +797,7 @@ def test_purchase_texts_exist_in_each_locale(locale: str) -> None:
         "msg-purchase-confirm",
         "msg-purchase-pay",
         "msg-purchase-link-choice",
+        "msg-purchase-renew-choice",
     } <= messages.keys()
 
 
@@ -826,8 +888,8 @@ async def test_duration_stores_the_price_checkout_will_charge() -> None:
 
     await select_duration(manager, catalog_dto, 30, [_RUB_METHOD], _quote("159.2", "199"))
 
-    assert manager.dialog_data["prices"] == {"RUB": "159.2"}
-    assert manager.dialog_data["base_prices"] == {"RUB": "199"}
+    assert manager.dialog_data["prices"] == {"YOOKASSA": "159.2"}
+    assert manager.dialog_data["base_prices"] == {"YOOKASSA": "199"}
 
 
 async def test_a_change_credit_is_not_shown_as_a_discount() -> None:
@@ -837,7 +899,7 @@ async def test_a_change_credit_is_not_shown_as_a_discount() -> None:
 
     await select_duration(manager, catalog_dto, 30, [_RUB_METHOD], _quote("2000", "5000", "3000"))
 
-    assert manager.dialog_data["base_prices"] == {"RUB": "2000"}
+    assert manager.dialog_data["base_prices"] == {"YOOKASSA": "2000"}
 
 
 async def test_a_refused_quote_answers_an_alert() -> None:
@@ -868,3 +930,106 @@ async def test_a_new_selection_replaces_the_order_this_window_created() -> None:
 
     assert create_checkout.await_args.args[1].replaces_order_id == 7
     assert manager.dialog_data[ORDER_ID_KEY] == 8
+
+
+_SBP_METHOD = PaymentMethodDto(
+    gateway_type=PaymentGatewayType.YOOKASSA,
+    currency=Currency.RUB,
+    name="SBP",
+    method=PaymentMethodKind.SBP,
+)
+_ALL_METHOD = PaymentMethodDto(
+    gateway_type=PaymentGatewayType.YOOKASSA, currency=Currency.RUB, name="All methods"
+)
+
+
+async def test_yookassa_methods_become_separate_choices() -> None:
+    manager = _manager(dialog_data={"plan_id": 10})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+
+    await select_duration(
+        manager, catalog_dto, 30, [_SBP_METHOD, _ALL_METHOD, _STARS_METHOD], _quote()
+    )
+
+    assert [
+        (m["id"], m["payment_method"], m["name_key"]) for m in manager.dialog_data["methods"]
+    ] == [
+        ("YOOKASSA.SBP", "SBP", "gateway-method-name.SBP"),
+        ("YOOKASSA", None, "gateway-method-name.ALL"),
+        ("TELEGRAM_STARS", None, "gateway-name.TELEGRAM_STARS"),
+    ]
+
+
+async def test_the_chosen_yookassa_method_reaches_the_checkout() -> None:
+    manager = _manager(dialog_data={"plan_id": 10})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+    await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _ALL_METHOD], _quote())
+    manager.dialog_data.update(purchase_type="NEW", duration_days=30)
+    manager.dialog_data[PAYMENT_URL_KEY] = "https://pay/all"
+
+    manager.item_id = "YOOKASSA.SBP"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+
+    assert PAYMENT_URL_KEY not in manager.dialog_data
+    assert manager.dialog_data["method_name_key"] == "gateway-method-name.SBP"
+    assert checkout_data(manager).payment_method is PaymentMethodKind.SBP
+
+    manager.item_id = "YOOKASSA"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+
+    assert checkout_data(manager).payment_method is None
+
+
+_CARD_METHOD = PaymentMethodDto(
+    gateway_type=PaymentGatewayType.YOOKASSA,
+    currency=Currency.RUB,
+    name="Card",
+    method=PaymentMethodKind.BANK_CARD,
+)
+
+
+async def test_method_buttons_carry_their_own_price() -> None:
+    manager = _manager(dialog_data={"plan_id": 10, "purchase_type": "NEW"})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+
+    async def quote(
+        days: int, currency: Currency, method: Optional[PaymentMethodDto] = None
+    ) -> MagicMock:
+        price = Decimal("205.97") if method is _CARD_METHOD else Decimal("199")
+        return MagicMock(
+            final_price=price,
+            change_credit=Decimal(0),
+            method_base_price=price,
+            method_change_credit=Decimal(0),
+            method_markup_percent=Decimal("3.5") if method is _CARD_METHOD else Decimal(0),
+            min_amount_raise=Decimal(0),
+        )
+
+    await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _CARD_METHOD], quote)
+
+    assert manager.dialog_data["prices"] == {
+        "YOOKASSA.SBP": "199",
+        "YOOKASSA.BANK_CARD": "205.97",
+    }
+    assert [m["markup_percent"] for m in manager.dialog_data["methods"]] == ["0", "3.5"]
+    manager.item_id = "YOOKASSA.BANK_CARD"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+    assert checkout_data(manager).expected_price == Decimal("205.97")
+    manager.item_id = "YOOKASSA.SBP"
+    await on_method_selected(MagicMock(), MagicMock(), manager)
+    assert checkout_data(manager).expected_price == Decimal("199")
+
+
+async def test_free_order_has_no_method_price() -> None:
+    manager = _manager(dialog_data={"plan_id": 10, "purchase_type": "NEW"})
+    catalog_dto = PlanCatalogDto(plans=[_plan(id=10)], anchor_currency=Currency.RUB)
+
+    await select_duration(manager, catalog_dto, 30, [_SBP_METHOD, _CARD_METHOD], _quote("0"))
+
+    assert manager.dialog_data["prices"] == {"": "0"}
+    assert checkout_data(manager).expected_price == 0
+
+
+def test_a_dialog_saved_before_method_prices_reads_its_currency_price() -> None:
+    # a purchase open across the deploy kept its prices by currency
+    assert selected_price({"prices": {"RUB": "199"}, "currency": "RUB"}) == Decimal("199")

@@ -1,4 +1,21 @@
-import { Link, Menu, MessageSquareX, MousePointerClick, Plus, Share2, Ticket, X } from "lucide-react";
+import {
+  FileText,
+  Layers,
+  Link,
+  Menu,
+  MessageSquareX,
+  MousePointerClick,
+  Plus,
+  RefreshCw,
+  Share2,
+  ShoppingCart,
+  Smartphone,
+  PanelsTopLeft,
+  Ticket,
+  TicketPercent,
+  Users,
+  X,
+} from "lucide-react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -16,7 +33,14 @@ import { Section, SectionRows } from "@shared/ui/glass/Section";
 import { IconButton } from "@shared/ui/IconButton";
 import { SelectDropdown } from "@shared/ui/SelectDropdown";
 
-import { addButton, removeButton, setButtonIcon, setButtonLabel, setButtonUrl } from "@pages/broadcasts/editor/form";
+import {
+  addButton,
+  removeButton,
+  setButtonIcon,
+  setButtonKind,
+  setButtonLabel,
+  setButtonUrl,
+} from "@pages/broadcasts/editor/form";
 import type { EditorForm } from "@pages/broadcasts/editor/form";
 import { allValues } from "@shared/lib/all-values";
 
@@ -33,9 +57,44 @@ const KIND_ICON: Record<BroadcastButtonKind, ComponentType<{ className?: string 
   MENU: Menu,
   CLOSE: MessageSquareX,
   SHARE_REFERRAL: Share2,
+  BUY: ShoppingCart,
+  SUBSCRIPTIONS: Layers,
+  DEVICES: Smartphone,
+  RENEW: RefreshCw,
+  REFERRALS: Users,
+  ENTER_PROMOCODE: TicketPercent,
+  LEGAL_DOCUMENTS: FileText,
 };
 
-const KINDS = allValues<BroadcastButtonKind>()(["URL", "PROMOCODE", "MENU", "CLOSE", "SHARE_REFERRAL"]);
+const KINDS = allValues<BroadcastButtonKind>()([
+  "URL",
+  "PROMOCODE",
+  "MENU",
+  "BUY",
+  "RENEW",
+  "SUBSCRIPTIONS",
+  "DEVICES",
+  "REFERRALS",
+  "ENTER_PROMOCODE",
+  "LEGAL_DOCUMENTS",
+  "CLOSE",
+  "SHARE_REFERRAL",
+]);
+// one "Bot section" item in the add menu, the section picked in the row
+type SectionKind = Exclude<BroadcastButtonKind, "URL" | "PROMOCODE" | "CLOSE" | "SHARE_REFERRAL">;
+const SECTION_KINDS = allValues<SectionKind>()([
+  "MENU",
+  "BUY",
+  "RENEW",
+  "SUBSCRIPTIONS",
+  "DEVICES",
+  "REFERRALS",
+  "ENTER_PROMOCODE",
+  "LEGAL_DOCUMENTS",
+]);
+const isSection = (kind: BroadcastButtonKind): kind is SectionKind =>
+  (SECTION_KINDS as BroadcastButtonKind[]).includes(kind);
+const ADD_KINDS = KINDS.filter((kind) => !isSection(kind) || kind === SECTION_KINDS[0]);
 
 interface ButtonsEditorProps {
   form: EditorForm;
@@ -102,6 +161,24 @@ export function ButtonsEditor({
     }
     // the broadcast has one promocode: every promocode button, and { $promocode }, open the same
     if (button.kind === "PROMOCODE") return promocodeSelect;
+    if (isSection(button.kind)) {
+      return (
+        <SelectDropdown
+          value={button.kind}
+          variant="well"
+          size="compact"
+          icon={KIND_ICON[button.kind]}
+          disabled={disabled}
+          placeholder={t("broadcasts.editor.buttons.section")}
+          options={SECTION_KINDS.map((kind) => ({
+            value: kind,
+            label: t(`broadcasts.editor.buttons.kind.${kind}`),
+            icon: KIND_ICON[kind],
+          }))}
+          onChange={(value) => onChange(setButtonKind(form, index, value as BroadcastButtonKind))}
+        />
+      );
+    }
     return (
       <span className="truncate px-3.5 text-sm text-muted-foreground">
         {t(`broadcasts.editor.buttons.target.${button.kind}`)}
@@ -118,9 +195,11 @@ export function ButtonsEditor({
         !disabled && (
             <ActionMenu
               trigger={{ label: t("broadcasts.editor.buttons.add"), icon: Plus }}
-              items={KINDS.map((kind) => ({
-                label: t(`broadcasts.editor.buttons.kind.${kind}`),
-                icon: KIND_ICON[kind],
+              items={ADD_KINDS.map((kind) => ({
+                label: isSection(kind)
+                  ? t("broadcasts.editor.buttons.section")
+                  : t(`broadcasts.editor.buttons.kind.${kind}`),
+                icon: isSection(kind) ? PanelsTopLeft : KIND_ICON[kind],
                 disabled: form.buttons.length >= MAX_BUTTONS,
                 hint: t("broadcasts.editor.buttons.limit", { count: MAX_BUTTONS }),
                 onClick: () => onChange(addButton(form, kind)),
@@ -138,10 +217,12 @@ export function ButtonsEditor({
         <SectionRows>
           {form.buttons.map((button, index) => (
             <div key={index} className={`${ROW_GRID_CLASSNAME} rounded-full px-3.5 py-3`}>
-              <IconCircle icon={KIND_ICON[button.kind]} />
+              <IconCircle icon={isSection(button.kind) ? PanelsTopLeft : KIND_ICON[button.kind]} />
               {/* narrow screens: the icon names the kind */}
               <span className="hidden truncate text-sm font-medium text-foreground sm:block">
-                {t(`broadcasts.editor.buttons.kind.${button.kind}`)}
+                {isSection(button.kind)
+                  ? t("broadcasts.editor.buttons.sectionShort")
+                  : t(`broadcasts.editor.buttons.kind.${button.kind}`)}
               </span>
               <Input
                 type="text"

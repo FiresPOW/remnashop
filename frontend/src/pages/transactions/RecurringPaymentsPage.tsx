@@ -38,7 +38,7 @@ const ROW_GRID_CLASSNAME = "grid grid-cols-[32px_minmax(0,1fr)_96px_minmax(0,1.3
 export function RecurringPaymentsPage() {
   const { t, i18n } = useTranslation();
   const permissions = usePermissions();
-  const canViewSummary = permissions.includes("TRANSACTIONS_RECURRING_SUMMARY_VIEW");
+  const canViewSummary = permissions.includes("TRANSACTIONS_RECURRING_VIEW");
   const [state, setState] = useState<RecurringState | null>(null);
   const [searchInput, setSearchInput] = useState("");
   const search = useDebouncedValue(searchInput, FILTER_DEBOUNCE_MS).trim();

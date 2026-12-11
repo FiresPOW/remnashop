@@ -19,6 +19,7 @@ from app.modules.settings.api.schemas import (
     EmailSettingsResponse,
     GraceSettingsResponse,
     OAuthSettingsResponse,
+    ReviewAccessResponse,
     SetBotProxyRequest,
     ShopSettingsResponse,
     ShopTimezoneResponse,
@@ -36,7 +37,9 @@ from app.modules.settings.api.schemas import (
 )
 from app.modules.settings.appearance_images import MAX_APPEARANCE_IMAGE_SIZE_BYTES
 from app.modules.settings.dto import (
+    AppearanceImageKind,
     AppearanceTarget,
+    DeleteAppearanceImageDto,
     GetBotCommandsDto,
     SetBotProxyDto,
     UpdateAccessSettingsDto,
@@ -52,9 +55,7 @@ from app.modules.settings.dto import (
     UploadAppearanceImageDto,
 )
 from app.modules.settings.usecases import (
-    DeleteAppearanceAppIconUseCase,
-    DeleteAppearanceFaviconUseCase,
-    DeleteAppearanceLogoUseCase,
+    DeleteAppearanceImageUseCase,
     GetAccessSettingsUseCase,
     GetBotCommandsUseCase,
     GetBotLogsUseCase,
@@ -65,13 +66,16 @@ from app.modules.settings.usecases import (
     GetEmailSettingsUseCase,
     GetGraceSettingsUseCase,
     GetOAuthSettingsUseCase,
+    GetReviewAccessUseCase,
     GetShopSettingsUseCase,
     GetShopTimezoneUseCase,
+    IssueReviewAccessUseCase,
     RemoveBotProxyUseCase,
     ResetAppearanceSettingsUseCase,
     ResetBulkEmailSettingsUseCase,
     ResetEmailSettingsUseCase,
     RestartBotUseCase,
+    RevokeReviewAccessUseCase,
     SetBotProxyUseCase,
     UpdateAccessSettingsUseCase,
     UpdateAppearanceSettingsUseCase,
@@ -83,9 +87,7 @@ from app.modules.settings.usecases import (
     UpdateGraceSettingsUseCase,
     UpdateOAuthSettingsUseCase,
     UpdateShopSettingsUseCase,
-    UploadAppearanceAppIconUseCase,
-    UploadAppearanceFaviconUseCase,
-    UploadAppearanceLogoUseCase,
+    UploadAppearanceImageUseCase,
 )
 from app.modules.users import UserDto
 
@@ -188,6 +190,8 @@ async def update_bot_requirements(
             channel_id=payload.channel_id,
             channel_url=str(payload.channel_url) if payload.channel_url else None,
             trial_channel_guard=payload.trial_channel_guard,
+            revoke_trial_on_channel_leave=payload.revoke_trial_on_channel_leave,
+            revoke_trial_on_bot_block=payload.revoke_trial_on_bot_block,
         ),
     )
     return BotRequirementsResponse.model_validate(settings, from_attributes=True)
@@ -319,11 +323,45 @@ async def update_cabinet_auth_settings(
             email_required=payload.email_required,
             captcha_enabled=payload.captcha_enabled,
             captcha_provider=payload.captcha_provider,
+            captcha_mode=payload.captcha_mode,
             captcha_site_key=payload.captcha_site_key,
             captcha_secret_key=payload.captcha_secret_key,
         ),
     )
     return CabinetAuthSettingsResponse.model_validate(settings, from_attributes=True)
+
+
+@router.get("/cabinet-auth/review-access", response_model=ReviewAccessResponse)
+@inject
+async def get_review_access(
+    use_case: FromDishka[GetReviewAccessUseCase],
+    actor: Actor = Depends(require_admin),
+) -> ReviewAccessResponse:
+    access = await use_case(actor)
+    return ReviewAccessResponse.model_validate(access, from_attributes=True)
+
+
+@router.post("/cabinet-auth/review-access/actions/issue", response_model=ReviewAccessResponse)
+@inject
+async def issue_review_access(
+    use_case: FromDishka[IssueReviewAccessUseCase],
+    actor: Actor = Depends(require_admin),
+) -> ReviewAccessResponse:
+    access = await use_case(actor)
+    return ReviewAccessResponse.model_validate(access, from_attributes=True)
+
+
+@router.delete(
+    "/cabinet-auth/review-access",
+    response_class=Response,
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+@inject
+async def revoke_review_access(
+    use_case: FromDishka[RevokeReviewAccessUseCase],
+    actor: Actor = Depends(require_admin),
+) -> None:
+    await use_case(actor)
 
 
 @router.get("/shop", response_model=ShopSettingsResponse)
@@ -500,6 +538,8 @@ async def update_appearance_settings(
             shader_base=payload.shader_base,
             shader_tones=payload.shader_tones,
             shader_enabled=payload.shader_enabled,
+            snow_enabled=payload.snow_enabled,
+            snow_drifts_enabled=payload.snow_drifts_enabled,
         ),
     )
     return AppearanceResponse.model_validate(settings, from_attributes=True)
@@ -517,103 +557,40 @@ async def reset_appearance_settings(
 
 
 @router.put(
-    "/appearance/{target}/logo",
+    "/appearance/{target}/images/{kind}",
     response_model=AppearanceResponse,
     responses=error_responses(400),
     openapi_extra=MULTIPART_FILE_BODY,
 )
 @inject
-async def upload_appearance_logo(
+async def upload_appearance_image(
     target: AppearanceTarget,
-    use_case: FromDishka[UploadAppearanceLogoUseCase],
+    kind: AppearanceImageKind,
+    use_case: FromDishka[UploadAppearanceImageUseCase],
     request: Request,
     actor: Actor = Depends(require_admin),
 ) -> AppearanceResponse:
     file = await read_form_file(request, MAX_APPEARANCE_IMAGE_SIZE_BYTES)
     settings = await use_case(
         actor,
-        UploadAppearanceImageDto(target=target, content_type=file.content_type, data=file.data),
+        UploadAppearanceImageDto(
+            target=target, kind=kind, content_type=file.content_type, data=file.data
+        ),
     )
     return AppearanceResponse.model_validate(settings, from_attributes=True)
 
 
 @router.delete(
-    "/appearance/{target}/logo", response_model=AppearanceResponse, responses=error_responses(404)
-)
-@inject
-async def delete_appearance_logo(
-    target: AppearanceTarget,
-    use_case: FromDishka[DeleteAppearanceLogoUseCase],
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    return AppearanceResponse.model_validate(await use_case(actor, target), from_attributes=True)
-
-
-@router.put(
-    "/appearance/{target}/favicon",
-    response_model=AppearanceResponse,
-    responses=error_responses(400),
-    openapi_extra=MULTIPART_FILE_BODY,
-)
-@inject
-async def upload_appearance_favicon(
-    target: AppearanceTarget,
-    use_case: FromDishka[UploadAppearanceFaviconUseCase],
-    request: Request,
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    file = await read_form_file(request, MAX_APPEARANCE_IMAGE_SIZE_BYTES)
-    settings = await use_case(
-        actor,
-        UploadAppearanceImageDto(target=target, content_type=file.content_type, data=file.data),
-    )
-    return AppearanceResponse.model_validate(settings, from_attributes=True)
-
-
-@router.delete(
-    "/appearance/{target}/favicon",
+    "/appearance/{target}/images/{kind}",
     response_model=AppearanceResponse,
     responses=error_responses(404),
 )
 @inject
-async def delete_appearance_favicon(
+async def delete_appearance_image(
     target: AppearanceTarget,
-    use_case: FromDishka[DeleteAppearanceFaviconUseCase],
+    kind: AppearanceImageKind,
+    use_case: FromDishka[DeleteAppearanceImageUseCase],
     actor: Actor = Depends(require_admin),
 ) -> AppearanceResponse:
-    return AppearanceResponse.model_validate(await use_case(actor, target), from_attributes=True)
-
-
-@router.put(
-    "/appearance/{target}/app-icon",
-    response_model=AppearanceResponse,
-    responses=error_responses(400),
-    openapi_extra=MULTIPART_FILE_BODY,
-)
-@inject
-async def upload_appearance_app_icon(
-    target: AppearanceTarget,
-    use_case: FromDishka[UploadAppearanceAppIconUseCase],
-    request: Request,
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    file = await read_form_file(request, MAX_APPEARANCE_IMAGE_SIZE_BYTES)
-    settings = await use_case(
-        actor,
-        UploadAppearanceImageDto(target=target, content_type=file.content_type, data=file.data),
-    )
+    settings = await use_case(actor, DeleteAppearanceImageDto(target=target, kind=kind))
     return AppearanceResponse.model_validate(settings, from_attributes=True)
-
-
-@router.delete(
-    "/appearance/{target}/app-icon",
-    response_model=AppearanceResponse,
-    responses=error_responses(404),
-)
-@inject
-async def delete_appearance_app_icon(
-    target: AppearanceTarget,
-    use_case: FromDishka[DeleteAppearanceAppIconUseCase],
-    actor: Actor = Depends(require_admin),
-) -> AppearanceResponse:
-    return AppearanceResponse.model_validate(await use_case(actor, target), from_attributes=True)

@@ -1,7 +1,11 @@
+from decimal import Decimal
+
+import pytest
 from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.enums import PaymentGatewayType
+from app.core.enums import PaymentGatewayType, PaymentMethodKind
 from app.modules.gateways.repository import GatewayRepository
 
 
@@ -121,7 +125,9 @@ async def test_only_stars_is_offered_in_telegram_by_default(
     assert [t for t, g in gateways.items() if g.telegram_enabled] == [
         PaymentGatewayType.TELEGRAM_STARS
     ]
-    assert all(g.cabinet_enabled for g in gateways.values())
+    assert [t for t, g in gateways.items() if not g.cabinet_enabled] == [
+        PaymentGatewayType.TELEGRAM_STARS
+    ]
     assert not gateways[PaymentGatewayType.YOOKASSA].telegram_enabled
 
 
@@ -134,3 +140,61 @@ async def test_set_channels_changes_only_the_given_flags(
 
     assert gateway.telegram_enabled
     assert not gateway.cabinet_enabled
+
+
+async def test_set_recommended_creates_missing_row(gateway_repository: GatewayRepository) -> None:
+    gateway = await gateway_repository.set_recommended(PaymentGatewayType.PLATEGA, None)
+
+    assert gateway.is_recommended
+    assert gateway.recommended_method is None
+
+
+async def test_second_recommended_row_violates_index(
+    gateway_repository: GatewayRepository,
+) -> None:
+    await gateway_repository.set_recommended(PaymentGatewayType.PLATEGA, None)
+
+    with pytest.raises(IntegrityError):
+        await gateway_repository.set_recommended(PaymentGatewayType.CRYPTOMUS, None)
+
+
+async def test_clear_recommended_resets_all(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_recommended(PaymentGatewayType.YOOKASSA, PaymentMethodKind.SBP)
+
+    await gateway_repository.clear_recommended()
+
+    gateways = await gateway_repository.get_all()
+    assert not any(g.is_recommended for g in gateways)
+    assert all(g.recommended_method is None for g in gateways)
+
+
+async def test_markup_upsert_and_find(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_markup(
+        PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("3.5")
+    )
+    await gateway_repository.set_markup(
+        PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD, Decimal("4")
+    )
+
+    assert await gateway_repository.find_markup_percent(
+        PaymentGatewayType.YOOKASSA, PaymentMethodKind.BANK_CARD
+    ) == Decimal("4.00")
+    assert await gateway_repository.find_markup_percent(PaymentGatewayType.YOOKASSA, None) == 0
+
+
+async def test_markup_null_method_is_unique(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_markup(PaymentGatewayType.PLATEGA, None, Decimal("1"))
+    await gateway_repository.set_markup(PaymentGatewayType.PLATEGA, None, Decimal("2.25"))
+
+    markups = await gateway_repository.list_markups()
+
+    assert [(m.gateway_type, m.method, m.percent) for m in markups] == [
+        (PaymentGatewayType.PLATEGA, None, Decimal("2.25"))
+    ]
+
+
+async def test_markup_delete(gateway_repository: GatewayRepository) -> None:
+    await gateway_repository.set_markup(PaymentGatewayType.PLATEGA, None, Decimal("1"))
+    await gateway_repository.delete_markup(PaymentGatewayType.PLATEGA, None)
+
+    assert await gateway_repository.find_markup_percent(PaymentGatewayType.PLATEGA, None) == 0

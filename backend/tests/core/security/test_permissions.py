@@ -147,6 +147,7 @@ def test_every_catalog_permission_has_metadata() -> None:
         Permission.TRANSACTIONS_UNRATED_RATE,
         Permission.USERS_UNBLOCK_BLACKLIST_MATCHES,
         Permission.BACKUPS_RUN_DOWNLOAD,
+        Permission.BACKUPS_RESTORE,
         Permission.NOTIFICATION_VAPID_KEYS_GENERATE,
         Permission.OVERVIEW_RECAP_VIEW,
     }
@@ -170,18 +171,17 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.USER_SESSIONS_VIEW,
         Permission.USER_SESSIONS_REVOKE,
         Permission.APPEARANCE_SETTINGS_MANAGE,
-        Permission.APPEARANCE_SETTINGS_RESET,
-        Permission.APPEARANCE_LOGO_UPLOAD,
-        Permission.APPEARANCE_LOGO_DELETE,
-        Permission.APPEARANCE_FAVICON_UPLOAD,
-        Permission.APPEARANCE_FAVICON_DELETE,
-        Permission.APPEARANCE_APP_ICON_UPLOAD,
-        Permission.APPEARANCE_APP_ICON_DELETE,
+        Permission.APPEARANCE_IMAGE_UPLOAD,
+        Permission.APPEARANCE_IMAGE_DELETE,
         Permission.GATEWAYS_VIEW,
         Permission.GATEWAYS_UPDATE,
         Permission.GATEWAYS_ACTIVE_SET,
         Permission.GATEWAYS_CHANNELS_UPDATE,
         Permission.GATEWAYS_REORDER,
+        Permission.GATEWAYS_RECOMMENDED_SET,
+        Permission.GATEWAYS_RECOMMENDED_CLEAR,
+        Permission.GATEWAYS_MARKUPS_VIEW,
+        Permission.GATEWAYS_MARKUPS_SET,
         Permission.GATEWAYS_TEST,
         Permission.GATEWAYS_TEST_VIEW,
         Permission.TRANSACTIONS_REFUND,
@@ -194,7 +194,9 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.BACKUPS_RUN_CREATE,
         Permission.BACKUPS_RUN_DELETE,
         Permission.BACKUPS_RUN_CANCEL,
-        Permission.BACKUPS_STATS_VIEW,
+        Permission.BACKUPS_RUN_S3_CREATE,
+        Permission.BACKUPS_S3_OBJECTS_VIEW,
+        Permission.BACKUPS_S3_CONNECTION_TEST,
         Permission.BLACKLIST_VIEW,
         Permission.BLACKLIST_SOURCES_VIEW,
         Permission.BLACKLIST_SOURCE_DETAIL_VIEW,
@@ -205,6 +207,8 @@ def test_admin_default_is_the_catalog_minus_the_owner_defaults() -> None:
         Permission.BLACKLIST_SOURCE_UPDATE,
         Permission.BLACKLIST_SYNC,
         Permission.BLACKLIST_MATCHES_VIEW,
+        Permission.BLACKLIST_SETTINGS_VIEW,
+        Permission.BLACKLIST_SETTINGS_UPDATE,
         Permission.USERS_BLOCK,
         Permission.USERS_UNBLOCK,
         Permission.USERS_MERGE_PREVIEW,
@@ -322,10 +326,8 @@ def test_admin_role_has_all_referrals_permissions() -> None:
     assert Permission.REFERRALS_INVITED_VIEW in admin_perms
     assert Permission.REFERRALS_REVENUE_VIEW in admin_perms
     assert Permission.REFERRALS_LIST in admin_perms
-    assert Permission.REFERRALS_SUMMARY_VIEW in admin_perms
     assert Permission.REFERRALS_SETTINGS_VIEW in admin_perms
     assert Permission.REFERRALS_SETTINGS_MANAGE in admin_perms
-    assert Permission.REFERRALS_SETTINGS_RESET in admin_perms
     assert Permission.REFERRALS_POINTS_MANAGE in admin_perms
     assert Permission.REFERRALS_BONUS_DAYS_MANAGE in admin_perms
     assert Permission.REFERRALS_CODE_RESET in admin_perms
@@ -340,7 +342,9 @@ def test_backups_permissions_are_grantable_but_not_default_admin() -> None:
         Permission.BACKUPS_RUN_CREATE,
         Permission.BACKUPS_RUN_DELETE,
         Permission.BACKUPS_RUN_CANCEL,
-        Permission.BACKUPS_STATS_VIEW,
+        Permission.BACKUPS_RUN_S3_CREATE,
+        Permission.BACKUPS_S3_OBJECTS_VIEW,
+        Permission.BACKUPS_S3_CONNECTION_TEST,
     )
     admin_default = ROLE_PERMISSIONS[Role.ADMIN]
     owner_default = ROLE_PERMISSIONS[Role.OWNER]
@@ -359,6 +363,7 @@ def test_token_cannot_take_over_login_bot_or_payments() -> None:
         Permission.BOT_PROXY_SET,
         Permission.GATEWAYS_UPDATE,
         Permission.GATEWAYS_ACTIVE_SET,
+        Permission.GATEWAYS_MARKUPS_SET,
         Permission.USERS_DELETE,
         Permission.BACKUPS_RUN_DELETE,
     ):
@@ -410,6 +415,8 @@ def test_blacklist_permissions_are_owner_only_by_default() -> None:
         Permission.BLACKLIST_SOURCE_UPDATE,
         Permission.BLACKLIST_SYNC,
         Permission.BLACKLIST_MATCHES_VIEW,
+        Permission.BLACKLIST_SETTINGS_VIEW,
+        Permission.BLACKLIST_SETTINGS_UPDATE,
         Permission.USERS_BLOCK,
         Permission.USERS_UNBLOCK,
         Permission.USERS_UNBLOCK_BLACKLIST_MATCHES,

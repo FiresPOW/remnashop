@@ -2,7 +2,7 @@ from app.core.actor import Actor
 from app.core.db.uow import UnitOfWork
 from app.core.enums import Role
 from app.core.error_codes import ErrorCode
-from app.core.exceptions import ValidationError
+from app.core.exceptions import PermissionDeniedError, ValidationError
 from app.core.ports import EventPublisher
 from app.core.security.permissions import Permission
 from app.core.usecase import UseCase
@@ -35,6 +35,12 @@ class BindTelegramIdUseCase(UseCase[BindTelegramDto, UserListItemDto]):
                 self._user_repository, actor, data.user_id, for_update=True
             )
             assert_manageable(actor, target, allow_self=True)
+            # a Telegram on it would sign in past the issued login, its expiry and its revocation
+            if target.is_review_account:
+                raise PermissionDeniedError(
+                    "The site review account can't be linked to Telegram",
+                    code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED,
+                )
             # a staff Telegram signs into the dashboard: it is linked by proving it,
             # through the OAuth connect flow, not typed in; the owner may type their own
             is_owner_self = actor.role is Role.OWNER and target.id == actor.id

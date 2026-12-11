@@ -1,5 +1,5 @@
 from dataclasses import replace
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -12,6 +12,8 @@ from app.core.enums import (
     Currency,
     DiscountSource,
     PaymentGatewayType,
+    PaymentMethodKind,
+    PlanType,
     PromocodeRewardType,
     PurchaseChannel,
     PurchaseType,
@@ -19,6 +21,7 @@ from app.core.enums import (
     TransactionStatus,
 )
 from app.core.utils.time import datetime_now
+from app.modules.plans.dto import CreatePlanDto
 from app.modules.plans.repository import PlanRepository
 from app.modules.promocodes.dto import CreatePromocodeDto
 from app.modules.promocodes.repository import PromocodeRepository
@@ -67,6 +70,25 @@ async def test_create_and_get_by_id(
     assert fetched.final_price == Decimal("500")
     assert fetched.plan_snapshot.plan_id == plan_id
     assert fetched.plan_snapshot.name == "Basic"
+
+
+async def test_create_stores_payment_method(
+    transaction_repository: TransactionRepository, uow: UnitOfWork, user_id: int, plan_id: int
+) -> None:
+    async with uow:
+        chosen = await transaction_repository.create(
+            replace(
+                _order_dto(user_id=user_id, plan_id=plan_id, idempotency_key="key-sbp"),
+                payment_method=PaymentMethodKind.SBP,
+            )
+        )
+        plain = await transaction_repository.create(
+            _order_dto(user_id=user_id, plan_id=plan_id, idempotency_key="key-plain")
+        )
+
+    fetched = await transaction_repository.get_by_id(chosen.id)
+    assert fetched.payment_method is PaymentMethodKind.SBP
+    assert (await transaction_repository.get_by_id(plain.id)).payment_method is None
 
 
 async def test_plan_deletion_nulls_plan_id_but_keeps_the_snapshot(
@@ -792,6 +814,7 @@ async def test_sum_paid_promocode_discounts_leaves_out_the_plan_discount(
         order = await transaction_repository.create(
             replace(
                 _order_dto(user_id=user_id, plan_id=plan_id, idempotency_key="promo-plan"),
+                plan_snapshot=make_plan_snapshot(plan_id=plan_id, price_paid=Decimal("360")),
                 plan_discount_percent=20,
                 discount_percent=10,
                 discount_source=DiscountSource.PERSONAL,
@@ -936,3 +959,66 @@ async def test_paid_sums_take_more_user_ids_than_asyncpg_takes_parameters(
     sums = await transaction_repository.sum_paid_anchor_amount_per_user(list(range(1, 40_001)))
 
     assert sums == {}
+
+
+async def test_count_paid_plan_discounts(
+    transaction_repository: TransactionRepository,
+    plan_repository: PlanRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    session: AsyncSession,
+    user_id: int,
+    plan_id: int,
+) -> None:
+    other_plan = await plan_repository.create(
+        CreatePlanDto(
+            public_code="discount-count-other",
+            name="Discount Count Other",
+            type=PlanType.BOTH,
+            traffic_limit=100,
+            device_limit=3,
+        )
+    )
+    other_user = await user_repository.create(
+        CreateUserDto(name="other-buyer", telegram_id=900_777)
+    )
+    now = datetime_now()
+    since = now - timedelta(hours=1)
+
+    async def order(
+        key: str,
+        *,
+        status: TransactionStatus = TransactionStatus.PAID,
+        plan: int = plan_id,
+        user: int = user_id,
+        plan_discount: int = 30,
+        created_at: datetime = now,
+        is_test: bool = False,
+    ) -> None:
+        async with uow:
+            created = await transaction_repository.create(
+                _order_dto(user_id=user, plan_id=plan, idempotency_key=key)
+            )
+        if status is not TransactionStatus.PENDING:
+            await transaction_repository.mark_status(created.id, status)
+        await session.execute(
+            update(Transaction)
+            .where(Transaction.id == created.id)
+            .values(plan_discount_percent=plan_discount, created_at=created_at, is_test=is_test)
+        )
+
+    await order("dc-paid")
+    await order("dc-pending", status=TransactionStatus.PENDING)
+    await order("dc-refunded", status=TransactionStatus.REFUNDED)
+    await order("dc-full-price", plan_discount=0)
+    await order("dc-test", is_test=True)
+    await order("dc-before-sale", created_at=since - timedelta(minutes=1))
+    await order("dc-other-plan", plan=other_plan.id, created_at=since - timedelta(days=30))
+    await order("dc-other-user", user=other_user.id)
+
+    counts = await transaction_repository.count_paid_plan_discounts(
+        user_id, {plan_id: since, other_plan.id: None}
+    )
+
+    assert counts == {plan_id: 1, other_plan.id: 1}
+    assert await transaction_repository.count_paid_plan_discounts(user_id, {}) == {}

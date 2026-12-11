@@ -50,8 +50,10 @@ async def build_condition_data(
     admin configures behaves the same whichever window they put it in. Device
     data is not in here: it costs a panel call, and only the devices window
     itself needs it."""
+    working = [s for s in active if s.customer_status is SubscriptionStatus.ACTIVE and s.url]
     if selected_id is None:
-        subscription = active[0] if active else None
+        # a working one first, so "Connect" links to what connects
+        subscription = working[0] if working else (active[0] if active else None)
     else:
         subscription = next((s for s in active if s.id == selected_id), None)
     # expired ones included, where the caller has them
@@ -85,7 +87,7 @@ async def build_condition_data(
         "subscription": subscription,
         "has_subscription": subscription is not None,
         "connectable": subscription is not None
-        and subscription.status == SubscriptionStatus.ACTIVE,
+        and subscription.customer_status is SubscriptionStatus.ACTIVE,
         # a free trial is one tap; a paid one opens its purchase
         "trial_available": offers_trial and trial.is_free,
         "trial_paid_available": offers_trial and not trial.is_free,
@@ -96,6 +98,7 @@ async def build_condition_data(
         ),
         "has_device_limit": subscription is not None and subscription.effective_device_limit != 0,
         "connect_url": subscription.url if subscription is not None else "",
+        "connectable_count": len(working),
         # empty with no way to sign in, so a button linking there drops out whatever its condition
         "cabinet_url": cabinet_url if cabinet_available else "",
         "cabinet_available": cabinet_available,

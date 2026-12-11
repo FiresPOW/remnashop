@@ -5,10 +5,9 @@ from typing import AsyncIterator, Final
 import httpx
 import pytest
 from dishka import AsyncContainer
-from dishka.integrations.fastapi import setup_dishka
+from fastapi import FastAPI
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.app import get_app
 from app.core.config import AppConfig
 from app.core.constants import API_V1, REFRESH_COOKIE_NAME
 from app.core.db.uow import UnitOfWork
@@ -44,11 +43,10 @@ async def test_container(
 
 @pytest.fixture
 async def client(
-    app_config: AppConfig, test_container: AsyncContainer
+    api_app: FastAPI, test_container: AsyncContainer
 ) -> AsyncIterator[httpx.AsyncClient]:
-    app = get_app(app_config)
-    setup_dishka(test_container, app)
-    transport = httpx.ASGITransport(app=app)
+    api_app.state.dishka_container = test_container
+    transport = httpx.ASGITransport(app=api_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as async_client:
         yield async_client
 
@@ -213,7 +211,7 @@ async def test_public_logo_is_served_sandboxed(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     upload = await client.put(
-        f"{API_V1}/settings/appearance/dashboard/logo",
+        f"{API_V1}/settings/appearance/dashboard/images/logo",
         files={"file": ("logo.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -231,7 +229,7 @@ async def test_cabinet_logo_is_separate_from_dashboard(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     upload = await client.put(
-        f"{API_V1}/settings/appearance/cabinet/logo",
+        f"{API_V1}/settings/appearance/cabinet/images/logo",
         files={"file": ("logo.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -258,7 +256,7 @@ async def test_tab_icon_serves_only_its_own_favicon(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     upload = await client.put(
-        f"{API_V1}/settings/appearance/dashboard/favicon",
+        f"{API_V1}/settings/appearance/dashboard/images/favicon",
         files={"file": ("favicon.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -275,12 +273,34 @@ async def test_tab_icon_serves_only_its_own_favicon(
     assert cabinet.headers["location"] == "/favicon.svg"
 
 
+async def test_touch_icon_serves_the_app_icon_as_raster(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    icon = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"></svg>'
+    upload = await client.put(
+        f"{API_V1}/settings/appearance/cabinet/images/app_icon",
+        files={"file": ("icon.svg", icon, "image/svg+xml")},
+        headers=owner_headers,
+    )
+    assert upload.status_code == 200
+
+    for method in ("GET", "HEAD"):
+        response = await client.request(method, f"{API_V1}/appearance/cabinet/touch-icon")
+
+        assert response.status_code == 200
+        assert response.headers["content-type"] == "image/png"
+        assert response.headers["cache-control"] == "no-cache"
+
+    unset = await client.get(f"{API_V1}/appearance/dashboard/touch-icon")
+    assert unset.status_code == 404
+
+
 @pytest.mark.parametrize(
     "path",
     [
         "/banners/menu/ru",
-        "/settings/appearance/dashboard/logo",
-        "/settings/appearance/dashboard/favicon",
+        "/settings/appearance/dashboard/images/logo",
+        "/settings/appearance/dashboard/images/favicon",
     ],
 )
 async def test_upload_is_not_parsed_before_auth(client: httpx.AsyncClient, path: str) -> None:
@@ -298,7 +318,7 @@ async def test_upload_without_a_file_part_is_refused(
     client: httpx.AsyncClient, owner_headers: dict[str, str]
 ) -> None:
     response = await client.put(
-        f"{API_V1}/settings/appearance/dashboard/logo",
+        f"{API_V1}/settings/appearance/dashboard/images/logo",
         files={"other": ("logo.svg", _SVG_LOGO, "image/svg+xml")},
         headers=owner_headers,
     )
@@ -461,10 +481,61 @@ async def test_gateway_settings_forbidden_for_plain_admin(
     assert response.status_code == 403
 
 
+async def test_gateway_min_amount_is_a_settings_field(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/gateways/RIOPAY/settings"
+
+    put = await client.put(url, json={"values": {"min_amount": "100"}}, headers=owner_headers)
+    cleared = await client.put(url, json={"values": {"min_amount": ""}}, headers=owner_headers)
+
+    assert put.status_code == 200
+    assert put.json()["values"]["min_amount"] == "100"
+    assert cleared.status_code == 200
+    assert "min_amount" not in cleared.json()["values"]
+    assert cleared.json()["defaults"] == {"min_amount": "1"}
+
+
+async def test_gateways_carry_their_currency(
+    client: httpx.AsyncClient, owner_headers: dict[str, str]
+) -> None:
+    url = f"{API_V1}/gateways"
+
+    before = {
+        g["type"]: g["currency"]
+        for g in (await client.get(url, headers=owner_headers)).json()["items"]
+    }
+    put = await client.put(
+        f"{url}/CRYPTOMUS/settings", json={"values": {"currency": "RUB"}}, headers=owner_headers
+    )
+
+    assert (before["YOOKASSA"], before["CRYPTOMUS"], before["TELEGRAM_STARS"]) == (
+        "RUB",
+        "USD",
+        "XTR",
+    )
+    assert put.status_code == 200
+    assert put.json()["currency"] == "RUB"
+
+
+@pytest.mark.parametrize("amount", ["0", "1.5", "10000", "abc"])
+async def test_gateway_min_amount_rejects_out_of_range(
+    client: httpx.AsyncClient, owner_headers: dict[str, str], amount: str
+) -> None:
+    response = await client.put(
+        f"{API_V1}/gateways/RIOPAY/settings",
+        json={"values": {"min_amount": amount}},
+        headers=owner_headers,
+    )
+
+    assert response.status_code == 400
+    assert response.json()["code"] == "GATEWAY_MIN_AMOUNT_INVALID"
+
+
 async def test_currency_rate_owner_only(
     client: httpx.AsyncClient, owner_headers: dict[str, str], admin_headers: dict[str, str]
 ) -> None:
-    payload = {"rate": "90", "rounding_mode": "INTEGER", "min_amount": "1"}
+    payload = {"rate": "90", "rounding_mode": "INTEGER"}
 
     admin_response = await client.put(
         f"{API_V1}/pricing/rates/RUB", json=payload, headers=admin_headers

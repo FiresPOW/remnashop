@@ -174,7 +174,13 @@ _PRICED = {
     "plan_id": 10,
     "purchase_type": "NEW",
     "duration_days": 30,
-    "prices": {"RUB": "199", "XTR": "100", "USD": "2.5"},
+    # keyed by the method row: a payment method markup prices each row on its own
+    "prices": {
+        "YOOKASSA": "199",
+        "YOOKASSA.SBP": "199",
+        "TELEGRAM_STARS": "100",
+        "CRYPTOMUS": "2.5",
+    },
     "methods": [
         {"gateway_type": "YOOKASSA", "currency": "RUB"},
         {"gateway_type": "TELEGRAM_STARS", "currency": "XTR"},
@@ -199,6 +205,8 @@ async def test_method_labels_price_in_each_method_currency() -> None:
                 gateway="gateway-name.YOOKASSA",
                 price="199",
                 currency_symbol="₽",
+                markup=Decimal("0"),
+                min_amount=0,
             ),
         ),
         (
@@ -209,6 +217,8 @@ async def test_method_labels_price_in_each_method_currency() -> None:
                 gateway="gateway-name.TELEGRAM_STARS",
                 price="100",
                 currency_symbol="★",
+                markup=Decimal("0"),
+                min_amount=0,
             ),
         ),
     ]
@@ -216,7 +226,13 @@ async def test_method_labels_price_in_each_method_currency() -> None:
     assert data["back_text"].text.endswith(" btn-purchase.back-duration")
 
 
-async def _confirm(dialog_data: dict, owned: Optional[list[SubscriptionDto]] = None) -> dict:
+async def _confirm(
+    dialog_data: dict,
+    owned: Optional[list[SubscriptionDto]] = None,
+    i18n: Optional[MagicMock] = None,
+) -> dict:
+    # the chosen row's price; these tests pick rows named after their gateway
+    dialog_data = {"price_key": dialog_data.get("gateway_type") or "", **dialog_data}
     return await confirm_getter.__dishka_orig_func__(
         _manager(dialog_data),
         list_active_plans=AsyncMock(return_value=_CATALOG),
@@ -224,7 +240,7 @@ async def _confirm(dialog_data: dict, owned: Optional[list[SubscriptionDto]] = N
         list_visible_legal_documents=MagicMock(execute=AsyncMock(return_value=[])),
         get_own_recurring_payment=AsyncMock(),
         get_recurring_terms=AsyncMock(return_value=CheckoutRecurringTermsDto(terms=None)),
-        i18n=_i18n(),
+        i18n=i18n or _i18n(),
     )
 
 
@@ -310,3 +326,129 @@ def test_plan_description_renders_premium_emoji_and_escapes_html() -> None:
     assert _plan_details(runner, plan) == (
         '<tg-emoji emoji-id="42">\U0001f525</tg-emoji> &lt;b&gt;fast&lt;/b&gt;\n'
     )
+
+
+async def test_method_labels_name_each_yookassa_method() -> None:
+    priced = {
+        **_PRICED,
+        "methods": [
+            {
+                "id": "YOOKASSA.SBP",
+                "gateway_type": "YOOKASSA",
+                "payment_method": "SBP",
+                "name_key": "gateway-method-name.SBP",
+                "currency": "RUB",
+            },
+            {
+                "id": "YOOKASSA",
+                "gateway_type": "YOOKASSA",
+                "payment_method": None,
+                "name_key": "gateway-method-name.ALL",
+                "currency": "RUB",
+            },
+        ],
+    }
+    data = await method_getter.__dishka_orig_func__(
+        _manager(priced), list_active_plans=AsyncMock(return_value=_CATALOG), i18n=_i18n()
+    )
+
+    assert [m["id"] for m in data["methods"]] == ["YOOKASSA.SBP", "YOOKASSA"]
+    assert "gateway-method-name.SBP" in data["methods"][0]["label"].text
+    assert "gateway-method-name.ALL" in data["methods"][1]["label"].text
+
+
+async def test_confirm_names_the_chosen_yookassa_method() -> None:
+    data = await _confirm(
+        {
+            **_PRICED,
+            "plan_name": "Plan 10",
+            "currency": "RUB",
+            "gateway_type": "YOOKASSA",
+            "method_name_key": "gateway-method-name.SBP",
+        }
+    )
+
+    assert "'method': 'gateway-method-name.SBP'" in data["window_text"]
+
+
+async def test_confirm_shows_a_premium_emoji_in_the_method_name() -> None:
+    def get(key: str, **kwargs: Any) -> str:
+        if key == "gateway-method-name.SBP":
+            return "[💳](emoji:5425004029442798024)СБП"
+        return _get(key, **kwargs)
+
+    i18n = MagicMock()
+    i18n.get_translator_by_locale.return_value = MagicMock(get=get)
+    data = await _confirm(
+        {
+            **_PRICED,
+            "plan_name": "Plan 10",
+            "currency": "RUB",
+            "gateway_type": "YOOKASSA",
+            "method_name_key": "gateway-method-name.SBP",
+        },
+        i18n=i18n,
+    )
+
+    assert '<tg-emoji emoji-id="5425004029442798024">💳</tg-emoji>СБП' in data["window_text"]
+
+
+async def test_method_getter_passes_is_recommended() -> None:
+    # a method saved before the flag existed has no key at all
+    priced = {
+        **_PRICED,
+        "methods": [
+            {"gateway_type": "YOOKASSA", "currency": "RUB", "is_recommended": True},
+            {"gateway_type": "TELEGRAM_STARS", "currency": "XTR"},
+        ],
+    }
+    data = await method_getter.__dishka_orig_func__(
+        _manager(priced), list_active_plans=AsyncMock(return_value=_CATALOG), i18n=_i18n()
+    )
+
+    assert [m["is_recommended"] for m in data["methods"]] == [True, False]
+
+
+async def test_method_labels_price_each_yookassa_method_on_its_own() -> None:
+    priced = {
+        **_PRICED,
+        "prices": {"YOOKASSA.SBP": "199", "YOOKASSA.BANK_CARD": "205.97"},
+        "methods": [
+            {"id": "YOOKASSA.SBP", "gateway_type": "YOOKASSA", "currency": "RUB"},
+            {
+                "id": "YOOKASSA.BANK_CARD",
+                "gateway_type": "YOOKASSA",
+                "currency": "RUB",
+                "markup_percent": "3.5",
+            },
+        ],
+    }
+    data = await method_getter.__dishka_orig_func__(
+        _manager(priced), list_active_plans=AsyncMock(return_value=_CATALOG), i18n=_i18n()
+    )
+
+    assert "'price': '199'" in data["methods"][0]["label"].text
+    assert "'price': '205.97'" in data["methods"][1]["label"].text
+    assert "'markup': Decimal('0')" in data["methods"][0]["label"].text
+    assert "'markup': Decimal('3.5')" in data["methods"][1]["label"].text
+
+
+async def test_method_label_marks_the_minimum_payment() -> None:
+    priced = {
+        **_PRICED,
+        "prices": {"YOOKASSA.SBP": "199"},
+        "methods": [
+            {
+                "id": "YOOKASSA.SBP",
+                "gateway_type": "YOOKASSA",
+                "currency": "RUB",
+                "markup_percent": "3.5",
+                "min_amount": True,
+            },
+        ],
+    }
+    data = await method_getter.__dishka_orig_func__(
+        _manager(priced), list_active_plans=AsyncMock(return_value=_CATALOG), i18n=_i18n()
+    )
+
+    assert "'min_amount': 1" in data["methods"][0]["label"].text

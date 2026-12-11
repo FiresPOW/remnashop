@@ -15,6 +15,7 @@ from app.cli.legacy.panel import PanelIndex
 from app.cli.legacy_guard import main
 from app.core import logger as logger_module
 from app.core.config import AppConfig
+from tests.fakes.log_sink import restore_stderr_sink
 
 LegacyAt = Callable[[AsyncEngine, str], Awaitable[None]]
 
@@ -138,8 +139,7 @@ async def test_guard_main_keeps_frame_locals_out_of_the_log(
         with pytest.raises(SystemExit):
             await asyncio.to_thread(main)
     finally:
-        logger.remove()
-        logger.add(sys.stderr)
+        restore_stderr_sink()
         logger.configure(patcher=lambda _record: None)
         logging.getLogger().handlers = root_handlers
 

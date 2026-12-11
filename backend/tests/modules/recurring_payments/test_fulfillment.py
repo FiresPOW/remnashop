@@ -18,10 +18,9 @@ from app.core.enums import (
 from app.core.utils.time import datetime_now
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.recurring_payments.dto import (
     SetRecurringPaymentDto,
@@ -270,13 +269,10 @@ async def test_real_plan_change_closes_old_mandate_before_order_fulfillment(
             )
         )
         plan = await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=plan.id,
-                durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500"))],
-            )
+            plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500"))]
         )
         await plan_repository.update_squads(
-            UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+            plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
         )
         plan = await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     if admin:

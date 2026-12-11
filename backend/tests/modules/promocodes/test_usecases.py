@@ -34,12 +34,11 @@ from app.modules.plans.addon_repository import AddOnRepository
 from app.modules.plans.dto import (
     CreateAddOnDto,
     CreatePlanDto,
+    PlanAccessDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
-    UpdatePlanAccessDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing import convert_for_report
@@ -538,13 +537,10 @@ async def test_activate_subscription_reward_creates_new_subscription(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     await promocode_repository.create(
@@ -591,13 +587,10 @@ async def test_unlimited_subscription_promocode_grants_a_2099_subscription(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("5000"))],
-        )
+        plan.id, [SetPlanDurationDto(days=0, order_index=0, base_price=Decimal("5000"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     await CreatePromocodeUseCase(
@@ -652,13 +645,10 @@ async def test_activate_subscription_reward_for_unavailable_plan_does_not_spend_
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     promo = await promocode_repository.create(
         CreatePromocodeDto(
@@ -715,22 +705,17 @@ async def test_activate_subscription_reward_requires_a_referrer_for_invited_plan
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     await plan_repository.update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.INVITED,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.INVITED, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     await promocode_repository.create(
         CreatePromocodeDto(
@@ -1072,13 +1057,10 @@ async def test_activate_duration_reward_extends_subscription_expiry(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     purchase_use_case = PurchaseSubscriptionUseCase(
@@ -1152,13 +1134,10 @@ async def test_activate_traffic_reward_dispatches_the_addon_grant(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     purchase_use_case = PurchaseSubscriptionUseCase(
@@ -1469,7 +1448,7 @@ def _order(user_id: int, *, promocode_id: Optional[int], final_price: str) -> Cr
         channel=PurchaseChannel.CABINET,
         user_id=user_id,
         plan_id=None,
-        plan_snapshot=make_plan_snapshot(),
+        plan_snapshot=make_plan_snapshot(price_paid=Decimal(final_price)),
         duration_days=30,
         currency=Currency.RUB,
         purchase_type=PurchaseType.NEW,
@@ -1561,7 +1540,7 @@ async def _plan_with_subscription(
             status=SubscriptionStatus.ACTIVE,
             traffic_limit=0,
             device_limit=0,
-            expire_at=datetime_now(),
+            expire_at=datetime_now() + timedelta(days=30),
             url="https://example.test/sub",
             plan_snapshot=make_plan_snapshot(plan_id=plan.id),
         )
@@ -1875,13 +1854,10 @@ async def _reward_promocode(
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     plan = await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
     await promocode_repository.create(
@@ -1939,12 +1915,10 @@ async def test_subscription_reward_counts_an_open_order_as_purchase_history(
 ) -> None:
     actor, plan = await _reward_promocode(promocode_repository, "NEWONLY", 332)
     await PlanRepository(promocode_repository.session).update_access(
-        UpdatePlanAccessDto(
-            plan_id=plan.id,
-            availability=PlanAvailability.NEW,
-            allowed_telegram_ids=[],
-            allowed_emails=[],
-        )
+        plan.id,
+        PlanAccessDto(
+            availability=PlanAvailability.NEW, allowed_telegram_ids=[], allowed_emails=[]
+        ),
     )
     use_case = _activate_use_case(
         promocode_repository,

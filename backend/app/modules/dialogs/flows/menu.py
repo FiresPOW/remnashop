@@ -17,6 +17,7 @@ def register_menu_metadata() -> None:
     for key in (
         "purchase_new",
         "open_subscriptions",
+        "open_connect",
         "open_devices",
         "devices_back",
         "promocode",
@@ -46,6 +47,17 @@ def register_menu_metadata() -> None:
         lambda data: bool(data.get("single_subscription"))
         and bool(data.get("connectable"))
         and bool(data.get("connect_url")),
+    )
+    # several allowed: one working subscription links straight to it, more open a choice
+    catalog.register_condition(
+        "menu_connectable",
+        lambda data: bool(data.get("connectable"))
+        and bool(data.get("connect_url"))
+        and (bool(data.get("single_subscription")) or data.get("connectable_count", 0) == 1),
+    )
+    catalog.register_condition(
+        "multi_connect_choice",
+        lambda data: not data.get("single_subscription") and data.get("connectable_count", 0) > 1,
     )
     catalog.register_condition(
         "single_device_limit",
@@ -83,7 +95,7 @@ def register_menu_metadata() -> None:
     catalog.register_condition("is_staff", lambda data: bool(data.get("is_staff")))
     catalog.register_condition("is_owner", lambda data: bool(data.get("is_owner")))
 
-    # the first active subscription's; a user with several gets that one
+    # the first working subscription's, else the first active one's
     catalog.register_variable(
         "subscription_url", lambda data: data.get("connect_url", ""), category="subscription"
     )
@@ -138,7 +150,16 @@ def register_menu_metadata() -> None:
                     column=0,
                     link_type=ButtonLinkType.URL,
                     url_value="${subscription_url}",
-                    visibility_condition="single_connectable",
+                    visibility_condition="menu_connectable",
+                ),
+                catalog.CatalogButton(
+                    key="connect_choice",
+                    text_key="btn-menu.connect-choice",
+                    row=0,
+                    column=2,
+                    link_type=ButtonLinkType.ACTION,
+                    action_key="open_connect",
+                    visibility_condition="multi_connect_choice",
                 ),
                 catalog.CatalogButton(
                     key="connect_problem",

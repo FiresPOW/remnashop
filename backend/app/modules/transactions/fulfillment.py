@@ -39,6 +39,8 @@ async def settle_verified_payment(
         await transaction_repository.remember_payment_method(
             order.id, payment.saved_payment_method_id, payment.payment_method_shop_id
         )
+        if payment.payment_method is not None:
+            await transaction_repository.fill_payment_method(order.id, payment.payment_method)
         if not current.is_test and await clear_late_payment(
             current,
             transaction_repository=transaction_repository,
@@ -58,7 +60,7 @@ async def dispatch_fulfillment(
         user_id=order.user_id,
         plan_snapshot=order.plan_snapshot.to_json(),
         duration_days=order.duration_days,
-        price_paid=str(order.final_price),
+        price_paid=str(order.plan_paid),
         base_price=str(order.base_price),
         change_credit=str(order.change_credit),
         currency=order.currency.value,

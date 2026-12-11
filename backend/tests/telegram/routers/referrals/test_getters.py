@@ -23,7 +23,7 @@ from app.telegram.routers.referrals.getters import (
     referrals_getter,
     reward_about_values,
 )
-from tests.seeded_translations import seeded_fluent_source
+from tests.seeded_translations import seeded_fluent_source, seeded_hub
 
 
 @pytest.fixture(autouse=True)
@@ -45,7 +45,12 @@ def _system(value: MagicMock) -> MagicMock:
 
 
 async def _render(
-    code: Optional[str], points: Decimal, bonus_days: int, i18n: Optional[object] = None
+    code: Optional[str],
+    points: Decimal,
+    bonus_days: int,
+    i18n: Optional[object] = None,
+    cabinet_url: str = "",
+    browser_sign_in: bool = True,
 ) -> dict:
     user = MagicMock(
         id=1,
@@ -72,13 +77,15 @@ async def _render(
 
     return await referrals_getter.__dishka_orig_func__(
         manager,
-        config=MagicMock(),
+        config=MagicMock(cabinet=MagicMock(url=cabinet_url)),
         get_banner=AsyncMock(),
         list_own_active_subscriptions=AsyncMock(return_value=[]),
         list_own_subscriptions=AsyncMock(return_value=[]),
         get_available_trial=AsyncMock(return_value=MagicMock(is_trial_available=False)),
         get_cabinet_auth_settings=MagicMock(
-            system=AsyncMock(return_value=MagicMock(telegram_enabled=True))
+            system=AsyncMock(
+                return_value=MagicMock(telegram_enabled=True, has_browser_sign_in=browser_sign_in)
+            )
         ),
         get_shop_settings=_system(MagicMock(max_active_subscriptions=None)),
         get_referral_settings=_system(MagicMock(enabled=True)),
@@ -99,10 +106,24 @@ async def test_getter_builds_the_link_and_flags() -> None:
     assert data["window_text"] == "msg-referrals"
 
 
+async def test_getter_builds_the_cabinet_link_only_with_a_cabinet() -> None:
+    assert (await _render("ABC", Decimal("0"), 0))["cabinet_referral_url"] == ""
+    data = await _render("ABC", Decimal("0"), 0, cabinet_url="https://my.shop")
+    assert data["cabinet_referral_url"] == "https://my.shop/?ref=ABC"
+
+
+async def test_getter_has_no_cabinet_link_without_browser_sign_in() -> None:
+    data = await _render(
+        "ABC", Decimal("0"), 0, cabinet_url="https://my.shop", browser_sign_in=False
+    )
+    assert data["cabinet_referral_url"] == ""
+
+
 async def test_getter_without_a_code_has_no_link() -> None:
-    data = await _render(None, Decimal("0"), 2)
+    data = await _render(None, Decimal("0"), 2, cabinet_url="https://my.shop")
 
     assert data["referral_url"] == ""
+    assert data["cabinet_referral_url"] == ""
     assert data["has_points"] is False
     assert data["has_bonus_days"] is True
 
@@ -126,7 +147,7 @@ async def test_window_text_drops_zero_stats() -> None:
 
 
 def _about(locale: Locale, **settings: Any) -> str:
-    hub = build_translator_hub([locale], {locale: seeded_fluent_source(locale, "menu.ftl")}, locale)
+    hub = seeded_hub(locale, "menu.ftl")
     runner = hub.get_translator_by_locale(locale.value)
     values = reward_about_values(runner, ReferralSettingsDto(**settings))
     return render_window_text(runner, "msg-referrals-about", **values)

@@ -1,5 +1,5 @@
 import type { AddOnType } from "@entities/addons/api";
-import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@shared/api/http";
+import { apiDelete, apiGet, apiPatch, apiPost } from "@shared/api/http";
 import { DAY_MS } from "@shared/lib/period";
 import type { BadgeTone } from "@shared/ui/Badge";
 import type { ApiSchema } from "@shared/api/schemas";
@@ -89,15 +89,6 @@ export function updateSubscription(
   payload: UpdateSubscriptionRequest,
 ): Promise<SubscriptionListItem> {
   return apiPatch<SubscriptionListItem, UpdateSubscriptionRequest>(`/subscriptions/${subscriptionId}`, payload);
-}
-
-export type SubscriptionSquads = Required<ApiSchema<"UpdateSubscriptionSquadsRequest">>;
-
-export function updateSubscriptionSquads(
-  subscriptionId: number,
-  squads: SubscriptionSquads,
-): Promise<SubscriptionListItem> {
-  return apiPut<SubscriptionListItem, SubscriptionSquads>(`/subscriptions/${subscriptionId}/squads`, squads);
 }
 
 export function getSubscription(subscriptionId: number, signal?: AbortSignal): Promise<SubscriptionDetail> {
@@ -213,6 +204,21 @@ export async function getSubscriptionPanelDiff(
   signal?: AbortSignal,
 ): Promise<SubscriptionPanelDiff> {
   return apiGet<SubscriptionPanelDiff>(`/subscriptions/${subscriptionId}/panel-diff`, signal);
+}
+
+export type UserPanelCandidates = ApiSchema<"UserPanelCandidatesResponse">;
+export type PanelCandidate = ApiSchema<"PanelCandidateResponse">;
+
+export function getUserPanelCandidates(userId: number, signal?: AbortSignal): Promise<UserPanelCandidates> {
+  return apiGet<UserPanelCandidates>(`/users/${userId}/panel-candidates`, signal);
+}
+
+export function lookupPanelUser(userId: number, query: string): Promise<PanelCandidate> {
+  return apiGet<PanelCandidate>(`/users/${userId}/panel-candidates/lookup?query=${encodeURIComponent(query)}`);
+}
+
+export function linkPanelUser(userId: number, body: ApiSchema<"LinkPanelUserRequest">): Promise<SubscriptionListItem> {
+  return apiPost<SubscriptionListItem, ApiSchema<"LinkPanelUserRequest">>(`/users/${userId}/actions/link-panel-user`, body);
 }
 
 export const pullSubscriptionFromPanel = (subscriptionId: number) =>

@@ -464,7 +464,7 @@ export function ConnectGuideSettingsPage() {
   const { t } = useTranslation();
   const permissions = usePermissions();
   const canManage = permissions.includes("CONNECT_GUIDE_MANAGE");
-  const canReset = permissions.includes("CONNECT_GUIDE_RESET");
+  const canReset = permissions.includes("CONNECT_GUIDE_MANAGE");
   const canToggle = permissions.includes("CONNECT_GUIDE_SETTINGS_MANAGE");
   const canCreate = permissions.includes("CONNECT_GUIDE_CREATE");
   const canLink = permissions.includes("CONNECT_GUIDE_LINK") && permissions.includes("CONNECT_GUIDE_PANEL_CONFIGS_VIEW");
@@ -703,6 +703,7 @@ export function ConnectGuideSettingsPage() {
         }))}
         placeholder={t("connectGuide.pickGuide")}
         icon={BookOpen}
+        size="compact"
         disabled={isDisabled}
         glassPopover
       />
@@ -801,7 +802,7 @@ export function ConnectGuideSettingsPage() {
           aside={
             <>
               {guidePicker(saved.id, (id) => leaveDraft(() => void handleOpen(id)), isSaving)}
-              <ActionMenu items={menuItems} />
+              <ActionMenu items={menuItems} header />
               <input
                 ref={fileInputRef}
                 type="file"

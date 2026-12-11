@@ -1,7 +1,13 @@
 import pytest
 
 from app.core.db.uow import UnitOfWork
-from app.core.enums import Currency, Locale, PaymentGatewayType, TransactionStatus
+from app.core.enums import (
+    Currency,
+    Locale,
+    PaymentGatewayType,
+    PaymentMethodKind,
+    TransactionStatus,
+)
 from app.modules.gateways.repository import GatewayRepository
 from app.modules.settings.dto import UpdateShopSettingsDto
 from app.modules.settings.repository import SettingsRepository
@@ -13,7 +19,8 @@ from app.modules.users import UserRepository
 from app.modules.users.dto import CreateUserDto, UserDto
 from tests.modules.transactions.test_repository import _order_dto
 
-_IN_CABINET = ListPaymentMethodsDto(in_telegram=False)
+_IN_CABINET = ListPaymentMethodsDto(in_telegram=False, split_methods=True)
+_IN_OLD_CABINET = ListPaymentMethodsDto(in_telegram=False)
 _IN_TELEGRAM = ListPaymentMethodsDto(in_telegram=True)
 
 
@@ -117,7 +124,7 @@ async def test_shop_payment_email_means_no_email_is_asked(
 async def test_stars_hidden_until_a_paid_purchase(
     use_case: ListPaymentMethodsUseCase, actor: UserDto, active_stars_paid_only: None
 ) -> None:
-    assert await use_case(actor, _IN_CABINET) == []
+    assert await use_case(actor, _IN_TELEGRAM) == []
 
 
 async def test_stars_shown_after_a_paid_purchase(
@@ -126,7 +133,7 @@ async def test_stars_shown_after_a_paid_purchase(
     active_stars_paid_only: None,
     paid_yookassa_order: None,
 ) -> None:
-    assert [m.gateway_type for m in await use_case(actor, _IN_CABINET)] == [
+    assert [m.gateway_type for m in await use_case(actor, _IN_TELEGRAM)] == [
         PaymentGatewayType.TELEGRAM_STARS
     ]
 
@@ -137,16 +144,15 @@ async def active_stars(gateway_repository: GatewayRepository, uow: UnitOfWork) -
         await gateway_repository.set_active(PaymentGatewayType.TELEGRAM_STARS, True)
 
 
-async def test_telegram_offers_only_stars_by_default(
+async def test_telegram_offers_only_stars_and_the_cabinet_never_does(
     use_case: ListPaymentMethodsUseCase, actor: UserDto, active_yookassa: None, active_stars: None
 ) -> None:
     assert [m.gateway_type for m in await use_case(actor, _IN_TELEGRAM)] == [
         PaymentGatewayType.TELEGRAM_STARS
     ]
-    assert {m.gateway_type for m in await use_case(actor, _IN_CABINET)} == {
-        PaymentGatewayType.TELEGRAM_STARS,
-        PaymentGatewayType.YOOKASSA,
-    }
+    assert [m.gateway_type for m in await use_case(actor, _IN_CABINET)] == [
+        PaymentGatewayType.YOOKASSA
+    ]
 
 
 async def test_channel_flags_decide_where_a_gateway_is_offered(
@@ -190,17 +196,219 @@ async def test_name_comes_from_the_customers_language_then_the_default(
     def names(methods: list[PaymentMethodDto]) -> dict[PaymentGatewayType, str]:
         return {m.gateway_type: m.name for m in methods}
 
-    assert names(await use_case(russian, _IN_CABINET)) == {
-        PaymentGatewayType.YOOKASSA: "Карта",
-        PaymentGatewayType.TELEGRAM_STARS: "Stars",
+    assert names(await use_case(russian, _IN_CABINET)) == {PaymentGatewayType.YOOKASSA: "Карта"}
+    assert names(await use_case(russian, _IN_TELEGRAM)) == {
+        PaymentGatewayType.TELEGRAM_STARS: "Stars"
     }
-    assert names(await use_case(actor, _IN_CABINET)) == {
-        PaymentGatewayType.YOOKASSA: "Card",
-        PaymentGatewayType.TELEGRAM_STARS: "Stars",
-    }
+    assert names(await use_case(actor, _IN_CABINET)) == {PaymentGatewayType.YOOKASSA: "Card"}
 
 
 async def test_name_falls_back_to_the_gateway_type(
     use_case: ListPaymentMethodsUseCase, actor: UserDto, active_yookassa: None
 ) -> None:
     assert [m.name for m in await use_case(actor, _IN_CABINET)] == ["YOOKASSA"]
+
+
+async def test_yookassa_expands_into_its_configured_methods(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    translation_repository: TranslationRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+    active_stars: None,
+) -> None:
+    await _activate_yookassa(
+        gateway_repository, uow, payment_methods="SBP,BANK_CARD,ALL", payment_mode="both"
+    )
+    async with uow:
+        await translation_repository.seed_missing(Locale.EN, "gateway-method-name", "SBP", "SBP")
+        await translation_repository.seed_missing(
+            Locale.EN, "gateway-method-name", "ALL", "Other methods"
+        )
+
+    methods = await use_case(actor, _IN_CABINET)
+    yookassa = [m for m in methods if m.gateway_type is PaymentGatewayType.YOOKASSA]
+
+    assert [m.method for m in yookassa] == [
+        PaymentMethodKind.SBP,
+        PaymentMethodKind.BANK_CARD,
+        None,
+    ]
+    assert [m.name for m in yookassa] == ["SBP", "BANK_CARD", "Other methods"]
+    assert all(m.currency is Currency.RUB and m.recurring_available for m in yookassa)
+    # the rows of one gateway stay together, where the gateway itself stands
+    types = [m.gateway_type for m in methods]
+    first = types.index(PaymentGatewayType.YOOKASSA)
+    assert types[first : first + 3] == [PaymentGatewayType.YOOKASSA] * 3
+
+
+async def test_yookassa_without_methods_is_one_row(
+    use_case: ListPaymentMethodsUseCase, actor: UserDto, active_yookassa: None
+) -> None:
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert [(m.gateway_type, m.method) for m in methods] == [(PaymentGatewayType.YOOKASSA, None)]
+    assert methods[0].name == "YOOKASSA"
+
+
+async def test_yookassa_with_only_all_methods_stays_the_gateway_row(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="ALL")
+
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert [(m.method, m.name) for m in methods] == [(None, "YOOKASSA")]
+
+
+async def test_a_client_that_does_not_ask_for_methods_gets_one_yookassa_row(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="SBP,BANK_CARD")
+
+    methods = await use_case(actor, _IN_OLD_CABINET)
+
+    assert [(m.gateway_type, m.method, m.name) for m in methods] == [
+        (PaymentGatewayType.YOOKASSA, None, "YOOKASSA")
+    ]
+
+
+async def test_name_drops_a_premium_emoji_set_for_the_bot(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    translation_repository: TranslationRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="SBP")
+    async with uow:
+        await translation_repository.seed_missing(
+            Locale.EN, "gateway-method-name", "SBP", "[💳](emoji:5425004029442798024) SBP"
+        )
+
+    # the cabinet shows the method's logo in its place
+    assert [m.name for m in await use_case(actor, _IN_CABINET)] == ["SBP"]
+
+
+async def _recommend_yookassa(
+    gateway_repository: GatewayRepository, uow: UnitOfWork, method: PaymentMethodKind
+) -> None:
+    async with uow:
+        await gateway_repository.set_recommended(PaymentGatewayType.YOOKASSA, method)
+
+
+async def test_recommended_yookassa_method_marks_only_its_row(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="SBP,BANK_CARD")
+    await _recommend_yookassa(gateway_repository, uow, PaymentMethodKind.SBP)
+
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert [(m.method, m.is_recommended) for m in methods] == [
+        (PaymentMethodKind.SBP, True),
+        (PaymentMethodKind.BANK_CARD, False),
+    ]
+
+
+async def test_unsplit_yookassa_row_is_recommended(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="SBP,BANK_CARD")
+    await _recommend_yookassa(gateway_repository, uow, PaymentMethodKind.SBP)
+
+    (method,) = await use_case(actor, _IN_OLD_CABINET)
+
+    assert method.is_recommended
+
+
+async def test_removed_method_marks_nothing(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="SBP,BANK_CARD")
+    await _recommend_yookassa(gateway_repository, uow, PaymentMethodKind.SBERPAY)
+
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert not any(m.is_recommended for m in methods)
+
+
+async def test_recommended_gateway_hidden_in_channel_marks_nothing(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow)
+    async with uow:
+        await gateway_repository.set_active(PaymentGatewayType.TELEGRAM_STARS, True)
+        await gateway_repository.set_recommended(PaymentGatewayType.YOOKASSA, None)
+
+    methods = await use_case(actor, _IN_TELEGRAM)
+
+    assert [(m.gateway_type, m.is_recommended) for m in methods] == [
+        (PaymentGatewayType.TELEGRAM_STARS, False)
+    ]
+
+
+async def test_recommended_method_comes_first(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow, payment_methods="BANK_CARD,SBP,SBERPAY")
+    await _recommend_yookassa(gateway_repository, uow, PaymentMethodKind.SBERPAY)
+
+    methods = await use_case(actor, _IN_CABINET)
+
+    assert [m.method for m in methods] == [
+        PaymentMethodKind.SBERPAY,
+        PaymentMethodKind.BANK_CARD,
+        PaymentMethodKind.SBP,
+    ]
+
+
+async def test_recommended_gateway_comes_before_earlier_gateways(
+    use_case: ListPaymentMethodsUseCase,
+    gateway_repository: GatewayRepository,
+    uow: UnitOfWork,
+    actor: UserDto,
+) -> None:
+    await _activate_yookassa(gateway_repository, uow)
+    async with uow:
+        await gateway_repository.set_active(PaymentGatewayType.TELEGRAM_STARS, True)
+        await gateway_repository.set_channels(
+            PaymentGatewayType.YOOKASSA, telegram_enabled=True, cabinet_enabled=True
+        )
+        await gateway_repository.reorder(
+            [PaymentGatewayType.TELEGRAM_STARS, PaymentGatewayType.YOOKASSA]
+            + [
+                t
+                for t in PaymentGatewayType
+                if t not in {PaymentGatewayType.TELEGRAM_STARS, PaymentGatewayType.YOOKASSA}
+            ]
+        )
+        await gateway_repository.set_recommended(PaymentGatewayType.YOOKASSA, None)
+
+    methods = await use_case(actor, _IN_TELEGRAM)
+
+    assert [m.gateway_type for m in methods] == [
+        PaymentGatewayType.YOOKASSA,
+        PaymentGatewayType.TELEGRAM_STARS,
+    ]

@@ -14,7 +14,7 @@ EXPIRING_URGENT: Final[timedelta] = timedelta(hours=24)
 
 
 class GetSubscriptionListStatsUseCase(UseCase[None, SubscriptionListStatsDto]):
-    required_permission = Permission.SUBSCRIPTIONS_STATS_VIEW
+    required_permission = Permission.SUBSCRIPTIONS_VIEW
 
     def __init__(self, subscription_stats: SubscriptionStatsRepository, uow: UnitOfWork) -> None:
         self._subscription_stats = subscription_stats

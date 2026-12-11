@@ -73,6 +73,7 @@ class PlanDto(BaseDto, TimestampMixin):
     discount_percent: int = 0
     discount_starts_at: Optional[datetime] = None
     discount_ends_at: Optional[datetime] = None
+    discount_purchase_limit: Optional[int] = None
     durations: list[PlanDurationDto] = Field(default_factory=list)
     translations: list[PlanTranslationDto] = Field(default_factory=list)
 
@@ -109,12 +110,44 @@ class PlanDto(BaseDto, TimestampMixin):
         durations = self.sellable_durations() if self.is_trial else []
         return durations[0] if durations and durations[0].base_price == 0 else None
 
-    def active_discount(self, now: datetime) -> int:
+    def active_discount(self, now: datetime, used: int = 0) -> int:
+        if self.discount_purchase_limit is not None and used >= self.discount_purchase_limit:
+            return 0
         if self.discount_starts_at is not None and now < self.discount_starts_at:
             return 0
         if self.discount_ends_at is not None and now >= self.discount_ends_at:
             return 0
         return self.discount_percent
+
+
+@dataclass(frozen=True, kw_only=True)
+class SetPlanDurationDto:
+    days: int
+    order_index: int
+    base_price: Decimal
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlanSquadsDto:
+    internal_squads: list[UUID]
+    external_squad: Optional[UUID]
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlanAccessDto:
+    availability: PlanAvailability
+    allowed_telegram_ids: list[int]
+    allowed_emails: list[str]
+
+
+@dataclass(frozen=True, kw_only=True)
+class PlanPartsDto:
+    """Parts of a plan with permissions of their own, saved with its fields;
+    None leaves a part as it is."""
+
+    durations: Optional[list[SetPlanDurationDto]] = None
+    squads: Optional[PlanSquadsDto] = None
+    access: Optional[PlanAccessDto] = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -136,6 +169,7 @@ class CreatePlanDto:
     translations: list[PlanTranslationDto] = field(default_factory=list)
     # left unset by the API: CreatePlanUseCase generates it
     public_code: Optional[str] = None
+    parts: PlanPartsDto = field(default_factory=PlanPartsDto)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -160,19 +194,7 @@ class UpdatePlanDto:
     translations: Optional[list[PlanTranslationDto]] = None
     # fields sent as null: None above means "leave as is", these are emptied
     cleared: frozenset[str] = frozenset()
-
-
-@dataclass(frozen=True, kw_only=True)
-class SetPlanDurationDto:
-    days: int
-    order_index: int
-    base_price: Decimal
-
-
-@dataclass(frozen=True, kw_only=True)
-class SetPlanDurationsDto:
-    plan_id: int
-    durations: list[SetPlanDurationDto]
+    parts: PlanPartsDto = field(default_factory=PlanPartsDto)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -191,26 +213,12 @@ class SetPlanDurationBasePriceDto:
 
 
 @dataclass(frozen=True, kw_only=True)
-class UpdatePlanAccessDto:
-    plan_id: int
-    availability: PlanAvailability
-    allowed_telegram_ids: list[int]
-    allowed_emails: list[str]
-
-
-@dataclass(frozen=True, kw_only=True)
-class UpdatePlanSquadsDto:
-    plan_id: int
-    internal_squads: list[UUID]
-    external_squad: Optional[UUID]
-
-
-@dataclass(frozen=True, kw_only=True)
 class UpdatePlanDiscountDto:
     plan_id: int
     discount_percent: int
     discount_starts_at: Optional[datetime]
     discount_ends_at: Optional[datetime]
+    discount_purchase_limit: Optional[int]
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -1,3 +1,4 @@
+from functools import cache
 from pathlib import Path
 from typing import Union
 
@@ -62,6 +63,7 @@ _ARGS: dict[str, dict[str, Union[str, int]]] = {
 }
 
 
+@cache
 def _bundle(locale: Locale) -> FluentBundle:
     text = (_TRANSLATIONS_DIR / locale.value / "notifications.ftl").read_text()
     return FluentBundle.from_string(locale.value, text, use_isolating=False)  # type: ignore[no-untyped-call]
@@ -220,6 +222,20 @@ def test_changed_template_renders(locale: Locale, event_type: str) -> None:
             {"is_trial": "no", "traffic_strategy": "DAY"},
             "Ваш трафик израсходован. "
             "Он восстановится завтра, или продлите подписку, чтобы сбросить его сейчас.",
+        ),
+        (
+            Locale.RU,
+            "SubscriptionTrafficLimitedEvent",
+            {"is_trial": "yes", "traffic_strategy": "DAY", "reset_at": "04.12.2026 00:00"},
+            "Ваш трафик израсходован. Он восстановится 04.12.2026 00:00. Вы также можете "
+            "оформить подписку, чтобы пользоваться сервисом без ограничений.",
+        ),
+        (
+            Locale.RU,
+            "SubscriptionTrafficLimitedEvent",
+            {"is_trial": "no", "traffic_strategy": "DAY", "reset_at": "04.12.2026 00:00"},
+            "Ваш трафик израсходован. "
+            "Он восстановится 04.12.2026 00:00, или продлите подписку, чтобы сбросить его сейчас.",
         ),
         (
             Locale.RU,

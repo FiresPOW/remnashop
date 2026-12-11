@@ -37,16 +37,15 @@ from app.modules.backups import BackupRepository
 from app.modules.backups.dto import CreateBackupRunDto, UpdateBackupSettingsDto
 from app.modules.broadcasts import BroadcastRepository
 from app.modules.email import record_smtp_failure
-from app.modules.event_log import EventOutboxRepository
+from app.modules.event_log import EventLogRepository, EventOutboxRepository
 from app.modules.overview import system_health
 from app.modules.overview.dto import AttentionItemDto
 from app.modules.overview.usecases import GetAttentionUseCase
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.settings import SettingsRepository
@@ -60,6 +59,7 @@ from app.modules.transactions.repository import TransactionRepository
 from app.modules.transactions.stats_repository import TransactionStatsRepository
 from app.modules.users.dto import CreateUserDto, UserDto
 from app.modules.users.repository import UserRepository
+from app.modules.users.stats_repository import UserStatsRepository
 from tests.fakes.panel_squads import FixedPanelSquads
 from tests.modules.broadcasts.test_repository import save_dto
 from tests.modules.overview.test_get_nodes_overview import _node, _NodesStub, _sdk
@@ -93,9 +93,11 @@ def _use_case(
         TransactionStatsRepository(session),
         BackupRepository(session),
         SubscriptionStatsRepository(session),
+        UserStatsRepository(session),
         settings,
         BroadcastRepository(session),
         EventOutboxRepository(session),
+        EventLogRepository(session),
         ApiTokenRepository(session),
         UserRepository(session),
         PlanRepository(session),
@@ -183,6 +185,7 @@ async def test_lists_everything_that_needs_attention(
     ]
     by_kind = {i.kind: i for i in result.items}
     assert by_kind["node_offline"].subject == "de-1"
+    assert by_kind["node_offline"].since is None
     assert by_kind["gateway_failures"].count == 5
     assert by_kind["paid_not_fulfilled"].severity == "critical"
     assert by_kind["expiring_paid"].count == 2
@@ -614,13 +617,10 @@ async def test_active_plan_with_a_squad_gone_from_the_panel(
             )
         )
         await plan_repository.set_durations(
-            SetPlanDurationsDto(
-                plan_id=plan.id,
-                durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1"))],
-            )
+            plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("1"))]
         )
         await plan_repository.update_squads(
-            UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=squads, external_squad=None)
+            plan.id, PlanSquadsDto(internal_squads=squads, external_squad=None)
         )
         await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=active))
     use_case = _use_case(

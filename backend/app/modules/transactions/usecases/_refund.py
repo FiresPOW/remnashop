@@ -50,7 +50,7 @@ async def rollback_input(
         target_subscription_id=order.target_subscription_id,
         fulfilled_subscription_id=order.fulfilled_subscription_id,
         duration_days=order.duration_days,
-        price_paid=order.final_price,
+        price_paid=order.plan_paid,
         currency=order.currency,
         has_later_paid_order=has_later_paid_order,
         idempotency_key=order.idempotency_key,

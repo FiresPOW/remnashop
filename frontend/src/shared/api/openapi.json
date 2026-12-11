@@ -593,6 +593,10 @@
             ],
             "title": "Roi"
           },
+          "trial_conversion_rate": {
+            "title": "Trial Conversion Rate",
+            "type": "string"
+          },
           "trial_count": {
             "title": "Trial Count",
             "type": "integer"
@@ -604,6 +608,7 @@
           "paid_count",
           "trial_count",
           "conversion_rate",
+          "trial_conversion_rate",
           "revenue",
           "cost",
           "fixed_cost",
@@ -984,6 +989,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -1104,6 +1131,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "permission_grants",
@@ -1249,6 +1278,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -1369,6 +1420,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "permission_grants",
@@ -1779,6 +1832,15 @@
         "title": "AppCountResponse",
         "type": "object"
       },
+      "AppearanceImageKind": {
+        "enum": [
+          "logo",
+          "favicon",
+          "app_icon"
+        ],
+        "title": "AppearanceImageKind",
+        "type": "string"
+      },
       "AppearanceResponse": {
         "properties": {
           "brand_name": {
@@ -1850,6 +1912,14 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_drifts_enabled": {
+            "title": "Snow Drifts Enabled",
+            "type": "boolean"
+          },
+          "snow_enabled": {
+            "title": "Snow Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -1858,6 +1928,8 @@
           "shader_base",
           "shader_tones",
           "shader_enabled",
+          "snow_enabled",
+          "snow_drifts_enabled",
           "has_logo",
           "has_favicon",
           "has_app_icon"
@@ -1872,6 +1944,72 @@
         ],
         "title": "AppearanceTarget",
         "type": "string"
+      },
+      "AttachInvitedUserPreviewResponse": {
+        "properties": {
+          "current_referrer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReferralUserResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "has_referrer": {
+            "title": "Has Referrer",
+            "type": "boolean"
+          },
+          "invitee_reward_amount": {
+            "title": "Invitee Reward Amount",
+            "type": "integer"
+          },
+          "invitee_reward_type": {
+            "$ref": "#/components/schemas/ReferralRewardType"
+          },
+          "past_paid_orders": {
+            "title": "Past Paid Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "has_referrer",
+          "current_referrer",
+          "invitee_reward_type",
+          "invitee_reward_amount",
+          "past_paid_orders"
+        ],
+        "title": "AttachInvitedUserPreviewResponse",
+        "type": "object"
+      },
+      "AttachInvitedUserRequest": {
+        "properties": {
+          "reassign": {
+            "default": false,
+            "title": "Reassign",
+            "type": "boolean"
+          },
+          "referred_id": {
+            "title": "Referred Id",
+            "type": "integer"
+          },
+          "reward_invitee": {
+            "default": false,
+            "title": "Reward Invitee",
+            "type": "boolean"
+          },
+          "reward_past_payments": {
+            "default": false,
+            "title": "Reward Past Payments",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "referred_id"
+        ],
+        "title": "AttachInvitedUserRequest",
+        "type": "object"
       },
       "AttentionItemResponse": {
         "properties": {
@@ -1935,6 +2073,8 @@
           "panel_unavailable",
           "node_offline",
           "gateway_failures",
+          "signup_surge",
+          "trial_surge",
           "smtp_failed",
           "backup_failed",
           "backup_overdue",
@@ -2099,6 +2239,46 @@
         "title": "BackupKind",
         "type": "string"
       },
+      "BackupRestoreJobResponse": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackupKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RestoreStatus"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "updated_at",
+          "error"
+        ],
+        "title": "BackupRestoreJobResponse",
+        "type": "object"
+      },
       "BackupRunPageResponse": {
         "properties": {
           "items": {
@@ -2168,6 +2348,29 @@
           "kind": {
             "$ref": "#/components/schemas/BackupKind"
           },
+          "s3_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Error"
+          },
+          "s3_uploaded_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Uploaded At"
+          },
           "size_bytes": {
             "anyOf": [
               {
@@ -2203,7 +2406,9 @@
           "triggered_by",
           "error",
           "created_at",
-          "finished_at"
+          "finished_at",
+          "s3_uploaded_at",
+          "s3_error"
         ],
         "title": "BackupRunResponse",
         "type": "object"
@@ -2229,15 +2434,85 @@
             "title": "Interval Hours",
             "type": "integer"
           },
+          "is_s3_access_key_configured": {
+            "title": "Is S3 Access Key Configured",
+            "type": "boolean"
+          },
+          "is_s3_configured": {
+            "title": "Is S3 Configured",
+            "type": "boolean"
+          },
+          "is_s3_secret_key_configured": {
+            "title": "Is S3 Secret Key Configured",
+            "type": "boolean"
+          },
           "max_files": {
             "title": "Max Files",
             "type": "integer"
+          },
+          "s3_addressing_style": {
+            "$ref": "#/components/schemas/S3AddressingStyle"
+          },
+          "s3_assets": {
+            "title": "S3 Assets",
+            "type": "boolean"
+          },
+          "s3_bucket": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Bucket"
+          },
+          "s3_database": {
+            "title": "S3 Database",
+            "type": "boolean"
+          },
+          "s3_enabled": {
+            "title": "S3 Enabled",
+            "type": "boolean"
+          },
+          "s3_endpoint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Endpoint"
+          },
+          "s3_region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Region"
           }
         },
         "required": [
           "enabled",
           "interval_hours",
-          "max_files"
+          "max_files",
+          "s3_enabled",
+          "s3_addressing_style",
+          "s3_endpoint",
+          "s3_bucket",
+          "s3_region",
+          "is_s3_access_key_configured",
+          "is_s3_secret_key_configured",
+          "is_s3_configured",
+          "s3_database",
+          "s3_assets"
         ],
         "title": "BackupSettingsResponse",
         "type": "object"
@@ -2484,6 +2759,18 @@
         "title": "BlacklistResponse",
         "type": "object"
       },
+      "BlacklistSettingsResponse": {
+        "properties": {
+          "subscription_action": {
+            "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+          }
+        },
+        "required": [
+          "subscription_action"
+        ],
+        "title": "BlacklistSettingsResponse",
+        "type": "object"
+      },
       "BlacklistSourceListResponse": {
         "properties": {
           "items": {
@@ -2569,6 +2856,15 @@
         ],
         "title": "BlacklistSourceResponse",
         "type": "object"
+      },
+      "BlacklistSubscriptionAction": {
+        "enum": [
+          "NONE",
+          "DISABLE",
+          "DELETE"
+        ],
+        "title": "BlacklistSubscriptionAction",
+        "type": "string"
       },
       "BonusDaysBalanceResponse": {
         "properties": {
@@ -2716,6 +3012,14 @@
             ],
             "title": "Channel Url"
           },
+          "revoke_trial_on_bot_block": {
+            "title": "Revoke Trial On Bot Block",
+            "type": "boolean"
+          },
+          "revoke_trial_on_channel_leave": {
+            "title": "Revoke Trial On Channel Leave",
+            "type": "boolean"
+          },
           "trial_channel_guard": {
             "title": "Trial Channel Guard",
             "type": "boolean"
@@ -2725,7 +3029,9 @@
           "channel_required",
           "channel_id",
           "channel_url",
-          "trial_channel_guard"
+          "trial_channel_guard",
+          "revoke_trial_on_channel_leave",
+          "revoke_trial_on_bot_block"
         ],
         "title": "BotRequirementsResponse",
         "type": "object"
@@ -3221,7 +3527,14 @@
           "PROMOCODE",
           "MENU",
           "CLOSE",
-          "SHARE_REFERRAL"
+          "SHARE_REFERRAL",
+          "BUY",
+          "SUBSCRIPTIONS",
+          "DEVICES",
+          "RENEW",
+          "REFERRALS",
+          "ENTER_PROMOCODE",
+          "LEGAL_DOCUMENTS"
         ],
         "title": "BroadcastButtonKind",
         "type": "string"
@@ -4012,6 +4325,9 @@
             "title": "Captcha Enabled",
             "type": "boolean"
           },
+          "captcha_mode": {
+            "$ref": "#/components/schemas/CaptchaMode"
+          },
           "captcha_provider": {
             "$ref": "#/components/schemas/CaptchaProvider"
           },
@@ -4075,10 +4391,40 @@
           "email_required",
           "captcha_enabled",
           "captcha_provider",
+          "captcha_mode",
           "captcha_site_key",
           "is_captcha_configured"
         ],
         "title": "CabinetAuthSettingsResponse",
+        "type": "object"
+      },
+      "CabinetBuildResponse": {
+        "properties": {
+          "git": {
+            "$ref": "#/components/schemas/GitInfoResponse"
+          },
+          "repository_url": {
+            "title": "Repository Url",
+            "type": "string"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "repository_url",
+          "version",
+          "git"
+        ],
+        "title": "CabinetBuildResponse",
         "type": "object"
       },
       "CabinetMethodsResponse": {
@@ -4258,6 +4604,14 @@
         "title": "CabinetSettingsResponse",
         "type": "object"
       },
+      "CaptchaMode": {
+        "enum": [
+          "ALWAYS",
+          "SURGE"
+        ],
+        "title": "CaptchaMode",
+        "type": "string"
+      },
       "CaptchaProvider": {
         "enum": [
           "TURNSTILE",
@@ -4354,6 +4708,14 @@
             "title": "Final Price",
             "type": "string"
           },
+          "method_markup_percent": {
+            "title": "Method Markup Percent",
+            "type": "string"
+          },
+          "min_amount_raise": {
+            "title": "Min Amount Raise",
+            "type": "string"
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -4367,7 +4729,9 @@
           "discount_percent",
           "discount_source",
           "final_price",
-          "currency"
+          "currency",
+          "method_markup_percent",
+          "min_amount_raise"
         ],
         "title": "CheckoutQuoteResponse",
         "type": "object"
@@ -4389,6 +4753,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
               },
               {
                 "type": "null"
@@ -5397,6 +5771,16 @@
               }
             ]
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_code": {
             "anyOf": [
               {
@@ -5512,6 +5896,16 @@
       },
       "CreatePlanRequest": {
         "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAccessRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allow_bonus_days": {
             "default": true,
             "title": "Allow Bonus Days",
@@ -5554,6 +5948,20 @@
             "title": "Device Limit",
             "type": "integer"
           },
+          "durations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlanDurationRequest"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          },
           "icon_emoji_fallback": {
             "anyOf": [
               {
@@ -5590,6 +5998,16 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tag": {
             "anyOf": [
@@ -5758,6 +6176,16 @@
           },
           "gateway_type": {
             "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -5894,10 +6322,6 @@
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
-          "min_amount": {
-            "title": "Min Amount",
-            "type": "string"
-          },
           "rate": {
             "title": "Rate",
             "type": "string"
@@ -5910,8 +6334,7 @@
           "currency",
           "rate",
           "rounding_mode",
-          "charm_ending",
-          "min_amount"
+          "charm_ending"
         ],
         "title": "CurrencyRateResponse",
         "type": "object"
@@ -5955,6 +6378,10 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "is_review_account": {
+            "title": "Is Review Account",
+            "type": "boolean"
           },
           "language": {
             "title": "Language",
@@ -6035,6 +6462,7 @@
           "role",
           "effective_permissions",
           "password_change_required",
+          "is_review_account",
           "language",
           "email",
           "telegram_id",
@@ -6312,6 +6740,35 @@
           "deleted"
         ],
         "title": "DeletedSubscriptionsResponse",
+        "type": "object"
+      },
+      "DetachInvitedUserPreviewResponse": {
+        "properties": {
+          "bonus_days": {
+            "title": "Bonus Days",
+            "type": "integer"
+          },
+          "points": {
+            "title": "Points",
+            "type": "string"
+          }
+        },
+        "required": [
+          "bonus_days",
+          "points"
+        ],
+        "title": "DetachInvitedUserPreviewResponse",
+        "type": "object"
+      },
+      "DetachInvitedUserRequest": {
+        "properties": {
+          "reverse_rewards": {
+            "default": false,
+            "title": "Reverse Rewards",
+            "type": "boolean"
+          }
+        },
+        "title": "DetachInvitedUserRequest",
         "type": "object"
       },
       "DeviceListResponse": {
@@ -7465,8 +7922,16 @@
           "BACKUP_ALREADY_RUNNING",
           "BACKUP_FILE_MISSING",
           "BACKUP_NOT_READY",
+          "BACKUP_RESTORE_IN_PROGRESS",
+          "BACKUP_RESTORE_NOT_FOUND",
           "BACKUP_RUN_NOT_CANCELABLE",
           "BACKUP_RUN_NOT_FOUND",
+          "BACKUP_S3_CONFIGURATION_INCOMPLETE",
+          "BACKUP_S3_CONTENT_REQUIRED",
+          "BACKUP_S3_DISABLED",
+          "BACKUP_S3_KEYS_REQUIRED",
+          "BACKUP_S3_LIST_FAILED",
+          "BACKUP_S3_OBJECT_INVALID",
           "BROADCAST_NOT_FOUND",
           "BROADCAST_INVALID_STATUS",
           "BROADCAST_HTML_INVALID",
@@ -7497,6 +7962,8 @@
           "BANNER_NOT_FOUND",
           "BANNER_TOO_LARGE",
           "BANNER_UNSUPPORTED_TYPE",
+          "BANNER_VIDEO_HAS_AUDIO",
+          "BANNER_VIDEO_UNSUPPORTED",
           "BLACKLIST_SOURCE_EXISTS",
           "BLACKLIST_SOURCE_NOT_FOUND",
           "BLACKLIST_VALUE_INVALID",
@@ -7567,6 +8034,7 @@
           "EMAIL_CODE_EXPIRED",
           "DEEPLINK_EXPIRED",
           "DEEPLINK_OTHER_BROWSER",
+          "DEEPLINK_DECLINED",
           "EMAIL_CODE_INVALID",
           "EMAIL_NOT_CONFIGURED",
           "EMAIL_SIGN_IN_ENABLED",
@@ -7579,6 +8047,7 @@
           "EVENT_LOG_ENTRY_NOT_FOUND",
           "FLUENT_SYNTAX_INVALID",
           "FREE_DURATION_NOT_RENEWABLE",
+          "GATEWAY_CABINET_UNSUPPORTED",
           "GATEWAY_CURRENCY_INVALID",
           "GATEWAY_CURRENCY_UNSUPPORTED",
           "GATEWAY_EMAIL_REQUIRED",
@@ -7587,7 +8056,9 @@
           "GATEWAY_FIELD_OUT_OF_RANGE",
           "GATEWAY_NOTICE_AFTER_CHARGE",
           "GATEWAY_FIELD_UNKNOWN",
+          "GATEWAY_MIN_AMOUNT_INVALID",
           "GATEWAY_FIELD_INVALID_CHOICE",
+          "GATEWAY_RECOMMENDED_METHOD_INVALID",
           "GATEWAY_NOT_AVAILABLE",
           "GATEWAY_NOT_CONFIGURED",
           "GATEWAY_NOT_IMPLEMENTED",
@@ -7625,6 +8096,7 @@
           "LOYALTY_TIERS_INVALID",
           "LOYALTY_TIERS_REQUIRED",
           "MARKUP_PERCENT_INVALID",
+          "MARKUP_METHOD_DUPLICATE",
           "MERGE_ACCOUNT_BLOCKED",
           "MERGE_ACCOUNT_PRIVILEGED",
           "MERGE_BOTH_PRIVILEGED",
@@ -7648,6 +8120,9 @@
           "OAUTH_STATE_INVALID",
           "OWNER_ALREADY_EXISTS",
           "PANEL_SYNC_RUNNING",
+          "PANEL_USER_ALREADY_LINKED",
+          "PANEL_USER_NOT_FOUND",
+          "PANEL_USER_TOO_RECENT",
           "PASSKEYS_DISABLED",
           "PASSKEYS_NOT_CONFIGURED",
           "PASSKEY_CHALLENGE_EXPIRED",
@@ -7719,6 +8194,8 @@
           "PUSH_NO_SUBSCRIPTIONS",
           "PUSH_SUBSCRIPTION_NOT_FOUND",
           "RATE_LIMITED",
+          "REFERRAL_CYCLE",
+          "REFERRAL_NOT_FOUND",
           "REFERRAL_RESET_DISABLED",
           "REFERRAL_REWARD_ALREADY_GRANTED",
           "REFERRAL_REWARD_NEGATIVE",
@@ -7734,6 +8211,7 @@
           "REMNAWAVE_UNAVAILABLE",
           "RENEW_PLAN_MISMATCH",
           "REQUEST_INVALID",
+          "REVIEW_ACCOUNT_RESTRICTED",
           "SESSION_AUDIENCE_MISMATCH",
           "SESSION_NOT_FOUND",
           "SHOP_SUBSCRIPTION_LIMIT_INVALID",
@@ -8429,7 +8907,9 @@
               "number",
               "boolean",
               "url",
-              "choice"
+              "choice",
+              "ordered_choices",
+              "amount"
             ],
             "title": "Kind",
             "type": "string"
@@ -8495,11 +8975,102 @@
         "title": "GatewayListResponse",
         "type": "object"
       },
+      "GatewayMarkupListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GatewayMarkupResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "GatewayMarkupListResponse",
+        "type": "object"
+      },
+      "GatewayMarkupRequest": {
+        "properties": {
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "required": [
+          "percent"
+        ],
+        "title": "GatewayMarkupRequest",
+        "type": "object"
+      },
+      "GatewayMarkupResponse": {
+        "properties": {
+          "gateway_type": {
+            "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "gateway_type",
+          "method",
+          "percent"
+        ],
+        "title": "GatewayMarkupResponse",
+        "type": "object"
+      },
       "GatewayResponse": {
         "properties": {
           "cabinet_enabled": {
             "title": "Cabinet Enabled",
             "type": "boolean"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "defaults": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Defaults",
+            "type": "object"
           },
           "flags": {
             "additionalProperties": {
@@ -8516,9 +9087,23 @@
             "title": "Is Configured",
             "type": "boolean"
           },
+          "is_recommended": {
+            "title": "Is Recommended",
+            "type": "boolean"
+          },
           "order_index": {
             "title": "Order Index",
             "type": "integer"
+          },
+          "recommended_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "splits_channels": {
             "title": "Splits Channels",
@@ -8548,7 +9133,11 @@
           "values",
           "splits_channels",
           "telegram_enabled",
-          "cabinet_enabled"
+          "cabinet_enabled",
+          "is_recommended",
+          "recommended_method",
+          "currency",
+          "defaults"
         ],
         "title": "GatewayResponse",
         "type": "object"
@@ -9490,10 +10079,15 @@
           "expires_in": {
             "title": "Expires In",
             "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
           }
         },
         "required": [
           "bot_url",
+          "token",
           "expires_in"
         ],
         "title": "LinkDeeplinkResponse",
@@ -9572,6 +10166,24 @@
         "title": "LinkOAuthCallbackRequest",
         "type": "object"
       },
+      "LinkPanelUserRequest": {
+        "properties": {
+          "remnawave_user_id": {
+            "title": "Remnawave User Id",
+            "type": "integer"
+          },
+          "respect_subscription_limit": {
+            "default": true,
+            "title": "Respect Subscription Limit",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "remnawave_user_id"
+        ],
+        "title": "LinkPanelUserRequest",
+        "type": "object"
+      },
       "LinkResultResponse": {
         "properties": {
           "expires_in": {
@@ -9623,6 +10235,50 @@
           "other"
         ],
         "title": "LinkResultResponse",
+        "type": "object"
+      },
+      "LinkTelegramCheckRequest": {
+        "properties": {
+          "token": {
+            "maxLength": 128,
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "LinkTelegramCheckRequest",
+        "type": "object"
+      },
+      "LinkTelegramCheckResponse": {
+        "properties": {
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LinkResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "LinkTelegramCheckResponse",
+        "type": "object"
+      },
+      "LinkTelegramDeeplinkRequest": {
+        "properties": {
+          "confirm_in_bot": {
+            "default": false,
+            "title": "Confirm In Bot",
+            "type": "boolean"
+          }
+        },
+        "title": "LinkTelegramDeeplinkRequest",
         "type": "object"
       },
       "LinkTelegramSignInRequest": {
@@ -9722,6 +10378,18 @@
       },
       "LoyaltySettingsRequest": {
         "properties": {
+          "counted_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted Since"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -9758,6 +10426,18 @@
       },
       "LoyaltySettingsResponse": {
         "properties": {
+          "counted_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counted Since"
+          },
           "currency": {
             "anyOf": [
               {
@@ -9795,6 +10475,7 @@
         "required": [
           "enabled",
           "window_months",
+          "counted_since",
           "tiers",
           "currency"
         ],
@@ -10398,7 +11079,11 @@
             "title": "Is Disabled",
             "type": "boolean"
           },
-          "last_status_change": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "offline_since": {
             "anyOf": [
               {
                 "format": "date-time",
@@ -10408,11 +11093,7 @@
                 "type": "null"
               }
             ],
-            "title": "Last Status Change"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
+            "title": "Offline Since"
           },
           "traffic_used_bytes": {
             "anyOf": [
@@ -10437,7 +11118,7 @@
           "is_disabled",
           "users_online",
           "traffic_used_bytes",
-          "last_status_change"
+          "offline_since"
         ],
         "title": "NodeCardResponse",
         "type": "object"
@@ -11523,6 +12204,16 @@
             "title": "Id",
             "type": "integer"
           },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -11587,6 +12278,7 @@
           "currency",
           "purchase_type",
           "gateway_type",
+          "payment_method",
           "plan_name",
           "plan_icon_emoji_id",
           "plan_icon_emoji_fallback",
@@ -11597,6 +12289,131 @@
         ],
         "title": "OwnTransactionResponse",
         "type": "object"
+      },
+      "PanelCandidateResponse": {
+        "properties": {
+          "device_limit": {
+            "title": "Device Limit",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "expire_at": {
+            "format": "date-time",
+            "title": "Expire At",
+            "type": "string"
+          },
+          "linked_subscription_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Subscription Id"
+          },
+          "linked_user_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked User Id"
+          },
+          "matched_by": {
+            "items": {
+              "$ref": "#/components/schemas/PanelMatch"
+            },
+            "title": "Matched By",
+            "type": "array"
+          },
+          "plan_name": {
+            "title": "Plan Name",
+            "type": "string"
+          },
+          "remnawave_user_id": {
+            "title": "Remnawave User Id",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/PanelCandidateState"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SubscriptionStatus"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          },
+          "telegram_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Telegram Id"
+          },
+          "traffic_limit": {
+            "title": "Traffic Limit",
+            "type": "integer"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "remnawave_user_id",
+          "username",
+          "status",
+          "expire_at",
+          "traffic_limit",
+          "device_limit",
+          "tag",
+          "telegram_id",
+          "email",
+          "matched_by",
+          "state",
+          "linked_user_id",
+          "linked_subscription_id",
+          "plan_name"
+        ],
+        "title": "PanelCandidateResponse",
+        "type": "object"
+      },
+      "PanelCandidateState": {
+        "enum": [
+          "FREE",
+          "RECENT",
+          "LINKED_ELSEWHERE",
+          "LINKED_HERE"
+        ],
+        "title": "PanelCandidateState",
+        "type": "string"
       },
       "PanelConfigListResponse": {
         "properties": {
@@ -11672,6 +12489,15 @@
         ],
         "title": "PanelFieldDiffResponse",
         "type": "object"
+      },
+      "PanelMatch": {
+        "enum": [
+          "TELEGRAM_ID",
+          "EMAIL",
+          "MANUAL"
+        ],
+        "title": "PanelMatch",
+        "type": "string"
       },
       "PanelSquadListResponse": {
         "properties": {
@@ -12020,6 +12846,18 @@
         "title": "PaymentGatewayType",
         "type": "string"
       },
+      "PaymentMethodKind": {
+        "enum": [
+          "SBP",
+          "BANK_CARD",
+          "SBERPAY",
+          "TPAY",
+          "ALFA_PAY",
+          "YOO_MONEY"
+        ],
+        "title": "PaymentMethodKind",
+        "type": "string"
+      },
       "PaymentMethodListResponse": {
         "properties": {
           "items": {
@@ -12053,6 +12891,21 @@
           "gateway_type": {
             "$ref": "#/components/schemas/PaymentGatewayType"
           },
+          "is_recommended": {
+            "default": false,
+            "title": "Is Recommended",
+            "type": "boolean"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -12075,11 +12928,13 @@
         "required": [
           "gateway_type",
           "currency",
+          "method",
           "name",
           "requires_email",
           "asks_email",
           "recurring_available",
-          "recurring_required"
+          "recurring_required",
+          "is_recommended"
         ],
         "title": "PaymentMethodResponse",
         "type": "object"
@@ -12263,9 +13118,11 @@
           "EMAIL_SETTINGS_RESET",
           "CABINET_AUTH_SETTINGS_VIEW",
           "CABINET_AUTH_SETTINGS_MANAGE",
+          "CABINET_REVIEW_ACCESS_VIEW",
+          "CABINET_REVIEW_ACCESS_ISSUE",
+          "CABINET_REVIEW_ACCESS_REVOKE",
           "CONNECT_GUIDE_VIEW",
           "CONNECT_GUIDE_MANAGE",
-          "CONNECT_GUIDE_RESET",
           "CONNECT_GUIDE_DETAIL_VIEW",
           "CONNECT_GUIDE_PUSH",
           "CONNECT_GUIDE_SETTINGS_MANAGE",
@@ -12276,7 +13133,6 @@
           "BANNERS_IMAGE_VIEW",
           "BANNERS_UPLOAD",
           "BANNERS_DELETE",
-          "BANNERS_RESTORE_DEFAULT",
           "LEGAL_DOCUMENTS_VIEW",
           "LEGAL_DOCUMENTS_UPDATE",
           "LEGAL_TEXT_SET",
@@ -12291,7 +13147,6 @@
           "LOCALES_DEFAULT_SET",
           "TRANSLATIONS_VIEW",
           "TRANSLATIONS_UPDATE",
-          "TRANSLATIONS_RESET",
           "TRANSLATIONS_RESET_ALL",
           "TRANSLATIONS_EXPORT",
           "TRANSLATIONS_IMPORT",
@@ -12301,7 +13156,6 @@
           "DIALOGS_WINDOWS_BUTTONS_UPDATE",
           "DIALOGS_WINDOWS_CREATE",
           "DIALOGS_WINDOWS_DELETE",
-          "DIALOGS_WINDOWS_RESET",
           "DIALOGS_WINDOWS_RESET_ALL",
           "DIALOGS_TEXT_UPDATE",
           "DIALOGS_EXPORT",
@@ -12318,7 +13172,6 @@
           "USERS_VIEW",
           "USERS_DETAIL_VIEW",
           "USERS_REGISTRATION_VIEW",
-          "USERS_STATS_VIEW",
           "USERS_DELETE",
           "USERS_DISCOUNT_MANAGE",
           "USERS_MARKUP_MANAGE",
@@ -12328,18 +13181,17 @@
           "USER_SESSIONS_VIEW",
           "USER_SESSIONS_REVOKE",
           "APPEARANCE_SETTINGS_MANAGE",
-          "APPEARANCE_SETTINGS_RESET",
-          "APPEARANCE_LOGO_UPLOAD",
-          "APPEARANCE_LOGO_DELETE",
-          "APPEARANCE_FAVICON_UPLOAD",
-          "APPEARANCE_FAVICON_DELETE",
-          "APPEARANCE_APP_ICON_UPLOAD",
-          "APPEARANCE_APP_ICON_DELETE",
+          "APPEARANCE_IMAGE_UPLOAD",
+          "APPEARANCE_IMAGE_DELETE",
           "GATEWAYS_VIEW",
           "GATEWAYS_UPDATE",
           "GATEWAYS_ACTIVE_SET",
           "GATEWAYS_CHANNELS_UPDATE",
           "GATEWAYS_REORDER",
+          "GATEWAYS_RECOMMENDED_SET",
+          "GATEWAYS_RECOMMENDED_CLEAR",
+          "GATEWAYS_MARKUPS_VIEW",
+          "GATEWAYS_MARKUPS_SET",
           "GATEWAYS_TEST",
           "GATEWAYS_TEST_VIEW",
           "PLANS_VIEW",
@@ -12356,14 +13208,12 @@
           "PLANS_DISCOUNT_MANAGE",
           "PLANS_ORDER_MANAGE",
           "PRICING_VIEW",
-          "PRICING_PREVIEW_VIEW",
           "PRICING_RATES_MANAGE",
           "PRICING_ANCHOR_MANAGE",
           "PRICING_BASE_ADJUST_MANAGE",
           "PRICING_MATRIX_MANAGE",
           "SUBSCRIPTIONS_VIEW",
           "SUBSCRIPTIONS_DETAIL_VIEW",
-          "SUBSCRIPTIONS_STATS_VIEW",
           "SUBSCRIPTIONS_UPDATE",
           "SUBSCRIPTIONS_SQUADS_MANAGE",
           "SUBSCRIPTIONS_DELETE",
@@ -12384,6 +13234,9 @@
           "SUBSCRIPTIONS_PANEL_SYNC_FROM",
           "SUBSCRIPTIONS_PANEL_SYNC_TO",
           "SUBSCRIPTIONS_PANEL_MISSING_SQUADS_VIEW",
+          "SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW",
+          "SUBSCRIPTIONS_PANEL_USER_LOOKUP",
+          "SUBSCRIPTIONS_LINK_PANEL_USER",
           "ADDONS_VIEW",
           "ADDONS_DETAIL_VIEW",
           "ADDONS_CREATE",
@@ -12396,9 +13249,7 @@
           "PROMOCODES_CREATE",
           "PROMOCODES_UPDATE",
           "PROMOCODES_DELETE",
-          "PROMOCODES_GENERATE_CODE",
           "PROMOCODES_ACTIVATIONS_VIEW",
-          "PROMOCODES_SUMMARY_VIEW",
           "PROMOCODES_USERS_VIEW",
           "BROADCASTS_VIEW",
           "BROADCASTS_DETAIL_VIEW",
@@ -12414,16 +13265,11 @@
           "BROADCASTS_RECIPIENTS_VIEW",
           "BROADCASTS_MEDIA_SET",
           "BROADCASTS_MEDIA_DELETE",
-          "BROADCASTS_AUDIENCE_PREVIEW",
-          "BROADCASTS_SUMMARY_VIEW",
           "BROADCASTS_EMAIL_IMAGE_ADD",
           "BROADCASTS_EMAIL_IMAGE_VIEW",
-          "BROADCASTS_EMAIL_PREVIEW",
           "BROADCASTS_EMAIL_TEST_SEND",
           "TRANSACTIONS_VIEW",
-          "TRANSACTIONS_SUMMARY_VIEW",
           "TRANSACTIONS_RECURRING_VIEW",
-          "TRANSACTIONS_RECURRING_SUMMARY_VIEW",
           "TRANSACTIONS_RECURRING_CONSENT_VIEW",
           "TRANSACTIONS_RECURRING_CHECK",
           "TRANSACTIONS_RECURRING_CLOSE",
@@ -12441,16 +13287,17 @@
           "REFERRALS_REWARDS_VIEW",
           "REFERRALS_REVENUE_VIEW",
           "REFERRALS_LIST",
-          "REFERRALS_SUMMARY_VIEW",
           "REFERRALS_SETTINGS_VIEW",
           "REFERRALS_SETTINGS_MANAGE",
-          "REFERRALS_SETTINGS_RESET",
           "REFERRALS_POINTS_MANAGE",
           "REFERRALS_BONUS_DAYS_MANAGE",
           "REFERRALS_CODE_RESET",
+          "REFERRALS_INVITED_ATTACH",
+          "REFERRALS_INVITED_ATTACH_PREVIEW",
+          "REFERRALS_INVITED_DETACH",
+          "REFERRALS_INVITED_DETACH_PREVIEW",
           "LOYALTY_SETTINGS_VIEW",
           "LOYALTY_SETTINGS_MANAGE",
-          "LOYALTY_SETTINGS_RESET",
           "BACKUPS_VIEW",
           "BACKUPS_SETTINGS_VIEW",
           "BACKUPS_SETTINGS_MANAGE",
@@ -12460,7 +13307,10 @@
           "BACKUPS_RUN_DOWNLOAD",
           "BACKUPS_RUN_DELETE",
           "BACKUPS_RUN_CANCEL",
-          "BACKUPS_STATS_VIEW",
+          "BACKUPS_RUN_S3_CREATE",
+          "BACKUPS_S3_OBJECTS_VIEW",
+          "BACKUPS_S3_CONNECTION_TEST",
+          "BACKUPS_RESTORE",
           "BLACKLIST_VIEW",
           "BLACKLIST_SOURCES_VIEW",
           "BLACKLIST_SOURCE_DETAIL_VIEW",
@@ -12471,6 +13321,8 @@
           "BLACKLIST_SOURCE_UPDATE",
           "BLACKLIST_SYNC",
           "BLACKLIST_MATCHES_VIEW",
+          "BLACKLIST_SETTINGS_VIEW",
+          "BLACKLIST_SETTINGS_UPDATE",
           "USERS_BLOCK",
           "USERS_EMAIL_UNDELIVERABLE_CLEAR",
           "USERS_BOT_MENU_RESET",
@@ -12483,14 +13335,11 @@
           "USERS_TELEGRAM_UNBIND",
           "AD_LINKS_VIEW",
           "AD_LINKS_DETAIL_VIEW",
-          "AD_LINKS_STATS_VIEW",
           "AD_LINKS_PAYOUT_VIEW",
-          "AD_LINKS_SUMMARY_VIEW",
           "AD_LINKS_USERS_VIEW",
           "AD_LINKS_USER_ATTRIBUTION_VIEW",
           "AD_LINKS_SHARE_VIEW",
           "AD_LINKS_CREATE",
-          "AD_LINKS_GENERATE_CODE",
           "AD_LINKS_UPDATE",
           "AD_LINKS_DELETE"
         ],
@@ -12562,6 +13411,32 @@
         ],
         "title": "PinnedPriceAction",
         "type": "string"
+      },
+      "PlanAccessRequest": {
+        "properties": {
+          "allowed_emails": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allowed Emails",
+            "type": "array"
+          },
+          "allowed_telegram_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Allowed Telegram Ids",
+            "type": "array"
+          },
+          "availability": {
+            "$ref": "#/components/schemas/PlanAvailability"
+          }
+        },
+        "required": [
+          "availability"
+        ],
+        "title": "PlanAccessRequest",
+        "type": "object"
       },
       "PlanActiveResponse": {
         "properties": {
@@ -12779,6 +13654,17 @@
             "title": "Discount Percent",
             "type": "integer"
           },
+          "discount_purchase_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Purchase Limit"
+          },
           "discount_starts_at": {
             "anyOf": [
               {
@@ -12920,6 +13806,7 @@
           "discount_percent",
           "discount_starts_at",
           "discount_ends_at",
+          "discount_purchase_limit",
           "durations",
           "translations"
         ],
@@ -13046,6 +13933,32 @@
           "tag"
         ],
         "title": "PlanSnapshotResponse",
+        "type": "object"
+      },
+      "PlanSquadsRequest": {
+        "properties": {
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
+          "internal_squads": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Internal Squads",
+            "type": "array"
+          }
+        },
+        "title": "PlanSquadsRequest",
         "type": "object"
       },
       "PlanTranslationRequest": {
@@ -13248,18 +14161,6 @@
           "currency": {
             "$ref": "#/components/schemas/Currency"
           },
-          "min_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Min Amount"
-          },
           "rate": {
             "anyOf": [
               {
@@ -13279,8 +14180,7 @@
         "required": [
           "currency",
           "rate",
-          "rounding_mode",
-          "min_amount"
+          "rounding_mode"
         ],
         "title": "PreviewRateChangeRequest",
         "type": "object"
@@ -14584,6 +15484,26 @@
             "minimum": 0.0,
             "title": "Duration Days",
             "type": "integer"
+          },
+          "gateway_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentGatewayType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "plan_code": {
             "anyOf": [
@@ -16425,6 +17345,16 @@
         "title": "RequestInvalidResponse",
         "type": "object"
       },
+      "RestoreStatus": {
+        "enum": [
+          "PENDING",
+          "RUNNING",
+          "COMPLETED",
+          "FAILED"
+        ],
+        "title": "RestoreStatus",
+        "type": "string"
+      },
       "RetentionPointResponse": {
         "properties": {
           "eligible": {
@@ -16769,6 +17699,98 @@
         "title": "RevenueTotalsResponse",
         "type": "object"
       },
+      "ReviewAccessResponse": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "login": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Login"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "enabled",
+          "url",
+          "login",
+          "password",
+          "expires_at"
+        ],
+        "title": "ReviewAccessResponse",
+        "type": "object"
+      },
+      "ReviewSignInRequest": {
+        "properties": {
+          "legal_locale": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Locale"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "login": {
+            "maxLength": 64,
+            "title": "Login",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 1024,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "login",
+          "password"
+        ],
+        "title": "ReviewSignInRequest",
+        "type": "object"
+      },
       "RewardTypeCountResponse": {
         "properties": {
           "activations": {
@@ -16917,6 +17939,204 @@
           "event_loop_p99_ms"
         ],
         "title": "RuntimeProcessResponse",
+        "type": "object"
+      },
+      "S3AddressingStyle": {
+        "enum": [
+          "virtual",
+          "path"
+        ],
+        "title": "S3AddressingStyle",
+        "type": "string"
+      },
+      "S3BackupListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/S3BackupObjectResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "S3BackupListResponse",
+        "type": "object"
+      },
+      "S3BackupObjectResponse": {
+        "properties": {
+          "etag": {
+            "title": "Etag",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "modified_at": {
+            "format": "date-time",
+            "title": "Modified At",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "modified_at",
+          "size_bytes",
+          "etag"
+        ],
+        "title": "S3BackupObjectResponse",
+        "type": "object"
+      },
+      "S3BackupRunListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BackupRunResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "S3BackupRunListResponse",
+        "type": "object"
+      },
+      "S3ConnectionSettingsRequest": {
+        "properties": {
+          "s3_access_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Access Key",
+            "writeOnly": true
+          },
+          "s3_addressing_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/S3AddressingStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_bucket": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Bucket"
+          },
+          "s3_endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Endpoint"
+          },
+          "s3_region": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Region"
+          },
+          "s3_secret_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Secret Key",
+            "writeOnly": true
+          }
+        },
+        "title": "S3ConnectionSettingsRequest",
+        "type": "object"
+      },
+      "S3ConnectionTestResponse": {
+        "properties": {
+          "cleanup_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleanup Error"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "error",
+          "cleanup_error"
+        ],
+        "title": "S3ConnectionTestResponse",
         "type": "object"
       },
       "ScaledAmountResponse": {
@@ -17121,6 +18341,22 @@
         "title": "SetDiscountRequest",
         "type": "object"
       },
+      "SetGatewayMarkupsRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GatewayMarkupRequest"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "SetGatewayMarkupsRequest",
+        "type": "object"
+      },
       "SetMarkupRequest": {
         "properties": {
           "markup_percent": {
@@ -17174,20 +18410,26 @@
         "title": "SetMatrixPricesRequest",
         "type": "object"
       },
-      "SetPlanDurationsRequest": {
+      "SetRecommendedGatewayRequest": {
         "properties": {
-          "durations": {
-            "items": {
-              "$ref": "#/components/schemas/PlanDurationRequest"
-            },
-            "title": "Durations",
-            "type": "array"
+          "gateway_type": {
+            "$ref": "#/components/schemas/PaymentGatewayType"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
-          "durations"
+          "gateway_type"
         ],
-        "title": "SetPlanDurationsRequest",
+        "title": "SetRecommendedGatewayRequest",
         "type": "object"
       },
       "SetRecurringPaymentRequest": {
@@ -17706,6 +18948,33 @@
           "top_referrers"
         ],
         "title": "SourcesResponse",
+        "type": "object"
+      },
+      "StartS3RestoreRequest": {
+        "properties": {
+          "etag": {
+            "maxLength": 128,
+            "minLength": 1,
+            "pattern": "^[\"A-Za-z0-9_-]+$",
+            "title": "Etag",
+            "type": "string"
+          },
+          "key": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BackupKind"
+          }
+        },
+        "required": [
+          "kind",
+          "key",
+          "etag"
+        ],
+        "title": "StartS3RestoreRequest",
         "type": "object"
       },
       "StatusResponse": {
@@ -18584,6 +19853,32 @@
         "title": "SubscriptionSort",
         "type": "string"
       },
+      "SubscriptionSquadsRequest": {
+        "properties": {
+          "external_squad": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Squad"
+          },
+          "internal_squads": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Internal Squads",
+            "type": "array"
+          }
+        },
+        "title": "SubscriptionSquadsRequest",
+        "type": "object"
+      },
       "SubscriptionStatus": {
         "enum": [
           "ACTIVE",
@@ -18609,6 +19904,16 @@
       },
       "SystemMetadataResponse": {
         "properties": {
+          "cabinet": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CabinetBuildResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "git": {
             "$ref": "#/components/schemas/GitInfoResponse"
           },
@@ -18624,7 +19929,8 @@
         "required": [
           "version",
           "repository_url",
-          "git"
+          "git",
+          "cabinet"
         ],
         "title": "SystemMetadataResponse",
         "type": "object"
@@ -18991,6 +20297,24 @@
             "title": "Markup Percent",
             "type": "integer"
           },
+          "method_markup_percent": {
+            "title": "Method Markup Percent",
+            "type": "string"
+          },
+          "min_amount_raise": {
+            "title": "Min Amount Raise",
+            "type": "string"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PaymentMethodKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "plan_discount_percent": {
             "title": "Plan Discount Percent",
             "type": "integer"
@@ -19069,6 +20393,7 @@
           "channel",
           "target_subscription_id",
           "gateway_type",
+          "payment_method",
           "external_payment_id",
           "status",
           "base_price",
@@ -19076,6 +20401,8 @@
           "discount_source",
           "plan_discount_percent",
           "markup_percent",
+          "method_markup_percent",
+          "min_amount_raise",
           "final_price",
           "change_credit",
           "customer_email",
@@ -19947,6 +21274,28 @@
               }
             ],
             "title": "Shader Tones"
+          },
+          "snow_drifts_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow Drifts Enabled"
+          },
+          "snow_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Snow Enabled"
           }
         },
         "title": "UpdateAppearanceRequest",
@@ -19990,9 +21339,130 @@
               }
             ],
             "title": "Max Files"
+          },
+          "s3_access_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Access Key",
+            "writeOnly": true
+          },
+          "s3_addressing_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/S3AddressingStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "s3_assets": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Assets"
+          },
+          "s3_bucket": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Bucket"
+          },
+          "s3_database": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Database"
+          },
+          "s3_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Enabled"
+          },
+          "s3_endpoint": {
+            "anyOf": [
+              {
+                "format": "uri",
+                "maxLength": 2083,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Endpoint"
+          },
+          "s3_region": {
+            "anyOf": [
+              {
+                "pattern": "^[a-zA-Z0-9][a-zA-Z0-9-]{0,63}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Region"
+          },
+          "s3_secret_key": {
+            "anyOf": [
+              {
+                "format": "password",
+                "type": "string",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "S3 Secret Key",
+            "writeOnly": true
           }
         },
         "title": "UpdateBackupSettingsRequest",
+        "type": "object"
+      },
+      "UpdateBlacklistSettingsRequest": {
+        "properties": {
+          "subscription_action": {
+            "$ref": "#/components/schemas/BlacklistSubscriptionAction"
+          }
+        },
+        "required": [
+          "subscription_action"
+        ],
+        "title": "UpdateBlacklistSettingsRequest",
         "type": "object"
       },
       "UpdateBotCommandsRequest": {
@@ -20065,6 +21535,16 @@
               }
             ],
             "title": "Channel Url"
+          },
+          "revoke_trial_on_bot_block": {
+            "default": false,
+            "title": "Revoke Trial On Bot Block",
+            "type": "boolean"
+          },
+          "revoke_trial_on_channel_leave": {
+            "default": false,
+            "title": "Revoke Trial On Channel Leave",
+            "type": "boolean"
           },
           "trial_channel_guard": {
             "default": false,
@@ -20141,6 +21621,16 @@
               }
             ],
             "title": "Captcha Enabled"
+          },
+          "captcha_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptchaMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "captcha_provider": {
             "anyOf": [
@@ -20305,18 +21795,6 @@
             ],
             "title": "Charm Ending"
           },
-          "min_amount": {
-            "anyOf": [
-              {
-                "exclusiveMinimum": 0.0,
-                "type": "number"
-              },
-              {
-                "type": "string"
-              }
-            ],
-            "title": "Min Amount"
-          },
           "rate": {
             "anyOf": [
               {
@@ -20335,8 +21813,7 @@
         },
         "required": [
           "rate",
-          "rounding_mode",
-          "min_amount"
+          "rounding_mode"
         ],
         "title": "UpdateCurrencyRateRequest",
         "type": "object"
@@ -21148,32 +22625,6 @@
         "title": "UpdateOwnProfileRequest",
         "type": "object"
       },
-      "UpdatePlanAccessRequest": {
-        "properties": {
-          "allowed_emails": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Allowed Emails",
-            "type": "array"
-          },
-          "allowed_telegram_ids": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Allowed Telegram Ids",
-            "type": "array"
-          },
-          "availability": {
-            "$ref": "#/components/schemas/PlanAvailability"
-          }
-        },
-        "required": [
-          "availability"
-        ],
-        "title": "UpdatePlanAccessRequest",
-        "type": "object"
-      },
       "UpdatePlanDiscountRequest": {
         "properties": {
           "discount_ends_at": {
@@ -21193,6 +22644,18 @@
             "minimum": 0.0,
             "title": "Discount Percent",
             "type": "integer"
+          },
+          "discount_purchase_limit": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discount Purchase Limit"
           },
           "discount_starts_at": {
             "anyOf": [
@@ -21215,6 +22678,16 @@
       },
       "UpdatePlanRequest": {
         "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanAccessRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "allow_bonus_days": {
             "anyOf": [
               {
@@ -21282,6 +22755,20 @@
             ],
             "title": "Device Limit"
           },
+          "durations": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/PlanDurationRequest"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations"
+          },
           "icon_emoji_fallback": {
             "anyOf": [
               {
@@ -21342,6 +22829,16 @@
               }
             ],
             "title": "Name"
+          },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlanSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "tag": {
             "anyOf": [
@@ -21404,32 +22901,6 @@
           }
         },
         "title": "UpdatePlanRequest",
-        "type": "object"
-      },
-      "UpdatePlanSquadsRequest": {
-        "properties": {
-          "external_squad": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Squad"
-          },
-          "internal_squads": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Internal Squads",
-            "type": "array"
-          }
-        },
-        "title": "UpdatePlanSquadsRequest",
         "type": "object"
       },
       "UpdatePromocodeRequest": {
@@ -21901,6 +23372,16 @@
             ],
             "title": "Expire At"
           },
+          "squads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionSquadsRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tag": {
             "anyOf": [
               {
@@ -21938,32 +23419,6 @@
           }
         },
         "title": "UpdateSubscriptionRequest",
-        "type": "object"
-      },
-      "UpdateSubscriptionSquadsRequest": {
-        "properties": {
-          "external_squad": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "External Squad"
-          },
-          "internal_squads": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Internal Squads",
-            "type": "array"
-          }
-        },
-        "title": "UpdateSubscriptionSquadsRequest",
         "type": "object"
       },
       "UpdateTranslationRequest": {
@@ -22080,6 +23535,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limited_subscriptions": {
             "title": "Limited Subscriptions",
             "type": "integer"
@@ -22183,6 +23660,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at",
           "active_subscriptions",
@@ -22301,6 +23780,46 @@
           "total"
         ],
         "title": "UserPageResponse",
+        "type": "object"
+      },
+      "UserPanelCandidatesResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/PanelCandidateResponse"
+            },
+            "title": "Candidates",
+            "type": "array"
+          },
+          "subscriptions": {
+            "items": {
+              "$ref": "#/components/schemas/UserPanelSubscriptionResponse"
+            },
+            "title": "Subscriptions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subscriptions",
+          "candidates"
+        ],
+        "title": "UserPanelCandidatesResponse",
+        "type": "object"
+      },
+      "UserPanelSubscriptionResponse": {
+        "properties": {
+          "diff": {
+            "$ref": "#/components/schemas/SubscriptionPanelDiffResponse"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/SubscriptionResponse"
+          }
+        },
+        "required": [
+          "subscription",
+          "diff"
+        ],
+        "title": "UserPanelSubscriptionResponse",
         "type": "object"
       },
       "UserPromocodeActivationPageResponse": {
@@ -22474,6 +23993,28 @@
             "title": "Language",
             "type": "string"
           },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At"
+          },
+          "last_seen_channel": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseChannel"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "login": {
             "anyOf": [
               {
@@ -22573,6 +24114,8 @@
           "bonus_days",
           "is_trial_available",
           "created_at",
+          "last_seen_at",
+          "last_seen_channel",
           "deleted_at",
           "email_undeliverable_at"
         ],
@@ -22586,7 +24129,8 @@
           "discount",
           "name",
           "channels",
-          "subscriptions"
+          "subscriptions",
+          "last_seen"
         ],
         "title": "UserSort",
         "type": "string"

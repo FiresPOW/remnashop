@@ -12,10 +12,19 @@ class GitInfoResponse(ResponseModel):
     is_official_build: bool
 
 
+class CabinetBuildResponse(ResponseModel):
+    repository_url: str
+    # unknown until the cabinet's proxy forwards a request with its build
+    version: Optional[str]
+    git: GitInfoResponse
+
+
 class SystemMetadataResponse(ResponseModel):
     version: str
     repository_url: str
     git: GitInfoResponse
+    # null when no cabinet is deployed
+    cabinet: Optional[CabinetBuildResponse]
 
 
 class PermissionCatalogEntryResponse(ResponseModel):

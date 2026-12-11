@@ -7,6 +7,7 @@ from app.modules.users import UserDto
 from app.telegram.routers.broadcasts.handlers import (
     on_broadcast_menu,
     on_broadcast_promocode,
+    on_broadcast_section,
     parse_broadcast_id,
     parse_start_broadcast_id,
 )
@@ -70,6 +71,16 @@ async def test_menu_button_replays_the_menu_start_in_the_chat() -> None:
     callback.answer.assert_awaited_once_with()
     message = replay.call_args.args[2]
     assert (message.text, message.from_user.id) == ("/start menu", 777)
+
+
+async def test_section_button_replays_the_section_link_in_the_chat() -> None:
+    callback = _press("bc:open:sub")
+
+    with patch(f"{_HANDLERS}.replay_later") as replay:
+        await on_broadcast_section(callback, MagicMock(), AsyncMock(), user=UserDto(name="c"))
+
+    callback.answer.assert_awaited_once_with()
+    assert replay.call_args.args[2].text == "/start sub"
 
 
 def test_broadcast_ids_reject_non_ascii_digits_and_values_beyond_int32() -> None:

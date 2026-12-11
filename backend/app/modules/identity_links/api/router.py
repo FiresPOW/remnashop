@@ -1,4 +1,4 @@
-from typing import Final, Union
+from typing import Final, Optional, Union
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
@@ -32,11 +32,25 @@ from app.modules.identity_links.api.schemas import (
     LinkOAuthAuthorizeResponse,
     LinkOAuthCallbackRequest,
     LinkResultResponse,
+    LinkTelegramCheckRequest,
+    LinkTelegramCheckResponse,
+    LinkTelegramDeeplinkRequest,
     LinkTelegramSignInRequest,
     MergeRequest,
 )
-from app.modules.identity_links.dto import IdentityKind
+from app.modules.identity_links.dto import (
+    CheckTelegramLinkDto,
+    ConfirmMergeDto,
+    IdentityKind,
+    OAuthLinkCallbackDto,
+    RequestLinkEmailCodeDto,
+    RequestTelegramLinkDto,
+    TelegramLinkSignInDto,
+    UnlinkIdentityDto,
+    VerifyLinkEmailCodeDto,
+)
 from app.modules.identity_links.usecases import (
+    CheckTelegramLinkUseCase,
     ConfirmMergeUseCase,
     ListIdentitiesUseCase,
     OAuthLinkAuthorizeUseCase,
@@ -69,7 +83,7 @@ async def list_identities(
     use_case: FromDishka[ListIdentitiesUseCase],
     user: UserDto = Depends(get_cabinet_user),
 ) -> IdentitiesResponse:
-    items = await use_case.execute(user)
+    items = await use_case(user)
     return IdentitiesResponse(
         items=[IdentityResponse.model_validate(item, from_attributes=True) for item in items],
         total=len(items),
@@ -88,7 +102,7 @@ async def unlink_identity(
     use_case: FromDishka[UnlinkIdentityUseCase],
     user: UserDto = Depends(get_cabinet_user),
 ) -> None:
-    await use_case.execute(user, kind, resolve_client_ip(request))
+    await use_case(user, UnlinkIdentityDto(kind=kind, client_ip=resolve_client_ip(request)))
 
 
 @router.post(
@@ -104,7 +118,9 @@ async def confirm_merge(
     use_case: FromDishka[ConfirmMergeUseCase],
     user: UserDto = Depends(get_cabinet_customer),
 ) -> CurrentUserResponse:
-    merged = await use_case.execute(user, body.merge_token, resolve_client_ip(request))
+    merged = await use_case(
+        user, ConfirmMergeDto(token=body.merge_token, client_ip=resolve_client_ip(request))
+    )
     return to_current_user_response(merged)
 
 
@@ -123,7 +139,7 @@ async def request_link_email_code(
     user: UserDto = Depends(get_cabinet_customer),
 ) -> None:
     try:
-        await use_case.execute(user, body.email, body.locale)
+        await use_case(user, RequestLinkEmailCodeDto(email=body.email, locale=body.locale))
     except AppError as error:
         raise _as_input_error(error) from error
 
@@ -144,7 +160,12 @@ async def verify_link_email_code(
     ),
 ) -> LinkResultResponse:
     try:
-        result = await use_case.execute(user, body.email, body.code, resolve_client_ip(request))
+        result = await use_case(
+            user,
+            VerifyLinkEmailCodeDto(
+                email=body.email, code=body.code, client_ip=resolve_client_ip(request)
+            ),
+        )
     except AppError as error:
         if error.code in EMAIL_VERIFY_FAILURES:
             await guard.record_failure()
@@ -163,13 +184,46 @@ async def verify_link_email_code(
 @inject
 async def request_telegram_link(
     use_case: FromDishka[RequestTelegramLinkUseCase],
+    body: Optional[LinkTelegramDeeplinkRequest] = None,
     user: UserDto = Depends(get_cabinet_customer),
 ) -> LinkDeeplinkResponse:
     try:
-        ticket = await use_case.execute(user)
+        ticket = await use_case(
+            user,
+            RequestTelegramLinkDto(confirm_in_bot=body is not None and body.confirm_in_bot),
+        )
     except AppError as error:
         raise _as_input_error(error) from error
-    return LinkDeeplinkResponse(bot_url=ticket.bot_url, expires_in=ticket.expires_in)
+    return LinkDeeplinkResponse.model_validate(ticket, from_attributes=True)
+
+
+@router.post(
+    "/identities/telegram/actions/check",
+    response_model=LinkTelegramCheckResponse,
+    dependencies=[
+        Depends(rate_limit(key="cabinet_link_telegram_check", limit=60, window_seconds=TIME_1M))
+    ],
+    responses=error_responses(400, 403, 404, 409),
+)
+@inject
+async def check_telegram_link(
+    body: LinkTelegramCheckRequest,
+    request: Request,
+    use_case: FromDishka[CheckTelegramLinkUseCase],
+    user: UserDto = Depends(get_cabinet_customer),
+    guard: FailureLimit = Depends(
+        failure_rate_limit(key="cabinet_link_telegram_check_fail", limit=20, window_seconds=TIME_1M)
+    ),
+) -> LinkTelegramCheckResponse:
+    try:
+        result = await use_case(
+            user, CheckTelegramLinkDto(token=body.token, client_ip=resolve_client_ip(request))
+        )
+    except AppError as error:
+        if error.code in BOT_SIGNIN_FAILURES:
+            await guard.record_failure()
+        raise _as_input_error(error) from error
+    return LinkTelegramCheckResponse.model_validate(result, from_attributes=True)
 
 
 @router.post(
@@ -193,7 +247,9 @@ async def telegram_link_signin(
     ),
 ) -> LinkResultResponse:
     try:
-        result = await use_case.execute(user, body.token, resolve_client_ip(request))
+        result = await use_case(
+            user, TelegramLinkSignInDto(token=body.token, client_ip=resolve_client_ip(request))
+        )
     except AppError as error:
         if error.code in BOT_SIGNIN_FAILURES:
             await guard.record_failure()
@@ -218,7 +274,7 @@ async def oauth_link_authorize(
     user: UserDto = Depends(get_cabinet_user),
 ) -> LinkOAuthAuthorizeResponse:
     try:
-        url, binding = await use_case.execute(user, provider)
+        url, binding = await use_case(user, provider)
     except AppError as error:
         raise _as_input_error(error) from error
     set_oauth_binding_cookie(
@@ -248,13 +304,15 @@ async def oauth_link_callback(
     ),
 ) -> Union[LinkResultResponse, JSONResponse]:
     try:
-        result = await use_case.execute(
+        result = await use_case(
             user,
-            provider,
-            body.code,
-            body.state,
-            request.cookies.get(OAUTH_BINDING_COOKIE),
-            resolve_client_ip(request),
+            OAuthLinkCallbackDto(
+                provider=provider,
+                code=body.code,
+                state=body.state,
+                binding=request.cookies.get(OAUTH_BINDING_COOKIE),
+                client_ip=resolve_client_ip(request),
+            ),
         )
     except AppError as error:
         if error.code in OAUTH_CALLBACK_FAILURES:

@@ -48,7 +48,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     runtime_heartbeat_task = asyncio.create_task(
         poll_runtime_heartbeat(redis, "api", app_config.instance_name)
     )
-    system_health_task = asyncio.create_task(watch_system_health(container, redis))
+    system_health_task = asyncio.create_task(
+        watch_system_health(container, redis, app_config.media_dir)
+    )
 
     try:
         async with container(scope=Scope.REQUEST) as startup_container:

@@ -3,7 +3,7 @@ from typing import Optional
 
 from dishka import FromDishka
 from dishka.integrations.fastapi import inject
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 
 from app.api.dependencies.admin import require_admin
 from app.api.errors import error_responses
@@ -15,7 +15,11 @@ from app.core.utils.time import range_end_utc, range_start_utc
 from app.modules.referrals.api.schemas import (
     AdjustBonusDaysRequest,
     AdjustPointsRequest,
+    AttachInvitedUserPreviewResponse,
+    AttachInvitedUserRequest,
     BonusDaysBalanceResponse,
+    DetachInvitedUserPreviewResponse,
+    DetachInvitedUserRequest,
     InvitedUserPageResponse,
     InvitedUserResponse,
     PointsBalanceResponse,
@@ -33,7 +37,10 @@ from app.modules.referrals.api.schemas import (
 from app.modules.referrals.dto import (
     AdjustUserBonusDaysDto,
     AdjustUserPointsDto,
+    AttachInvitedUserDto,
+    DetachInvitedUserDto,
     GetReferralSummaryDto,
+    InvitedUserLinkDto,
     ListInvitedUsersDto,
     ListReferralsDto,
     ListUserReferralRewardsDto,
@@ -43,6 +50,8 @@ from app.modules.referrals.dto import (
 from app.modules.referrals.usecases import (
     AdjustUserBonusDaysUseCase,
     AdjustUserPointsUseCase,
+    AttachInvitedUserUseCase,
+    DetachInvitedUserUseCase,
     GetReferralSettingsUseCase,
     GetReferralSummaryUseCase,
     GetUserReferralRevenueUseCase,
@@ -50,6 +59,8 @@ from app.modules.referrals.usecases import (
     ListInvitedUsersUseCase,
     ListReferralsUseCase,
     ListUserReferralRewardsUseCase,
+    PreviewAttachInvitedUserUseCase,
+    PreviewDetachInvitedUserUseCase,
     ResetReferralCodeUseCase,
     ResetReferralSettingsUseCase,
     UpdateReferralSettingsUseCase,
@@ -287,6 +298,91 @@ async def list_invited_users(
     return InvitedUserPageResponse(
         items=[InvitedUserResponse.model_validate(item, from_attributes=True) for item in items],
         total=total,
+    )
+
+
+@user_router.get(
+    "/{user_id:int}/referrals/invited/attach-preview",
+    response_model=AttachInvitedUserPreviewResponse,
+    responses=error_responses(400, 404, 409),
+)
+@inject
+async def preview_attach_invited_user(
+    user_id: int,
+    use_case: FromDishka[PreviewAttachInvitedUserUseCase],
+    referred_id: int = Query(),
+    actor: Actor = Depends(require_admin),
+) -> AttachInvitedUserPreviewResponse:
+    preview = await use_case(
+        actor, InvitedUserLinkDto(referrer_id=user_id, referred_id=referred_id)
+    )
+    return AttachInvitedUserPreviewResponse.model_validate(preview, from_attributes=True)
+
+
+@user_router.post(
+    "/{user_id:int}/referrals/invited/actions/attach",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(400, 404, 409),
+)
+@inject
+async def attach_invited_user(
+    user_id: int,
+    payload: AttachInvitedUserRequest,
+    use_case: FromDishka[AttachInvitedUserUseCase],
+    actor: Actor = Depends(require_admin),
+) -> None:
+    await use_case(
+        actor,
+        AttachInvitedUserDto(
+            referrer_id=user_id,
+            referred_id=payload.referred_id,
+            reassign=payload.reassign,
+            reward_invitee=payload.reward_invitee,
+            reward_past_payments=payload.reward_past_payments,
+        ),
+    )
+
+
+@user_router.get(
+    "/{user_id:int}/referrals/invited/{referred_id:int}/detach-preview",
+    response_model=DetachInvitedUserPreviewResponse,
+    responses=error_responses(404),
+)
+@inject
+async def preview_detach_invited_user(
+    user_id: int,
+    referred_id: int,
+    use_case: FromDishka[PreviewDetachInvitedUserUseCase],
+    actor: Actor = Depends(require_admin),
+) -> DetachInvitedUserPreviewResponse:
+    preview = await use_case(
+        actor, InvitedUserLinkDto(referrer_id=user_id, referred_id=referred_id)
+    )
+    return DetachInvitedUserPreviewResponse.model_validate(preview, from_attributes=True)
+
+
+@user_router.post(
+    "/{user_id:int}/referrals/invited/{referred_id:int}/actions/detach",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses=error_responses(404),
+)
+@inject
+async def detach_invited_user(
+    user_id: int,
+    referred_id: int,
+    payload: DetachInvitedUserRequest,
+    use_case: FromDishka[DetachInvitedUserUseCase],
+    actor: Actor = Depends(require_admin),
+) -> None:
+    await use_case(
+        actor,
+        DetachInvitedUserDto(
+            referrer_id=user_id,
+            referred_id=referred_id,
+            reverse_rewards=payload.reverse_rewards,
+        ),
     )
 
 

@@ -14,6 +14,7 @@ import {
   Receipt,
   Repeat,
   SearchCheck,
+  Settings2,
   Send,
   ShoppingCart,
   Smartphone,
@@ -52,6 +53,7 @@ import { Modal } from "@shared/ui/Modal";
 import { DialogHeader } from "@shared/ui/glass/DialogHeader";
 import { DialogCard } from "@shared/ui/glass/DialogCard";
 import { Badge } from "@shared/ui/Badge";
+import { ActionMenu } from "@shared/ui/ActionMenu";
 import { Button } from "@shared/ui/Button";
 import { ConfirmDialog } from "@shared/ui/ConfirmDialog";
 import { KpiTile } from "@shared/ui/KpiTile";
@@ -96,7 +98,9 @@ function TransactionDetailsDialogBody({
   const canCheckPayment = permissions.includes("TRANSACTIONS_PAYMENT_CHECK") && canCheckTransactionPayment(order);
   const money = (amount: string) => formatMoney(amount, order.currency, i18n.language, true);
   const symbol = currencySymbol(order.currency);
-  const gatewayLabel = transactionGatewayLabel(order.gateway_type, t);
+  const gatewayLabel = order.payment_method
+    ? `${transactionGatewayLabel(order.gateway_type, t)} · ${t(`settings.gateways.choices.payment_methods.${order.payment_method}`)}`
+    : transactionGatewayLabel(order.gateway_type, t);
   const statusLabel = t(`transactions.status.${order.status}`);
   const none = t("common.none");
 
@@ -184,6 +188,43 @@ function TransactionDetailsDialogBody({
   const username = user?.username ? `@${user.username}` : undefined;
   const telegramId = user !== null && user.telegram_id !== null ? String(user.telegram_id) : undefined;
 
+  // more than one won't fit beside "open user": they go into one menu
+  const actions = [
+    ...(canRefund
+      ? [
+          {
+            label: t("transactions.refund.button"),
+            icon: Undo2,
+            onClick: () => void openRefund(),
+            variant: "glassDanger" as const,
+            busy: isRefunding,
+          },
+        ]
+      : []),
+    ...(canCheckPayment
+      ? [
+          {
+            label: t("transactions.checkPayment.action"),
+            icon: SearchCheck,
+            onClick: () => void handleCheckPayment(),
+            variant: "glass" as const,
+            busy: isChecking,
+          },
+        ]
+      : []),
+    ...(canFulfill
+      ? [
+          {
+            label: t("transactions.fulfill.action"),
+            icon: PackageCheck,
+            onClick: () => setIsConfirmingFulfill(true),
+            variant: "glassAccent" as const,
+            busy: isFulfilling,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <>
       <DialogHeader
@@ -206,6 +247,16 @@ function TransactionDetailsDialogBody({
                   {order.markup_percent > 0 && (
                     <span className="block">{t("transactions.details.markup", { percent: order.markup_percent })}</span>
                   )}
+                  {Number(order.method_markup_percent) > 0 && (
+                    <span className="block">
+                      {t("transactions.details.methodMarkup", { percent: Number(order.method_markup_percent) })}
+                    </span>
+                  )}
+                  {Number(order.min_amount_raise) > 0 && (
+                    <span className="block">
+                      {t("transactions.details.minAmountRaise", { amount: money(order.min_amount_raise) })}
+                    </span>
+                  )}
                   {hasDiscount(order) || hasCredit
                     ? [
                         hasCredit && t("transactions.details.changeCredit", { amount: money(order.change_credit) }),
@@ -219,7 +270,10 @@ function TransactionDetailsDialogBody({
                       ]
                         .filter(Boolean)
                         .join(" + ")
-                    : order.markup_percent === 0 && t("transactions.details.noDiscount")}
+                    : order.markup_percent === 0 &&
+                      Number(order.method_markup_percent) === 0 &&
+                      Number(order.min_amount_raise) === 0 &&
+                      t("transactions.details.noDiscount")}
                 </>
               }
             />
@@ -313,23 +367,26 @@ function TransactionDetailsDialogBody({
       <OpenUserFooter
         links={[{ label: t("users.openUser"), icon: User, user: user && { id: order.user_id } }]}
       >
-        {canRefund && (
-          <Button variant="glassDanger" onClick={() => void openRefund()} isLoading={isRefunding}>
-            <Undo2 className="size-4" />
-            {t("transactions.refund.button")}
-          </Button>
-        )}
-        {canCheckPayment && (
-          <Button variant="glass" onClick={() => void handleCheckPayment()} isLoading={isChecking}>
-            <SearchCheck className="size-4" />
-            {t("transactions.checkPayment.action")}
-          </Button>
-        )}
-        {canFulfill && (
-          <Button variant="glassAccent" onClick={() => setIsConfirmingFulfill(true)} isLoading={isFulfilling}>
-            <PackageCheck className="size-4" />
-            {t("transactions.fulfill.action")}
-          </Button>
+        {actions.length > 1 ? (
+          <div className="flex justify-end">
+            <ActionMenu
+              trigger={{ label: t("users.details.actions"), icon: Settings2 }}
+              items={actions.map(({ label, icon, onClick, variant, busy }) => ({
+                label,
+                icon,
+                onClick,
+                variant: variant === "glassDanger" ? ("danger" as const) : undefined,
+                disabled: busy,
+              }))}
+            />
+          </div>
+        ) : (
+          actions.map(({ label, icon: Icon, onClick, variant, busy }) => (
+            <Button key={label} variant={variant} onClick={onClick} isLoading={busy}>
+              <Icon className="size-4" />
+              {label}
+            </Button>
+          ))
         )}
       </OpenUserFooter>
       {refundPreview && (

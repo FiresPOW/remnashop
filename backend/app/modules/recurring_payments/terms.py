@@ -4,7 +4,9 @@ from typing import Final, Optional
 
 from babel.numbers import format_decimal
 
+from app.core.constants import ZERO_AMOUNT
 from app.core.enums import Currency, Locale, PurchaseChannel, PurchaseType
+from app.modules.pricing import CurrencyRateDto, apply_markup
 from app.modules.recurring_payments.dto import RecurringTerms
 from app.modules.recurring_payments.policy import (
     METHOD_RETENTION_DAYS,
@@ -15,6 +17,23 @@ from app.modules.recurring_payments.policy import (
 from app.modules.recurring_payments.ports import RecurringTermsTexts
 
 TERMS_VERSION: Final[str] = "1"
+
+
+def renewal_amount_limit(
+    base_price: Decimal,
+    rate: CurrencyRateDto,
+    method_markup_percent: Decimal,
+    gateway_min_amount: Optional[Decimal],
+) -> Decimal:
+    # what a consent given now holds: the card's method markup, then the gateway's minimum
+    limit = (
+        apply_markup(base_price, rate, method_markup_percent)
+        if method_markup_percent
+        else base_price
+    )
+    if limit > 0 and gateway_min_amount is not None:
+        return max(limit, gateway_min_amount)
+    return limit
 
 
 async def build_recurring_terms(
@@ -31,6 +50,8 @@ async def build_recurring_terms(
     duration_days: int,
     locale: Locale,
     channel: PurchaseChannel,
+    method_markup_percent: Decimal = ZERO_AMOUNT,
+    gateway_min_amount: Optional[Decimal] = None,
 ) -> RecurringTerms:
     amount = Decimal(format(amount_limit.normalize(), "f"))
     initial = Decimal(format(initial_amount.normalize(), "f"))
@@ -71,6 +92,8 @@ async def build_recurring_terms(
         amount_limit=amount,
         currency=currency,
         duration_days=duration_days,
+        method_markup_percent=method_markup_percent,
+        gateway_min_amount=gateway_min_amount,
         lead_minutes=lead_minutes,
         retry_minutes=policy.retry_minutes,
         max_overdue_hours=policy.max_overdue_hours,

@@ -13,6 +13,7 @@ from app.core.db.models.backup_run import BackupRun
 from app.core.db.models.backup_settings import BackupSettings
 from app.core.db.models.banner import Banner
 from app.core.db.models.blacklist import Blacklist
+from app.core.db.models.blacklist_settings import BlacklistSettings
 from app.core.db.models.blacklist_source import BlacklistSource
 from app.core.db.models.bot_command import BotCommand
 from app.core.db.models.bot_requirements import BotRequirements
@@ -43,6 +44,7 @@ from app.core.db.models.oauth_identity import OAuthIdentity
 from app.core.db.models.oauth_settings import OAuthSettings
 from app.core.db.models.passkey_credential import PasskeyCredential
 from app.core.db.models.payment_gateway import PaymentGateway
+from app.core.db.models.payment_method_markup import PaymentMethodMarkup
 from app.core.db.models.payment_waitlist import PaymentWaitlistEntry
 from app.core.db.models.plan import Plan
 from app.core.db.models.plan_duration import PlanDuration
@@ -82,6 +84,7 @@ __all__ = [
     "BackupSettings",
     "Banner",
     "Blacklist",
+    "BlacklistSettings",
     "BlacklistSource",
     "BotCommand",
     "BotRequirements",
@@ -113,6 +116,7 @@ __all__ = [
     "OAuthSettings",
     "PasskeyCredential",
     "PaymentGateway",
+    "PaymentMethodMarkup",
     "PaymentWaitlistEntry",
     "Plan",
     "PlanDuration",

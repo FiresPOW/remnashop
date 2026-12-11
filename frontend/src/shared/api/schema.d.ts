@@ -191,6 +191,8 @@ export interface components {
             revenue_share_percent: string;
             /** Roi */
             roi: string | null;
+            /** Trial Conversion Rate */
+            trial_conversion_rate: string;
             /** Trial Count */
             trial_count: number;
         };
@@ -316,6 +318,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Login */
             login: string | null;
             /** Loyalty Discount */
@@ -390,6 +395,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Login */
             login: string | null;
             /** Loyalty Discount */
@@ -569,6 +577,11 @@ export interface components {
             /** Count */
             count: number;
         };
+        /**
+         * AppearanceImageKind
+         * @enum {string}
+         */
+        AppearanceImageKind: "logo" | "favicon" | "app_icon";
         /** AppearanceResponse */
         AppearanceResponse: {
             /** Brand Name */
@@ -587,12 +600,47 @@ export interface components {
             shader_enabled: boolean;
             /** Shader Tones */
             shader_tones: (string | null)[] | null;
+            /** Snow Drifts Enabled */
+            snow_drifts_enabled: boolean;
+            /** Snow Enabled */
+            snow_enabled: boolean;
         };
         /**
          * AppearanceTarget
          * @enum {string}
          */
         AppearanceTarget: "dashboard" | "cabinet";
+        /** AttachInvitedUserPreviewResponse */
+        AttachInvitedUserPreviewResponse: {
+            current_referrer: components["schemas"]["ReferralUserResponse"] | null;
+            /** Has Referrer */
+            has_referrer: boolean;
+            /** Invitee Reward Amount */
+            invitee_reward_amount: number;
+            invitee_reward_type: components["schemas"]["ReferralRewardType"];
+            /** Past Paid Orders */
+            past_paid_orders: number;
+        };
+        /** AttachInvitedUserRequest */
+        AttachInvitedUserRequest: {
+            /**
+             * Reassign
+             * @default false
+             */
+            reassign?: boolean;
+            /** Referred Id */
+            referred_id: number;
+            /**
+             * Reward Invitee
+             * @default false
+             */
+            reward_invitee?: boolean;
+            /**
+             * Reward Past Payments
+             * @default false
+             */
+            reward_past_payments?: boolean;
+        };
         /** AttentionItemResponse */
         AttentionItemResponse: {
             /** Count */
@@ -612,7 +660,7 @@ export interface components {
          * AttentionKind
          * @enum {string}
          */
-        AttentionKind: "process_down" | "host_disk_full" | "host_memory_high" | "event_loop_lag" | "outbox_stuck" | "outbox_poisoned" | "panel_unavailable" | "node_offline" | "gateway_failures" | "smtp_failed" | "backup_failed" | "backup_overdue" | "broadcast_failed" | "paid_not_fulfilled" | "panel_users_missing" | "stale_pending" | "broadcast_stalled" | "email_undeliverable" | "expiring_paid" | "api_token_expiring" | "bot_webhook" | "plan_squads_missing" | "unrated_anchor_amounts";
+        AttentionKind: "process_down" | "host_disk_full" | "host_memory_high" | "event_loop_lag" | "outbox_stuck" | "outbox_poisoned" | "panel_unavailable" | "node_offline" | "gateway_failures" | "signup_surge" | "trial_surge" | "smtp_failed" | "backup_failed" | "backup_overdue" | "broadcast_failed" | "paid_not_fulfilled" | "panel_users_missing" | "stale_pending" | "broadcast_stalled" | "email_undeliverable" | "expiring_paid" | "api_token_expiring" | "bot_webhook" | "plan_squads_missing" | "unrated_anchor_amounts";
         /** AttentionResponse */
         AttentionResponse: {
             /** Items */
@@ -670,6 +718,23 @@ export interface components {
          * @enum {string}
          */
         BackupKind: "DATABASE" | "ASSETS";
+        /** BackupRestoreJobResponse */
+        BackupRestoreJobResponse: {
+            /** Error */
+            error: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["BackupKind"];
+            status: components["schemas"]["RestoreStatus"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** BackupRunPageResponse */
         BackupRunPageResponse: {
             /** Items */
@@ -693,6 +758,10 @@ export interface components {
             /** Id */
             id: number;
             kind: components["schemas"]["BackupKind"];
+            /** S3 Error */
+            s3_error: string | null;
+            /** S3 Uploaded At */
+            s3_uploaded_at: string | null;
             /** Size Bytes */
             size_bytes: number | null;
             status: components["schemas"]["BackupRunStatus"];
@@ -710,8 +779,27 @@ export interface components {
             enabled: boolean;
             /** Interval Hours */
             interval_hours: number;
+            /** Is S3 Access Key Configured */
+            is_s3_access_key_configured: boolean;
+            /** Is S3 Configured */
+            is_s3_configured: boolean;
+            /** Is S3 Secret Key Configured */
+            is_s3_secret_key_configured: boolean;
             /** Max Files */
             max_files: number;
+            s3_addressing_style: components["schemas"]["S3AddressingStyle"];
+            /** S3 Assets */
+            s3_assets: boolean;
+            /** S3 Bucket */
+            s3_bucket: string | null;
+            /** S3 Database */
+            s3_database: boolean;
+            /** S3 Enabled */
+            s3_enabled: boolean;
+            /** S3 Endpoint */
+            s3_endpoint: string | null;
+            /** S3 Region */
+            s3_region: string | null;
         };
         /** BackupStatsResponse */
         BackupStatsResponse: {
@@ -791,6 +879,10 @@ export interface components {
             /** Telegram Ids */
             telegram_ids: number[];
         };
+        /** BlacklistSettingsResponse */
+        BlacklistSettingsResponse: {
+            subscription_action: components["schemas"]["BlacklistSubscriptionAction"];
+        };
         /** BlacklistSourceListResponse */
         BlacklistSourceListResponse: {
             /** Items */
@@ -815,6 +907,11 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * BlacklistSubscriptionAction
+         * @enum {string}
+         */
+        BlacklistSubscriptionAction: "NONE" | "DISABLE" | "DELETE";
         /** BonusDaysBalanceResponse */
         BonusDaysBalanceResponse: {
             /** Bonus Days */
@@ -864,6 +961,10 @@ export interface components {
             channel_required: boolean;
             /** Channel Url */
             channel_url: string | null;
+            /** Revoke Trial On Bot Block */
+            revoke_trial_on_bot_block: boolean;
+            /** Revoke Trial On Channel Leave */
+            revoke_trial_on_channel_leave: boolean;
             /** Trial Channel Guard */
             trial_channel_guard: boolean;
         };
@@ -1009,7 +1110,7 @@ export interface components {
          * BroadcastButtonKind
          * @enum {string}
          */
-        BroadcastButtonKind: "URL" | "PROMOCODE" | "MENU" | "CLOSE" | "SHARE_REFERRAL";
+        BroadcastButtonKind: "URL" | "PROMOCODE" | "MENU" | "CLOSE" | "SHARE_REFERRAL" | "BUY" | "SUBSCRIPTIONS" | "DEVICES" | "RENEW" | "REFERRALS" | "ENTER_PROMOCODE" | "LEGAL_DOCUMENTS";
         /**
          * BroadcastCategory
          * @enum {string}
@@ -1274,6 +1375,7 @@ export interface components {
             allowed_email_domains: string[];
             /** Captcha Enabled */
             captcha_enabled: boolean;
+            captcha_mode: components["schemas"]["CaptchaMode"];
             captcha_provider: components["schemas"]["CaptchaProvider"];
             /** Captcha Site Key */
             captcha_site_key: string | null;
@@ -1295,6 +1397,14 @@ export interface components {
             telegram_oauth_enabled: boolean;
             /** Yandex Enabled */
             yandex_enabled: boolean;
+        };
+        /** CabinetBuildResponse */
+        CabinetBuildResponse: {
+            git: components["schemas"]["GitInfoResponse"];
+            /** Repository Url */
+            repository_url: string;
+            /** Version */
+            version: string | null;
         };
         /** CabinetMethodsResponse */
         CabinetMethodsResponse: {
@@ -1342,6 +1452,11 @@ export interface components {
             support_url: string | null;
         };
         /**
+         * CaptchaMode
+         * @enum {string}
+         */
+        CaptchaMode: "ALWAYS" | "SURGE";
+        /**
          * CaptchaProvider
          * @enum {string}
          */
@@ -1379,6 +1494,10 @@ export interface components {
             discount_source: components["schemas"]["DiscountSource"];
             /** Final Price */
             final_price: string;
+            /** Method Markup Percent */
+            method_markup_percent: string;
+            /** Min Amount Raise */
+            min_amount_raise: string;
             /** Plan Discount Percent */
             plan_discount_percent: number;
         };
@@ -1389,6 +1508,7 @@ export interface components {
             duration_days: number;
             gateway_type: components["schemas"]["PaymentGatewayType"];
             legal_locale?: components["schemas"]["Locale"] | null;
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Code */
             plan_code?: string | null;
             /** Plan Id */
@@ -1717,6 +1837,7 @@ export interface components {
             expected_price?: number | string | null;
             gateway_type?: components["schemas"]["PaymentGatewayType"] | null;
             legal_locale?: components["schemas"]["Locale"] | null;
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Code */
             plan_code?: string | null;
             /** Plan Id */
@@ -1751,6 +1872,7 @@ export interface components {
         };
         /** CreatePlanRequest */
         CreatePlanRequest: {
+            access?: components["schemas"]["PlanAccessRequest"] | null;
             /**
              * Allow Bonus Days
              * @default true
@@ -1771,6 +1893,8 @@ export interface components {
             description?: string | null;
             /** Device Limit */
             device_limit: number;
+            /** Durations */
+            durations?: components["schemas"]["PlanDurationRequest"][] | null;
             /** Icon Emoji Fallback */
             icon_emoji_fallback?: string | null;
             /** Icon Emoji Id */
@@ -1782,6 +1906,7 @@ export interface components {
             is_trial?: boolean;
             /** Name */
             name: string;
+            squads?: components["schemas"]["PlanSquadsRequest"] | null;
             /** Tag */
             tag?: string | null;
             /** Traffic Limit */
@@ -1834,6 +1959,7 @@ export interface components {
             /** @default BOT */
             channel?: components["schemas"]["PurchaseChannel"];
             gateway_type: components["schemas"]["PaymentGatewayType"];
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
         };
         /** CreatedApiTokenResponse */
         CreatedApiTokenResponse: {
@@ -1879,8 +2005,6 @@ export interface components {
             /** Charm Ending */
             charm_ending: number | null;
             currency: components["schemas"]["Currency"];
-            /** Min Amount */
-            min_amount: string;
             /** Rate */
             rate: string;
             rounding_mode: components["schemas"]["RoundingMode"];
@@ -1897,6 +2021,8 @@ export interface components {
             email: string | null;
             /** Id */
             id: number;
+            /** Is Review Account */
+            is_review_account: boolean;
             /** Language */
             language: string;
             /** Login */
@@ -2042,6 +2168,21 @@ export interface components {
         DeletedSubscriptionsResponse: {
             /** Deleted */
             deleted: number;
+        };
+        /** DetachInvitedUserPreviewResponse */
+        DetachInvitedUserPreviewResponse: {
+            /** Bonus Days */
+            bonus_days: number;
+            /** Points */
+            points: string;
+        };
+        /** DetachInvitedUserRequest */
+        DetachInvitedUserRequest: {
+            /**
+             * Reverse Rewards
+             * @default false
+             */
+            reverse_rewards?: boolean;
         };
         /** DeviceListResponse */
         DeviceListResponse: {
@@ -2384,7 +2525,7 @@ export interface components {
          * ErrorCode
          * @enum {string}
          */
-        ErrorCode: "ACCESS_RESTRICTED" | "ADDON_NAME_TAKEN" | "ADDON_NOT_FOUND" | "ADDON_USED_BY_PROMOCODE" | "ADMIN_NOT_FOUND" | "ADMIN_NOT_MANAGEABLE" | "ADMIN_REQUIRED" | "AD_LINK_CHANNEL_UNAVAILABLE" | "AD_LINK_CODE_TAKEN" | "AD_LINK_HAS_ATTRIBUTIONS" | "AD_LINK_NOT_FOUND" | "AD_LINK_NO_CHANNEL" | "ALLOWED_LIST_EMPTY" | "ANALYTICS_PERIOD_INVALID" | "ANCHOR_CURRENCY_INVALID" | "ANCHOR_CURRENCY_UNCHANGED" | "ANCHOR_PRICE_NOT_OVERRIDABLE" | "ANCHOR_RATE_FIXED" | "API_TOKEN_NOT_FOUND" | "APPEARANCE_IMAGE_NOT_SET" | "BACKUP_ALREADY_RUNNING" | "BACKUP_FILE_MISSING" | "BACKUP_NOT_READY" | "BACKUP_RUN_NOT_CANCELABLE" | "BACKUP_RUN_NOT_FOUND" | "BROADCAST_NOT_FOUND" | "BROADCAST_INVALID_STATUS" | "BROADCAST_HTML_INVALID" | "BROADCAST_TEXT_TOO_LONG" | "BROADCAST_VARIABLE_UNKNOWN" | "BROADCAST_PROMOCODE_REQUIRED" | "BROADCAST_PROMOCODE_UNUSABLE" | "BROADCAST_BUTTONS_INVALID" | "BROADCAST_DEFAULT_LOCALE_MISSING" | "BROADCAST_TEXT_EMPTY" | "BROADCAST_CHANNEL_PERSONAL_VARIABLES" | "BROADCAST_CHANNEL_NOT_CONFIGURED" | "BROADCAST_AUDIENCE_INVALID" | "BROADCAST_MEDIA_INVALID" | "BROADCAST_SCHEDULE_IN_PAST" | "BROADCAST_BOT_NOT_CONFIGURED" | "BROADCAST_TEST_NO_TELEGRAM" | "BROADCAST_TEST_FAILED" | "BROADCAST_RECALL_EXPIRED" | "BROADCAST_RECALL_IN_PROGRESS" | "BROADCAST_TITLE_TOO_LONG" | "BROADCAST_DELIVERY_INVALID" | "BROADCAST_EMAIL_HTML_INVALID" | "BROADCAST_EMAIL_IMAGE_INVALID" | "BROADCAST_EMAIL_SUBJECT_INVALID" | "BROADCAST_UNSUBSCRIBE_URL_MISSING" | "BANNER_NAME_INVALID" | "BANNER_NOT_FOUND" | "BANNER_TOO_LARGE" | "BANNER_UNSUPPORTED_TYPE" | "BLACKLIST_SOURCE_EXISTS" | "BLACKLIST_SOURCE_NOT_FOUND" | "BLACKLIST_VALUE_INVALID" | "BONUS_DAYS_ABOVE_LIMIT" | "BONUS_DAYS_BELOW_ZERO" | "BONUS_DAYS_INSUFFICIENT" | "BONUS_DAYS_PLAN_NOT_ALLOWED" | "BONUS_DAYS_SUBSCRIPTION_DISABLED" | "BONUS_DAYS_TRIAL_SUBSCRIPTION" | "BONUS_DAYS_TRAFFIC_SPENT" | "BOT_COMMANDS_MISMATCH" | "BOT_NOT_RUNNING" | "BOT_PROXY_URL_INVALID" | "BOT_REQUIREMENTS_INCOMPLETE" | "CABINET_EMAIL_DISABLED" | "CABINET_TELEGRAM_DISABLED" | "CANNOT_DELETE_SELF" | "CAPTCHA_FAILED" | "CAPTCHA_NOT_CONFIGURED" | "CHANGE_SAME_PLAN" | "CHANNEL_NOT_ACCESSIBLE" | "CONNECT_GUIDE_ALREADY_LINKED" | "CONNECT_GUIDE_NAME_TAKEN" | "CONNECT_GUIDE_PANEL_CONFIG_MISSING" | "CONNECT_GUIDE_PRIMARY_LOCKED" | "COOLDOWN_ACTIVE" | "CSRF_FAILED" | "CURRENCY_RATE_MISSING" | "CURRENT_PASSWORD_INCORRECT" | "DEVICE_NAME_TOO_LONG" | "DEVICE_NOT_FOUND" | "DEVICE_RESET_DISABLED" | "DIALOG_ACTION_NOT_IN_WINDOW" | "DIALOG_ACTION_UNKNOWN" | "DIALOG_BUTTON_LABEL_EMPTY" | "DIALOG_BUTTON_LIMIT_REACHED" | "DIALOG_BUTTON_POSITION_TAKEN" | "DIALOG_BUTTON_URL_MISSING" | "DIALOG_CUSTOM_WINDOW_ACTION" | "DIALOG_EXPORT_VERSION_UNSUPPORTED" | "DIALOG_REQUIRED_BUTTON_CONDITION_LOCKED" | "DIALOG_REQUIRED_BUTTON_MISSING" | "DIALOG_ROW_BUTTON_LIMIT_REACHED" | "DIALOG_SYSTEM_BUTTON_NOT_HIDEABLE" | "DIALOG_TARGET_WINDOW_UNKNOWN" | "DIALOG_TEXT_EMPTY" | "DIALOG_TEXT_HTML_INVALID" | "DIALOG_TEXT_KEY_HAS_ATTRIBUTE" | "DIALOG_TEXT_KEY_NOT_EDITABLE" | "DIALOG_TEXT_TOO_LONG" | "DIALOG_TEXT_VARIABLE_NOT_ALLOWED" | "DIALOG_URL_EMPTY" | "DIALOG_URL_HAS_SPACES" | "DIALOG_URL_SCHEME_INVALID" | "DIALOG_URL_VARIABLE_UNKNOWN" | "DIALOG_VISIBILITY_UNKNOWN" | "DIALOG_WINDOW_EXISTS" | "DIALOG_WINDOW_LIMIT_REACHED" | "DIALOG_WINDOW_NOT_DELETABLE" | "DIALOG_WINDOW_NOT_DISABLEABLE" | "DIALOG_WINDOW_NOT_FOUND" | "DIALOG_WINDOW_NOT_RENAMABLE" | "DIALOG_WINDOW_NOT_RESETTABLE" | "DISCOUNT_PERCENT_INVALID" | "DURATION_NOT_POSITIVE" | "EMOJI_MEDIA_NOT_FOUND" | "EMOJI_PACK_BOT_TOKEN_MISSING" | "EMAIL_CODE_EXPIRED" | "DEEPLINK_EXPIRED" | "DEEPLINK_OTHER_BROWSER" | "EMAIL_CODE_INVALID" | "EMAIL_NOT_CONFIGURED" | "EMAIL_SIGN_IN_ENABLED" | "EMAIL_DOMAIN_NOT_ALLOWED" | "EMAIL_SEND_FAILED" | "EMAIL_TAKEN" | "EMOJI_PACK_FETCH_FAILED" | "EMOJI_PACK_NAME_INVALID" | "EMOJI_PACK_NOT_FOUND" | "EVENT_LOG_ENTRY_NOT_FOUND" | "FLUENT_SYNTAX_INVALID" | "FREE_DURATION_NOT_RENEWABLE" | "GATEWAY_CURRENCY_INVALID" | "GATEWAY_CURRENCY_UNSUPPORTED" | "GATEWAY_EMAIL_REQUIRED" | "GATEWAY_FIELD_NOT_BOOLEAN" | "GATEWAY_FIELD_NOT_NUMBER" | "GATEWAY_FIELD_OUT_OF_RANGE" | "GATEWAY_NOTICE_AFTER_CHARGE" | "GATEWAY_FIELD_UNKNOWN" | "GATEWAY_FIELD_INVALID_CHOICE" | "GATEWAY_NOT_AVAILABLE" | "GATEWAY_NOT_CONFIGURED" | "GATEWAY_NOT_IMPLEMENTED" | "GATEWAY_NOT_SUPPORTED" | "GATEWAY_NOT_TESTABLE" | "GATEWAY_TEST_NO_TELEGRAM" | "GATEWAY_REORDER_INCOMPLETE" | "GATEWAY_SETTINGS_INCOMPLETE" | "GATEWAY_SHOP_DUPLICATE" | "GATEWAY_REQUIRED" | "GRACE_SETTINGS_INVALID" | "EXPIRY_DISABLE_SETTINGS_INVALID" | "HTTP_ERROR" | "IDENTITY_BLACKLISTED" | "IMAGE_CONTENT_MISMATCH" | "IMAGE_NOT_SQUARE" | "IMAGE_SIZE_OUT_OF_RANGE" | "IMAGE_TOO_LARGE" | "IMAGE_UNREADABLE" | "IMAGE_UNSUPPORTED_TYPE" | "INTERNAL_ERROR" | "INVALID_CREDENTIALS" | "INVALID_INIT_DATA" | "IP_ALLOWLIST_LOCKOUT" | "IP_NOT_ALLOWED" | "LAST_SIGN_IN_METHOD" | "LEGAL_TEXT_REQUIRED" | "LEGAL_TEXT_TOO_LONG" | "LEGAL_REACCEPTANCE_NOT_ALLOWED" | "LINK_RESET_DISABLED" | "LOCALE_ALREADY_ACTIVE" | "LOCALE_DEFAULT_NOT_REMOVABLE" | "LOCALE_NOT_ENABLED" | "LOGIN_TAKEN" | "LOYALTY_TIERS_INVALID" | "LOYALTY_TIERS_REQUIRED" | "MARKUP_PERCENT_INVALID" | "MERGE_ACCOUNT_BLOCKED" | "MERGE_ACCOUNT_PRIVILEGED" | "MERGE_BOTH_PRIVILEGED" | "MERGE_CHOICE_MISSING" | "MERGE_IDENTITY_CONFLICT" | "MERGE_PREVIEW_STALE" | "MERGE_SAME_ACCOUNT" | "MERGE_TOKEN_INVALID" | "METHOD_NOT_ALLOWED" | "NAME_INVALID" | "NOTIFICATION_CHANNELS_INVALID" | "NOT_AUTHENTICATED" | "NOT_FOUND" | "OAUTH_ACCOUNT_LINKED_ELSEWHERE" | "OAUTH_ACCOUNT_NOT_LINKED" | "OAUTH_CODE_EXCHANGE_FAILED" | "OAUTH_PROVIDER_DISABLED" | "OAUTH_PROVIDER_NOT_CONFIGURED" | "OAUTH_PROVIDER_UNREACHABLE" | "OAUTH_PROVIDER_UNSUPPORTED" | "OAUTH_STATE_INVALID" | "OWNER_ALREADY_EXISTS" | "PANEL_SYNC_RUNNING" | "PASSKEYS_DISABLED" | "PASSKEYS_NOT_CONFIGURED" | "PASSKEY_CHALLENGE_EXPIRED" | "PASSKEY_INVALID" | "PASSKEY_NOT_FOUND" | "PASSKEY_NOT_RECOGNIZED" | "PASSKEY_REGISTRATION_FAILED" | "PASSWORD_LOGIN_DISABLED" | "PAYLOAD_TOO_LARGE" | "PAYMENT_GATEWAY_ERROR" | "PAYMENT_ORDER_NOT_CHECKABLE" | "PAYMENT_ORDER_NOT_FOUND" | "PAYMENT_ORDER_NOT_FULFILLABLE" | "PAYMENTS_DISABLED" | "PERMISSION_DENIED" | "PERMISSION_NOT_GRANTABLE" | "PLAN_DISCOUNT_WINDOW_INVALID" | "PLAN_DURATION_DUPLICATE" | "PLAN_DURATION_NOT_FOUND" | "PLAN_IN_USE" | "PLAN_LIMIT_REQUIRED" | "PLAN_NAME_TAKEN" | "PLAN_NOT_AVAILABLE" | "PLAN_NOT_FOUND" | "PLAN_NO_DURATIONS" | "PLAN_NO_SQUADS" | "PLAN_PUBLIC_CODE_TAKEN" | "PLAN_REORDER_INCOMPLETE" | "PLAN_SQUADS_MISSING" | "PLAN_TRIAL_BADGE" | "PLAN_TRIAL_EXISTING_ACCESS" | "PLAN_TRIAL_SINGLE_DURATION" | "PLAN_USED_BY_PROMOCODE" | "POINTS_BELOW_ZERO" | "POINTS_LIMIT_EXCEEDED" | "PRICE_CHANGED" | "RECURRING_CONSENT_REQUIRED" | "RECURRING_PAYMENT_IN_PROGRESS" | "RECURRING_TERMS_CHANGED" | "RECURRING_NOT_AVAILABLE" | "RECURRING_RETRY_NOT_ALLOWED" | "RECURRING_PAYMENT_STATE_CHANGED" | "PRICING_PREVIEW_AMBIGUOUS" | "PROMOCODE_ALREADY_ACTIVATED" | "PROMOCODE_CODE_TAKEN" | "PROMOCODE_DISCOUNT_NOT_BETTER" | "PROMOCODE_EXISTING_USERS_ONLY" | "PROMOCODE_EXPIRED" | "PROMOCODE_LIMIT_REACHED" | "PROMOCODE_NEW_USERS_ONLY" | "PROMOCODE_NOT_AVAILABLE" | "PROMOCODE_NOT_FOUND" | "PROMOCODE_ONE_PURCHASE_ONLY" | "PROMOCODE_PLAN_NOT_ALLOWED" | "PROMOCODE_PLANS_NOT_APPLICABLE" | "PROMOCODE_REWARD_ADDON_REQUIRED" | "PROMOCODE_REWARD_ADDON_TYPE_MISMATCH" | "PROMOCODE_REWARD_INVALID" | "PROMOCODE_REWARD_PLAN_REQUIRED" | "PROMOTE_LOGIN_REQUIRED" | "PROMOTE_TARGET_CHANGED" | "PROXY_DASHBOARD_FORBIDDEN" | "PURCHASE_DISCOUNT_USED" | "PURCHASE_IN_PROGRESS" | "PURCHASE_SUPERSEDED" | "PUSH_CONTACT_REQUIRED" | "PUSH_ENDPOINT_NOT_ALLOWED" | "PUSH_NOT_CONFIGURED" | "PUSH_NO_SUBSCRIPTIONS" | "PUSH_SUBSCRIPTION_NOT_FOUND" | "RATE_LIMITED" | "REFERRAL_RESET_DISABLED" | "REFERRAL_REWARD_ALREADY_GRANTED" | "REFERRAL_REWARD_NEGATIVE" | "REFERRAL_REWARD_PERCENT_TOO_HIGH" | "REFERRAL_REWARD_TOO_HIGH" | "REFERRAL_REWARD_TOO_LOW" | "REFERRER_ALREADY_SET" | "REFRESH_TOKEN_INVALID" | "REFRESH_TOKEN_MISSING" | "REGISTRATION_CLOSED" | "REGISTRATION_INVITE_ONLY" | "REMNAWAVE_REQUEST_REJECTED" | "REMNAWAVE_UNAVAILABLE" | "RENEW_PLAN_MISMATCH" | "REQUEST_INVALID" | "SESSION_AUDIENCE_MISMATCH" | "SESSION_NOT_FOUND" | "SHOP_SUBSCRIPTION_LIMIT_INVALID" | "STAFF_TELEGRAM_BIND_REFUSED" | "SUBSCRIPTION_DELETED" | "SUBSCRIPTION_DISABLED" | "SUBSCRIPTION_EXPIRE_AT_IN_PAST" | "SUBSCRIPTION_LIMIT_REACHED" | "SUBSCRIPTION_MISSING_IN_PANEL" | "SUBSCRIPTION_NOT_FOUND" | "SUBSCRIPTION_ROLLBACK_BLOCKED" | "SUBSCRIPTION_STATUS_TRANSITION_INVALID" | "SUBSCRIPTION_UNLIMITED" | "SVG_UNSAFE" | "TARGET_SUBSCRIPTION_FORBIDDEN" | "TARGET_SUBSCRIPTION_NOT_ACTIVE" | "TARGET_SUBSCRIPTION_NOT_OWNED" | "TARGET_SUBSCRIPTION_REQUIRED" | "TELEGRAM_ID_BLACKLISTED" | "TELEGRAM_ID_TAKEN" | "TEST_PAYMENT_NOT_FOUND" | "TOKEN_INVALID" | "TRANSACTION_NOT_REFUNDABLE" | "TRANSACTION_REFUND_DECLINED" | "TRANSLATION_EXPORT_VERSION_UNSUPPORTED" | "TRANSLATION_HAS_NEWLINES" | "TRANSLATION_HTML_INVALID" | "TRANSLATION_NOT_FOUND" | "TRANSLATION_TOO_LONG" | "TRANSLATION_VARIABLE_NOT_ALLOWED" | "TRANSLATION_VARIABLE_UNKNOWN" | "TRIAL_NOT_AVAILABLE" | "TRIAL_CHANNEL_REQUIRED" | "TRIAL_NOT_RENEWABLE" | "UNSUBSCRIBE_TOKEN_INVALID" | "URL_HOST_NOT_PUBLIC" | "URL_HOST_UNRESOLVABLE" | "URL_NOT_HTTPS" | "USER_ACCOUNT_REQUIRED" | "USER_ALREADY_ATTRIBUTED" | "USER_ALREADY_PRIVILEGED" | "USER_BLOCKED" | "USER_NOT_DELETABLE" | "USER_NOT_FOUND" | "USER_NO_TELEGRAM" | "USER_TARGET_BLOCKED" | "USER_TARGET_BOT_BLOCKED" | "WEBHOOK_MALFORMED" | "WEBHOOK_NOT_CONFIGURED" | "WEBHOOK_SIGNATURE_INVALID" | "WEBHOOK_SOURCE_UNTRUSTED" | "WEBHOOK_STALE";
+        ErrorCode: "ACCESS_RESTRICTED" | "ADDON_NAME_TAKEN" | "ADDON_NOT_FOUND" | "ADDON_USED_BY_PROMOCODE" | "ADMIN_NOT_FOUND" | "ADMIN_NOT_MANAGEABLE" | "ADMIN_REQUIRED" | "AD_LINK_CHANNEL_UNAVAILABLE" | "AD_LINK_CODE_TAKEN" | "AD_LINK_HAS_ATTRIBUTIONS" | "AD_LINK_NOT_FOUND" | "AD_LINK_NO_CHANNEL" | "ALLOWED_LIST_EMPTY" | "ANALYTICS_PERIOD_INVALID" | "ANCHOR_CURRENCY_INVALID" | "ANCHOR_CURRENCY_UNCHANGED" | "ANCHOR_PRICE_NOT_OVERRIDABLE" | "ANCHOR_RATE_FIXED" | "API_TOKEN_NOT_FOUND" | "APPEARANCE_IMAGE_NOT_SET" | "BACKUP_ALREADY_RUNNING" | "BACKUP_FILE_MISSING" | "BACKUP_NOT_READY" | "BACKUP_RESTORE_IN_PROGRESS" | "BACKUP_RESTORE_NOT_FOUND" | "BACKUP_RUN_NOT_CANCELABLE" | "BACKUP_RUN_NOT_FOUND" | "BACKUP_S3_CONFIGURATION_INCOMPLETE" | "BACKUP_S3_CONTENT_REQUIRED" | "BACKUP_S3_DISABLED" | "BACKUP_S3_KEYS_REQUIRED" | "BACKUP_S3_LIST_FAILED" | "BACKUP_S3_OBJECT_INVALID" | "BROADCAST_NOT_FOUND" | "BROADCAST_INVALID_STATUS" | "BROADCAST_HTML_INVALID" | "BROADCAST_TEXT_TOO_LONG" | "BROADCAST_VARIABLE_UNKNOWN" | "BROADCAST_PROMOCODE_REQUIRED" | "BROADCAST_PROMOCODE_UNUSABLE" | "BROADCAST_BUTTONS_INVALID" | "BROADCAST_DEFAULT_LOCALE_MISSING" | "BROADCAST_TEXT_EMPTY" | "BROADCAST_CHANNEL_PERSONAL_VARIABLES" | "BROADCAST_CHANNEL_NOT_CONFIGURED" | "BROADCAST_AUDIENCE_INVALID" | "BROADCAST_MEDIA_INVALID" | "BROADCAST_SCHEDULE_IN_PAST" | "BROADCAST_BOT_NOT_CONFIGURED" | "BROADCAST_TEST_NO_TELEGRAM" | "BROADCAST_TEST_FAILED" | "BROADCAST_RECALL_EXPIRED" | "BROADCAST_RECALL_IN_PROGRESS" | "BROADCAST_TITLE_TOO_LONG" | "BROADCAST_DELIVERY_INVALID" | "BROADCAST_EMAIL_HTML_INVALID" | "BROADCAST_EMAIL_IMAGE_INVALID" | "BROADCAST_EMAIL_SUBJECT_INVALID" | "BROADCAST_UNSUBSCRIBE_URL_MISSING" | "BANNER_NAME_INVALID" | "BANNER_NOT_FOUND" | "BANNER_TOO_LARGE" | "BANNER_UNSUPPORTED_TYPE" | "BANNER_VIDEO_HAS_AUDIO" | "BANNER_VIDEO_UNSUPPORTED" | "BLACKLIST_SOURCE_EXISTS" | "BLACKLIST_SOURCE_NOT_FOUND" | "BLACKLIST_VALUE_INVALID" | "BONUS_DAYS_ABOVE_LIMIT" | "BONUS_DAYS_BELOW_ZERO" | "BONUS_DAYS_INSUFFICIENT" | "BONUS_DAYS_PLAN_NOT_ALLOWED" | "BONUS_DAYS_SUBSCRIPTION_DISABLED" | "BONUS_DAYS_TRIAL_SUBSCRIPTION" | "BONUS_DAYS_TRAFFIC_SPENT" | "BOT_COMMANDS_MISMATCH" | "BOT_NOT_RUNNING" | "BOT_PROXY_URL_INVALID" | "BOT_REQUIREMENTS_INCOMPLETE" | "CABINET_EMAIL_DISABLED" | "CABINET_TELEGRAM_DISABLED" | "CANNOT_DELETE_SELF" | "CAPTCHA_FAILED" | "CAPTCHA_NOT_CONFIGURED" | "CHANGE_SAME_PLAN" | "CHANNEL_NOT_ACCESSIBLE" | "CONNECT_GUIDE_ALREADY_LINKED" | "CONNECT_GUIDE_NAME_TAKEN" | "CONNECT_GUIDE_PANEL_CONFIG_MISSING" | "CONNECT_GUIDE_PRIMARY_LOCKED" | "COOLDOWN_ACTIVE" | "CSRF_FAILED" | "CURRENCY_RATE_MISSING" | "CURRENT_PASSWORD_INCORRECT" | "DEVICE_NAME_TOO_LONG" | "DEVICE_NOT_FOUND" | "DEVICE_RESET_DISABLED" | "DIALOG_ACTION_NOT_IN_WINDOW" | "DIALOG_ACTION_UNKNOWN" | "DIALOG_BUTTON_LABEL_EMPTY" | "DIALOG_BUTTON_LIMIT_REACHED" | "DIALOG_BUTTON_POSITION_TAKEN" | "DIALOG_BUTTON_URL_MISSING" | "DIALOG_CUSTOM_WINDOW_ACTION" | "DIALOG_EXPORT_VERSION_UNSUPPORTED" | "DIALOG_REQUIRED_BUTTON_CONDITION_LOCKED" | "DIALOG_REQUIRED_BUTTON_MISSING" | "DIALOG_ROW_BUTTON_LIMIT_REACHED" | "DIALOG_SYSTEM_BUTTON_NOT_HIDEABLE" | "DIALOG_TARGET_WINDOW_UNKNOWN" | "DIALOG_TEXT_EMPTY" | "DIALOG_TEXT_HTML_INVALID" | "DIALOG_TEXT_KEY_HAS_ATTRIBUTE" | "DIALOG_TEXT_KEY_NOT_EDITABLE" | "DIALOG_TEXT_TOO_LONG" | "DIALOG_TEXT_VARIABLE_NOT_ALLOWED" | "DIALOG_URL_EMPTY" | "DIALOG_URL_HAS_SPACES" | "DIALOG_URL_SCHEME_INVALID" | "DIALOG_URL_VARIABLE_UNKNOWN" | "DIALOG_VISIBILITY_UNKNOWN" | "DIALOG_WINDOW_EXISTS" | "DIALOG_WINDOW_LIMIT_REACHED" | "DIALOG_WINDOW_NOT_DELETABLE" | "DIALOG_WINDOW_NOT_DISABLEABLE" | "DIALOG_WINDOW_NOT_FOUND" | "DIALOG_WINDOW_NOT_RENAMABLE" | "DIALOG_WINDOW_NOT_RESETTABLE" | "DISCOUNT_PERCENT_INVALID" | "DURATION_NOT_POSITIVE" | "EMOJI_MEDIA_NOT_FOUND" | "EMOJI_PACK_BOT_TOKEN_MISSING" | "EMAIL_CODE_EXPIRED" | "DEEPLINK_EXPIRED" | "DEEPLINK_OTHER_BROWSER" | "DEEPLINK_DECLINED" | "EMAIL_CODE_INVALID" | "EMAIL_NOT_CONFIGURED" | "EMAIL_SIGN_IN_ENABLED" | "EMAIL_DOMAIN_NOT_ALLOWED" | "EMAIL_SEND_FAILED" | "EMAIL_TAKEN" | "EMOJI_PACK_FETCH_FAILED" | "EMOJI_PACK_NAME_INVALID" | "EMOJI_PACK_NOT_FOUND" | "EVENT_LOG_ENTRY_NOT_FOUND" | "FLUENT_SYNTAX_INVALID" | "FREE_DURATION_NOT_RENEWABLE" | "GATEWAY_CABINET_UNSUPPORTED" | "GATEWAY_CURRENCY_INVALID" | "GATEWAY_CURRENCY_UNSUPPORTED" | "GATEWAY_EMAIL_REQUIRED" | "GATEWAY_FIELD_NOT_BOOLEAN" | "GATEWAY_FIELD_NOT_NUMBER" | "GATEWAY_FIELD_OUT_OF_RANGE" | "GATEWAY_NOTICE_AFTER_CHARGE" | "GATEWAY_FIELD_UNKNOWN" | "GATEWAY_MIN_AMOUNT_INVALID" | "GATEWAY_FIELD_INVALID_CHOICE" | "GATEWAY_RECOMMENDED_METHOD_INVALID" | "GATEWAY_NOT_AVAILABLE" | "GATEWAY_NOT_CONFIGURED" | "GATEWAY_NOT_IMPLEMENTED" | "GATEWAY_NOT_SUPPORTED" | "GATEWAY_NOT_TESTABLE" | "GATEWAY_TEST_NO_TELEGRAM" | "GATEWAY_REORDER_INCOMPLETE" | "GATEWAY_SETTINGS_INCOMPLETE" | "GATEWAY_SHOP_DUPLICATE" | "GATEWAY_REQUIRED" | "GRACE_SETTINGS_INVALID" | "EXPIRY_DISABLE_SETTINGS_INVALID" | "HTTP_ERROR" | "IDENTITY_BLACKLISTED" | "IMAGE_CONTENT_MISMATCH" | "IMAGE_NOT_SQUARE" | "IMAGE_SIZE_OUT_OF_RANGE" | "IMAGE_TOO_LARGE" | "IMAGE_UNREADABLE" | "IMAGE_UNSUPPORTED_TYPE" | "INTERNAL_ERROR" | "INVALID_CREDENTIALS" | "INVALID_INIT_DATA" | "IP_ALLOWLIST_LOCKOUT" | "IP_NOT_ALLOWED" | "LAST_SIGN_IN_METHOD" | "LEGAL_TEXT_REQUIRED" | "LEGAL_TEXT_TOO_LONG" | "LEGAL_REACCEPTANCE_NOT_ALLOWED" | "LINK_RESET_DISABLED" | "LOCALE_ALREADY_ACTIVE" | "LOCALE_DEFAULT_NOT_REMOVABLE" | "LOCALE_NOT_ENABLED" | "LOGIN_TAKEN" | "LOYALTY_TIERS_INVALID" | "LOYALTY_TIERS_REQUIRED" | "MARKUP_PERCENT_INVALID" | "MARKUP_METHOD_DUPLICATE" | "MERGE_ACCOUNT_BLOCKED" | "MERGE_ACCOUNT_PRIVILEGED" | "MERGE_BOTH_PRIVILEGED" | "MERGE_CHOICE_MISSING" | "MERGE_IDENTITY_CONFLICT" | "MERGE_PREVIEW_STALE" | "MERGE_SAME_ACCOUNT" | "MERGE_TOKEN_INVALID" | "METHOD_NOT_ALLOWED" | "NAME_INVALID" | "NOTIFICATION_CHANNELS_INVALID" | "NOT_AUTHENTICATED" | "NOT_FOUND" | "OAUTH_ACCOUNT_LINKED_ELSEWHERE" | "OAUTH_ACCOUNT_NOT_LINKED" | "OAUTH_CODE_EXCHANGE_FAILED" | "OAUTH_PROVIDER_DISABLED" | "OAUTH_PROVIDER_NOT_CONFIGURED" | "OAUTH_PROVIDER_UNREACHABLE" | "OAUTH_PROVIDER_UNSUPPORTED" | "OAUTH_STATE_INVALID" | "OWNER_ALREADY_EXISTS" | "PANEL_SYNC_RUNNING" | "PANEL_USER_ALREADY_LINKED" | "PANEL_USER_NOT_FOUND" | "PANEL_USER_TOO_RECENT" | "PASSKEYS_DISABLED" | "PASSKEYS_NOT_CONFIGURED" | "PASSKEY_CHALLENGE_EXPIRED" | "PASSKEY_INVALID" | "PASSKEY_NOT_FOUND" | "PASSKEY_NOT_RECOGNIZED" | "PASSKEY_REGISTRATION_FAILED" | "PASSWORD_LOGIN_DISABLED" | "PAYLOAD_TOO_LARGE" | "PAYMENT_GATEWAY_ERROR" | "PAYMENT_ORDER_NOT_CHECKABLE" | "PAYMENT_ORDER_NOT_FOUND" | "PAYMENT_ORDER_NOT_FULFILLABLE" | "PAYMENTS_DISABLED" | "PERMISSION_DENIED" | "PERMISSION_NOT_GRANTABLE" | "PLAN_DISCOUNT_WINDOW_INVALID" | "PLAN_DURATION_DUPLICATE" | "PLAN_DURATION_NOT_FOUND" | "PLAN_IN_USE" | "PLAN_LIMIT_REQUIRED" | "PLAN_NAME_TAKEN" | "PLAN_NOT_AVAILABLE" | "PLAN_NOT_FOUND" | "PLAN_NO_DURATIONS" | "PLAN_NO_SQUADS" | "PLAN_PUBLIC_CODE_TAKEN" | "PLAN_REORDER_INCOMPLETE" | "PLAN_SQUADS_MISSING" | "PLAN_TRIAL_BADGE" | "PLAN_TRIAL_EXISTING_ACCESS" | "PLAN_TRIAL_SINGLE_DURATION" | "PLAN_USED_BY_PROMOCODE" | "POINTS_BELOW_ZERO" | "POINTS_LIMIT_EXCEEDED" | "PRICE_CHANGED" | "RECURRING_CONSENT_REQUIRED" | "RECURRING_PAYMENT_IN_PROGRESS" | "RECURRING_TERMS_CHANGED" | "RECURRING_NOT_AVAILABLE" | "RECURRING_RETRY_NOT_ALLOWED" | "RECURRING_PAYMENT_STATE_CHANGED" | "PRICING_PREVIEW_AMBIGUOUS" | "PROMOCODE_ALREADY_ACTIVATED" | "PROMOCODE_CODE_TAKEN" | "PROMOCODE_DISCOUNT_NOT_BETTER" | "PROMOCODE_EXISTING_USERS_ONLY" | "PROMOCODE_EXPIRED" | "PROMOCODE_LIMIT_REACHED" | "PROMOCODE_NEW_USERS_ONLY" | "PROMOCODE_NOT_AVAILABLE" | "PROMOCODE_NOT_FOUND" | "PROMOCODE_PLAN_NOT_ALLOWED" | "PROMOCODE_PLANS_NOT_APPLICABLE" | "PROMOCODE_REWARD_ADDON_REQUIRED" | "PROMOCODE_REWARD_ADDON_TYPE_MISMATCH" | "PROMOCODE_REWARD_INVALID" | "PROMOCODE_REWARD_PLAN_REQUIRED" | "PROMOTE_LOGIN_REQUIRED" | "PROMOTE_TARGET_CHANGED" | "PROXY_DASHBOARD_FORBIDDEN" | "PURCHASE_DISCOUNT_USED" | "PURCHASE_IN_PROGRESS" | "PURCHASE_SUPERSEDED" | "PUSH_CONTACT_REQUIRED" | "PUSH_ENDPOINT_NOT_ALLOWED" | "PUSH_NOT_CONFIGURED" | "PUSH_NO_SUBSCRIPTIONS" | "PUSH_SUBSCRIPTION_NOT_FOUND" | "RATE_LIMITED" | "REFERRAL_CYCLE" | "REFERRAL_NOT_FOUND" | "REFERRAL_RESET_DISABLED" | "REFERRAL_REWARD_ALREADY_GRANTED" | "REFERRAL_REWARD_NEGATIVE" | "REFERRAL_REWARD_PERCENT_TOO_HIGH" | "REFERRAL_REWARD_TOO_HIGH" | "REFERRAL_REWARD_TOO_LOW" | "REFERRER_ALREADY_SET" | "REFRESH_TOKEN_INVALID" | "REFRESH_TOKEN_MISSING" | "REGISTRATION_CLOSED" | "REGISTRATION_INVITE_ONLY" | "REMNAWAVE_REQUEST_REJECTED" | "REMNAWAVE_UNAVAILABLE" | "RENEW_PLAN_MISMATCH" | "REQUEST_INVALID" | "REVIEW_ACCOUNT_RESTRICTED" | "SESSION_AUDIENCE_MISMATCH" | "SESSION_NOT_FOUND" | "SHOP_SUBSCRIPTION_LIMIT_INVALID" | "STAFF_TELEGRAM_BIND_REFUSED" | "SUBSCRIPTION_DELETED" | "SUBSCRIPTION_DISABLED" | "SUBSCRIPTION_EXPIRE_AT_IN_PAST" | "SUBSCRIPTION_LIMIT_REACHED" | "SUBSCRIPTION_MISSING_IN_PANEL" | "SUBSCRIPTION_NOT_FOUND" | "SUBSCRIPTION_ROLLBACK_BLOCKED" | "SUBSCRIPTION_STATUS_TRANSITION_INVALID" | "SUBSCRIPTION_UNLIMITED" | "SVG_UNSAFE" | "TARGET_SUBSCRIPTION_FORBIDDEN" | "TARGET_SUBSCRIPTION_NOT_ACTIVE" | "TARGET_SUBSCRIPTION_NOT_OWNED" | "TARGET_SUBSCRIPTION_REQUIRED" | "TELEGRAM_ID_BLACKLISTED" | "TELEGRAM_ID_TAKEN" | "TEST_PAYMENT_NOT_FOUND" | "TOKEN_INVALID" | "TRANSACTION_NOT_REFUNDABLE" | "TRANSACTION_REFUND_DECLINED" | "TRANSLATION_EXPORT_VERSION_UNSUPPORTED" | "TRANSLATION_HAS_NEWLINES" | "TRANSLATION_HTML_INVALID" | "TRANSLATION_NOT_FOUND" | "TRANSLATION_TOO_LONG" | "TRANSLATION_VARIABLE_NOT_ALLOWED" | "TRANSLATION_VARIABLE_UNKNOWN" | "TRIAL_NOT_AVAILABLE" | "TRIAL_CHANNEL_REQUIRED" | "TRIAL_NOT_RENEWABLE" | "UNSUBSCRIBE_TOKEN_INVALID" | "URL_HOST_NOT_PUBLIC" | "URL_HOST_UNRESOLVABLE" | "URL_NOT_HTTPS" | "USER_ACCOUNT_REQUIRED" | "USER_ALREADY_ATTRIBUTED" | "USER_ALREADY_PRIVILEGED" | "USER_BLOCKED" | "USER_NOT_DELETABLE" | "USER_NOT_FOUND" | "USER_NO_TELEGRAM" | "USER_TARGET_BLOCKED" | "USER_TARGET_BOT_BLOCKED" | "WEBHOOK_MALFORMED" | "WEBHOOK_NOT_CONFIGURED" | "WEBHOOK_SIGNATURE_INVALID" | "WEBHOOK_SOURCE_UNTRUSTED" | "WEBHOOK_STALE";
         /** ErrorResponse */
         ErrorResponse: {
             /** Available At */
@@ -2579,7 +2720,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "text" | "secret" | "number" | "boolean" | "url" | "choice";
+            kind: "text" | "secret" | "number" | "boolean" | "url" | "choice" | "ordered_choices" | "amount";
             /** Options */
             options: string[];
             /** Required */
@@ -2596,10 +2737,35 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** GatewayMarkupListResponse */
+        GatewayMarkupListResponse: {
+            /** Items */
+            items: components["schemas"]["GatewayMarkupResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** GatewayMarkupRequest */
+        GatewayMarkupRequest: {
+            method?: components["schemas"]["PaymentMethodKind"] | null;
+            /** Percent */
+            percent: number | string;
+        };
+        /** GatewayMarkupResponse */
+        GatewayMarkupResponse: {
+            gateway_type: components["schemas"]["PaymentGatewayType"];
+            method: components["schemas"]["PaymentMethodKind"] | null;
+            /** Percent */
+            percent: string;
+        };
         /** GatewayResponse */
         GatewayResponse: {
             /** Cabinet Enabled */
             cabinet_enabled: boolean;
+            currency: components["schemas"]["Currency"];
+            /** Defaults */
+            defaults: {
+                [key: string]: string;
+            };
             /** Flags */
             flags: {
                 [key: string]: boolean;
@@ -2608,8 +2774,11 @@ export interface components {
             is_active: boolean;
             /** Is Configured */
             is_configured: boolean;
+            /** Is Recommended */
+            is_recommended: boolean;
             /** Order Index */
             order_index: number;
+            recommended_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Splits Channels */
             splits_channels: boolean;
             /** Telegram Enabled */
@@ -2928,6 +3097,8 @@ export interface components {
             bot_url: string;
             /** Expires In */
             expires_in: number;
+            /** Token */
+            token: string;
         };
         /** LinkEmailCodeRequest */
         LinkEmailCodeRequest: {
@@ -2955,6 +3126,16 @@ export interface components {
             /** State */
             state: string;
         };
+        /** LinkPanelUserRequest */
+        LinkPanelUserRequest: {
+            /** Remnawave User Id */
+            remnawave_user_id: number;
+            /**
+             * Respect Subscription Limit
+             * @default true
+             */
+            respect_subscription_limit?: boolean;
+        };
         /** LinkResultResponse */
         LinkResultResponse: {
             /** Expires In */
@@ -2967,6 +3148,23 @@ export interface components {
              * @enum {string}
              */
             status: "linked" | "already_linked" | "merge_required";
+        };
+        /** LinkTelegramCheckRequest */
+        LinkTelegramCheckRequest: {
+            /** Token */
+            token: string;
+        };
+        /** LinkTelegramCheckResponse */
+        LinkTelegramCheckResponse: {
+            result: components["schemas"]["LinkResultResponse"] | null;
+        };
+        /** LinkTelegramDeeplinkRequest */
+        LinkTelegramDeeplinkRequest: {
+            /**
+             * Confirm In Bot
+             * @default false
+             */
+            confirm_in_bot?: boolean;
         };
         /** LinkTelegramSignInRequest */
         LinkTelegramSignInRequest: {
@@ -2993,6 +3191,8 @@ export interface components {
         };
         /** LoyaltySettingsRequest */
         LoyaltySettingsRequest: {
+            /** Counted Since */
+            counted_since?: string | null;
             /** Enabled */
             enabled: boolean;
             /** Tiers */
@@ -3002,6 +3202,8 @@ export interface components {
         };
         /** LoyaltySettingsResponse */
         LoyaltySettingsResponse: {
+            /** Counted Since */
+            counted_since: string | null;
             /** Currency */
             currency: string | null;
             /** Enabled */
@@ -3208,10 +3410,10 @@ export interface components {
             is_connected: boolean;
             /** Is Disabled */
             is_disabled: boolean;
-            /** Last Status Change */
-            last_status_change: string | null;
             /** Name */
             name: string;
+            /** Offline Since */
+            offline_since: string | null;
             /** Traffic Used Bytes */
             traffic_used_bytes: number | null;
             /** Users Online */
@@ -3549,6 +3751,7 @@ export interface components {
             gateway_type: components["schemas"]["PaymentGatewayType"] | null;
             /** Id */
             id: number;
+            payment_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Discount Percent */
             plan_discount_percent: number;
             /** Plan Icon Emoji Fallback */
@@ -3564,6 +3767,43 @@ export interface components {
             /** Target Subscription Id */
             target_subscription_id: number | null;
         };
+        /** PanelCandidateResponse */
+        PanelCandidateResponse: {
+            /** Device Limit */
+            device_limit: number;
+            /** Email */
+            email: string | null;
+            /**
+             * Expire At
+             * Format: date-time
+             */
+            expire_at: string;
+            /** Linked Subscription Id */
+            linked_subscription_id: number | null;
+            /** Linked User Id */
+            linked_user_id: number | null;
+            /** Matched By */
+            matched_by: components["schemas"]["PanelMatch"][];
+            /** Plan Name */
+            plan_name: string;
+            /** Remnawave User Id */
+            remnawave_user_id: number;
+            state: components["schemas"]["PanelCandidateState"];
+            status: components["schemas"]["SubscriptionStatus"];
+            /** Tag */
+            tag: string | null;
+            /** Telegram Id */
+            telegram_id: number | null;
+            /** Traffic Limit */
+            traffic_limit: number;
+            /** Username */
+            username: string;
+        };
+        /**
+         * PanelCandidateState
+         * @enum {string}
+         */
+        PanelCandidateState: "FREE" | "RECENT" | "LINKED_ELSEWHERE" | "LINKED_HERE";
         /** PanelConfigListResponse */
         PanelConfigListResponse: {
             /** Items */
@@ -3592,6 +3832,11 @@ export interface components {
             /** Shop */
             shop: string;
         };
+        /**
+         * PanelMatch
+         * @enum {string}
+         */
+        PanelMatch: "TELEGRAM_ID" | "EMAIL" | "MANUAL";
         /** PanelSquadListResponse */
         PanelSquadListResponse: {
             /** Items */
@@ -3734,6 +3979,11 @@ export interface components {
          * @enum {string}
          */
         PaymentGatewayType: "TELEGRAM_STARS" | "YOOKASSA" | "YOOMONEY" | "VALUTIX" | "CRYPTOMUS" | "HELEKET" | "CRYPTOPAY" | "FREEKASSA" | "MULENPAY" | "PAYMASTER" | "PLATEGA" | "ROBOKASSA" | "URLPAY" | "WATA" | "ROLLYPAY" | "ANTILOPAY" | "PAYPALYCH" | "RIOPAY" | "AURAPAY" | "SEVERPAY" | "LAVA" | "CLOUDPAYMENTS" | "PAYPEAR" | "CISPAY" | "PAY_2328" | "RECRYPTO";
+        /**
+         * PaymentMethodKind
+         * @enum {string}
+         */
+        PaymentMethodKind: "SBP" | "BANK_CARD" | "SBERPAY" | "TPAY" | "ALFA_PAY" | "YOO_MONEY";
         /** PaymentMethodListResponse */
         PaymentMethodListResponse: {
             /** Items */
@@ -3747,6 +3997,12 @@ export interface components {
             asks_email: boolean;
             currency: components["schemas"]["Currency"];
             gateway_type: components["schemas"]["PaymentGatewayType"];
+            /**
+             * Is Recommended
+             * @default false
+             */
+            is_recommended: boolean;
+            method: components["schemas"]["PaymentMethodKind"] | null;
             /** Name */
             name: string;
             /**
@@ -3820,7 +4076,7 @@ export interface components {
          * Permission
          * @enum {string}
          */
-        Permission: "PUBLIC" | "ANALYTICS_VIEW" | "ANALYTICS_FUNNEL_VIEW" | "ANALYTICS_COHORTS_VIEW" | "ANALYTICS_LTV_VIEW" | "ANALYTICS_LTV_BREAKDOWN_VIEW" | "ANALYTICS_REVENUE_VIEW" | "ANALYTICS_TRIAL_VIEW" | "ANALYTICS_RETENTION_VIEW" | "ANALYTICS_EXPIRING_VIEW" | "ANALYTICS_SOURCES_VIEW" | "ANALYTICS_PROMOCODES_VIEW" | "REMNAWAVE_NODES_VIEW" | "REMNAWAVE_CLIENT_APPS_VIEW" | "OVERVIEW_RECAP_VIEW" | "BOT_SETTINGS_VIEW" | "BOT_STATUS_VIEW" | "BOT_LOGS_VIEW" | "BOT_COMMANDS_VIEW" | "BOT_SETTINGS_MANAGE" | "BOT_COMMANDS_MANAGE" | "BOT_REQUIREMENTS_VIEW" | "BOT_REQUIREMENTS_MANAGE" | "BOT_RESTART" | "BOT_PROXY_SET" | "BOT_PROXY_REMOVE" | "SHOP_SETTINGS_VIEW" | "SHOP_SETTINGS_MANAGE" | "GRACE_SETTINGS_VIEW" | "GRACE_SETTINGS_MANAGE" | "ACCESS_SETTINGS_VIEW" | "ACCESS_SETTINGS_MANAGE" | "PAYMENT_WAITLIST_VIEW" | "OAUTH_SETTINGS_VIEW" | "OAUTH_SETTINGS_MANAGE" | "EMAIL_SETTINGS_VIEW" | "EMAIL_SETTINGS_MANAGE" | "EMAIL_SETTINGS_TEST" | "EMAIL_SETTINGS_BULK_RESET" | "EMAIL_SETTINGS_RESET" | "CABINET_AUTH_SETTINGS_VIEW" | "CABINET_AUTH_SETTINGS_MANAGE" | "CONNECT_GUIDE_VIEW" | "CONNECT_GUIDE_MANAGE" | "CONNECT_GUIDE_RESET" | "CONNECT_GUIDE_DETAIL_VIEW" | "CONNECT_GUIDE_PUSH" | "CONNECT_GUIDE_SETTINGS_MANAGE" | "CONNECT_GUIDE_CREATE" | "CONNECT_GUIDE_LINK" | "CONNECT_GUIDE_DELETE" | "CONNECT_GUIDE_PANEL_CONFIGS_VIEW" | "BANNERS_IMAGE_VIEW" | "BANNERS_UPLOAD" | "BANNERS_DELETE" | "BANNERS_RESTORE_DEFAULT" | "LEGAL_DOCUMENTS_VIEW" | "LEGAL_DOCUMENTS_UPDATE" | "LEGAL_TEXT_SET" | "LEGAL_TEXT_REMOVE" | "LEGAL_ACCEPTANCES_VIEW" | "EMOJI_PACKS_VIEW" | "EMOJI_PACKS_IMPORT" | "EMOJI_PACKS_DELETE" | "LOCALES_VIEW" | "LOCALES_ADD" | "LOCALES_REMOVE" | "LOCALES_DEFAULT_SET" | "TRANSLATIONS_VIEW" | "TRANSLATIONS_UPDATE" | "TRANSLATIONS_RESET" | "TRANSLATIONS_RESET_ALL" | "TRANSLATIONS_EXPORT" | "TRANSLATIONS_IMPORT" | "DIALOGS_WINDOWS_VIEW" | "DIALOGS_CATALOG_VIEW" | "DIALOGS_WINDOWS_UPDATE" | "DIALOGS_WINDOWS_BUTTONS_UPDATE" | "DIALOGS_WINDOWS_CREATE" | "DIALOGS_WINDOWS_DELETE" | "DIALOGS_WINDOWS_RESET" | "DIALOGS_WINDOWS_RESET_ALL" | "DIALOGS_TEXT_UPDATE" | "DIALOGS_EXPORT" | "DIALOGS_IMPORT" | "OWN_ACCOUNT_MANAGE" | "ADMINS_MANAGE" | "API_TOKENS_MANAGE" | "EVENT_LOG_VIEW" | "EVENT_LOG_DETAIL_VIEW" | "NOTIFICATIONS_VIEW" | "NOTIFICATION_SETTINGS_VIEW" | "NOTIFICATION_SETTINGS_MANAGE" | "NOTIFICATION_VAPID_KEYS_GENERATE" | "USERS_VIEW" | "USERS_DETAIL_VIEW" | "USERS_REGISTRATION_VIEW" | "USERS_STATS_VIEW" | "USERS_DELETE" | "USERS_DISCOUNT_MANAGE" | "USERS_MARKUP_MANAGE" | "STAFF_SELF_MANAGE" | "USERS_LOYALTY_VIEW" | "USERS_LOYALTY_MANAGE" | "USER_SESSIONS_VIEW" | "USER_SESSIONS_REVOKE" | "APPEARANCE_SETTINGS_MANAGE" | "APPEARANCE_SETTINGS_RESET" | "APPEARANCE_LOGO_UPLOAD" | "APPEARANCE_LOGO_DELETE" | "APPEARANCE_FAVICON_UPLOAD" | "APPEARANCE_FAVICON_DELETE" | "APPEARANCE_APP_ICON_UPLOAD" | "APPEARANCE_APP_ICON_DELETE" | "GATEWAYS_VIEW" | "GATEWAYS_UPDATE" | "GATEWAYS_ACTIVE_SET" | "GATEWAYS_CHANNELS_UPDATE" | "GATEWAYS_REORDER" | "GATEWAYS_TEST" | "GATEWAYS_TEST_VIEW" | "PLANS_VIEW" | "PLANS_DETAIL_VIEW" | "PLANS_SHARE_VIEW" | "PLANS_CREATE" | "PLANS_UPDATE" | "PLANS_DELETE" | "PLANS_DURATIONS_MANAGE" | "PLANS_PRICE_OVERRIDE_MANAGE" | "PLANS_DURATION_BASE_PRICE_MANAGE" | "PLANS_ACCESS_MANAGE" | "PLANS_SQUADS_MANAGE" | "PLANS_DISCOUNT_MANAGE" | "PLANS_ORDER_MANAGE" | "PRICING_VIEW" | "PRICING_PREVIEW_VIEW" | "PRICING_RATES_MANAGE" | "PRICING_ANCHOR_MANAGE" | "PRICING_BASE_ADJUST_MANAGE" | "PRICING_MATRIX_MANAGE" | "SUBSCRIPTIONS_VIEW" | "SUBSCRIPTIONS_DETAIL_VIEW" | "SUBSCRIPTIONS_STATS_VIEW" | "SUBSCRIPTIONS_UPDATE" | "SUBSCRIPTIONS_SQUADS_MANAGE" | "SUBSCRIPTIONS_DELETE" | "SUBSCRIPTIONS_DELETE_ALL" | "SUBSCRIPTIONS_GRANT" | "SUBSCRIPTIONS_PLAN_CHANGE" | "SUBSCRIPTIONS_STATUS_MANAGE" | "SUBSCRIPTIONS_TRAFFIC_RESET" | "SUBSCRIPTIONS_LINK_REISSUE" | "SUBSCRIPTIONS_DEVICES_VIEW" | "SUBSCRIPTIONS_DEVICES_DELETE" | "SUBSCRIPTIONS_DEVICES_DELETE_ALL" | "SUBSCRIPTIONS_PANEL_DIFF_VIEW" | "SUBSCRIPTIONS_PANEL_SQUADS_VIEW" | "SUBSCRIPTIONS_PULL_FROM_PANEL" | "SUBSCRIPTIONS_PUSH_TO_PANEL" | "SUBSCRIPTIONS_PANEL_SYNC_STATUS_VIEW" | "SUBSCRIPTIONS_PANEL_SYNC_FROM" | "SUBSCRIPTIONS_PANEL_SYNC_TO" | "SUBSCRIPTIONS_PANEL_MISSING_SQUADS_VIEW" | "ADDONS_VIEW" | "ADDONS_DETAIL_VIEW" | "ADDONS_CREATE" | "ADDONS_UPDATE" | "ADDONS_DELETE" | "ADDONS_PRICES_MANAGE" | "ADDONS_PRICE_OVERRIDE_MANAGE" | "PROMOCODES_VIEW" | "PROMOCODES_DETAIL_VIEW" | "PROMOCODES_CREATE" | "PROMOCODES_UPDATE" | "PROMOCODES_DELETE" | "PROMOCODES_GENERATE_CODE" | "PROMOCODES_ACTIVATIONS_VIEW" | "PROMOCODES_SUMMARY_VIEW" | "PROMOCODES_USERS_VIEW" | "BROADCASTS_VIEW" | "BROADCASTS_DETAIL_VIEW" | "BROADCASTS_CREATE" | "BROADCASTS_DUPLICATE" | "BROADCASTS_UPDATE" | "BROADCASTS_DELETE" | "BROADCASTS_SEND" | "BROADCASTS_RECALL" | "BROADCASTS_CANCEL" | "BROADCASTS_RETRY" | "BROADCASTS_TEST_SEND" | "BROADCASTS_RECIPIENTS_VIEW" | "BROADCASTS_MEDIA_SET" | "BROADCASTS_MEDIA_DELETE" | "BROADCASTS_AUDIENCE_PREVIEW" | "BROADCASTS_SUMMARY_VIEW" | "BROADCASTS_EMAIL_IMAGE_ADD" | "BROADCASTS_EMAIL_IMAGE_VIEW" | "BROADCASTS_EMAIL_PREVIEW" | "BROADCASTS_EMAIL_TEST_SEND" | "TRANSACTIONS_VIEW" | "TRANSACTIONS_SUMMARY_VIEW" | "TRANSACTIONS_RECURRING_VIEW" | "TRANSACTIONS_RECURRING_SUMMARY_VIEW" | "TRANSACTIONS_RECURRING_CONSENT_VIEW" | "TRANSACTIONS_RECURRING_CHECK" | "TRANSACTIONS_RECURRING_CLOSE" | "TRANSACTIONS_RECURRING_RETRY" | "TRANSACTIONS_DETAIL_VIEW" | "TRANSACTIONS_GATEWAYS_VIEW" | "TRANSACTIONS_FULFILL" | "TRANSACTIONS_PAYMENT_CHECK" | "TRANSACTIONS_REFUND" | "TRANSACTIONS_REFUND_PREVIEW" | "TRANSACTIONS_UNRATED_VIEW" | "TRANSACTIONS_UNRATED_RATE" | "REFERRALS_VIEW" | "REFERRALS_INVITED_VIEW" | "REFERRALS_REWARDS_VIEW" | "REFERRALS_REVENUE_VIEW" | "REFERRALS_LIST" | "REFERRALS_SUMMARY_VIEW" | "REFERRALS_SETTINGS_VIEW" | "REFERRALS_SETTINGS_MANAGE" | "REFERRALS_SETTINGS_RESET" | "REFERRALS_POINTS_MANAGE" | "REFERRALS_BONUS_DAYS_MANAGE" | "REFERRALS_CODE_RESET" | "LOYALTY_SETTINGS_VIEW" | "LOYALTY_SETTINGS_MANAGE" | "LOYALTY_SETTINGS_RESET" | "BACKUPS_VIEW" | "BACKUPS_SETTINGS_VIEW" | "BACKUPS_SETTINGS_MANAGE" | "BACKUPS_SETTINGS_RESET" | "BACKUPS_RUN_VIEW" | "BACKUPS_RUN_CREATE" | "BACKUPS_RUN_DOWNLOAD" | "BACKUPS_RUN_DELETE" | "BACKUPS_RUN_CANCEL" | "BACKUPS_STATS_VIEW" | "BLACKLIST_VIEW" | "BLACKLIST_SOURCES_VIEW" | "BLACKLIST_SOURCE_DETAIL_VIEW" | "BLACKLIST_ENTRY_ADD" | "BLACKLIST_ENTRY_REMOVE" | "BLACKLIST_SOURCE_ADD" | "BLACKLIST_SOURCE_REMOVE" | "BLACKLIST_SOURCE_UPDATE" | "BLACKLIST_SYNC" | "BLACKLIST_MATCHES_VIEW" | "USERS_BLOCK" | "USERS_EMAIL_UNDELIVERABLE_CLEAR" | "USERS_BOT_MENU_RESET" | "USERS_TRIAL_MANAGE" | "USERS_UNBLOCK" | "USERS_UNBLOCK_BLACKLIST_MATCHES" | "USERS_MERGE_PREVIEW" | "USERS_MERGE" | "USERS_TELEGRAM_BIND" | "USERS_TELEGRAM_UNBIND" | "AD_LINKS_VIEW" | "AD_LINKS_DETAIL_VIEW" | "AD_LINKS_STATS_VIEW" | "AD_LINKS_PAYOUT_VIEW" | "AD_LINKS_SUMMARY_VIEW" | "AD_LINKS_USERS_VIEW" | "AD_LINKS_USER_ATTRIBUTION_VIEW" | "AD_LINKS_SHARE_VIEW" | "AD_LINKS_CREATE" | "AD_LINKS_GENERATE_CODE" | "AD_LINKS_UPDATE" | "AD_LINKS_DELETE";
+        Permission: "PUBLIC" | "ANALYTICS_VIEW" | "ANALYTICS_FUNNEL_VIEW" | "ANALYTICS_COHORTS_VIEW" | "ANALYTICS_LTV_VIEW" | "ANALYTICS_LTV_BREAKDOWN_VIEW" | "ANALYTICS_REVENUE_VIEW" | "ANALYTICS_TRIAL_VIEW" | "ANALYTICS_RETENTION_VIEW" | "ANALYTICS_EXPIRING_VIEW" | "ANALYTICS_SOURCES_VIEW" | "ANALYTICS_PROMOCODES_VIEW" | "REMNAWAVE_NODES_VIEW" | "REMNAWAVE_CLIENT_APPS_VIEW" | "OVERVIEW_RECAP_VIEW" | "BOT_SETTINGS_VIEW" | "BOT_STATUS_VIEW" | "BOT_LOGS_VIEW" | "BOT_COMMANDS_VIEW" | "BOT_SETTINGS_MANAGE" | "BOT_COMMANDS_MANAGE" | "BOT_REQUIREMENTS_VIEW" | "BOT_REQUIREMENTS_MANAGE" | "BOT_RESTART" | "BOT_PROXY_SET" | "BOT_PROXY_REMOVE" | "SHOP_SETTINGS_VIEW" | "SHOP_SETTINGS_MANAGE" | "GRACE_SETTINGS_VIEW" | "GRACE_SETTINGS_MANAGE" | "ACCESS_SETTINGS_VIEW" | "ACCESS_SETTINGS_MANAGE" | "PAYMENT_WAITLIST_VIEW" | "OAUTH_SETTINGS_VIEW" | "OAUTH_SETTINGS_MANAGE" | "EMAIL_SETTINGS_VIEW" | "EMAIL_SETTINGS_MANAGE" | "EMAIL_SETTINGS_TEST" | "EMAIL_SETTINGS_BULK_RESET" | "EMAIL_SETTINGS_RESET" | "CABINET_AUTH_SETTINGS_VIEW" | "CABINET_AUTH_SETTINGS_MANAGE" | "CABINET_REVIEW_ACCESS_VIEW" | "CABINET_REVIEW_ACCESS_ISSUE" | "CABINET_REVIEW_ACCESS_REVOKE" | "CONNECT_GUIDE_VIEW" | "CONNECT_GUIDE_MANAGE" | "CONNECT_GUIDE_DETAIL_VIEW" | "CONNECT_GUIDE_PUSH" | "CONNECT_GUIDE_SETTINGS_MANAGE" | "CONNECT_GUIDE_CREATE" | "CONNECT_GUIDE_LINK" | "CONNECT_GUIDE_DELETE" | "CONNECT_GUIDE_PANEL_CONFIGS_VIEW" | "BANNERS_IMAGE_VIEW" | "BANNERS_UPLOAD" | "BANNERS_DELETE" | "LEGAL_DOCUMENTS_VIEW" | "LEGAL_DOCUMENTS_UPDATE" | "LEGAL_TEXT_SET" | "LEGAL_TEXT_REMOVE" | "LEGAL_ACCEPTANCES_VIEW" | "EMOJI_PACKS_VIEW" | "EMOJI_PACKS_IMPORT" | "EMOJI_PACKS_DELETE" | "LOCALES_VIEW" | "LOCALES_ADD" | "LOCALES_REMOVE" | "LOCALES_DEFAULT_SET" | "TRANSLATIONS_VIEW" | "TRANSLATIONS_UPDATE" | "TRANSLATIONS_RESET_ALL" | "TRANSLATIONS_EXPORT" | "TRANSLATIONS_IMPORT" | "DIALOGS_WINDOWS_VIEW" | "DIALOGS_CATALOG_VIEW" | "DIALOGS_WINDOWS_UPDATE" | "DIALOGS_WINDOWS_BUTTONS_UPDATE" | "DIALOGS_WINDOWS_CREATE" | "DIALOGS_WINDOWS_DELETE" | "DIALOGS_WINDOWS_RESET_ALL" | "DIALOGS_TEXT_UPDATE" | "DIALOGS_EXPORT" | "DIALOGS_IMPORT" | "OWN_ACCOUNT_MANAGE" | "ADMINS_MANAGE" | "API_TOKENS_MANAGE" | "EVENT_LOG_VIEW" | "EVENT_LOG_DETAIL_VIEW" | "NOTIFICATIONS_VIEW" | "NOTIFICATION_SETTINGS_VIEW" | "NOTIFICATION_SETTINGS_MANAGE" | "NOTIFICATION_VAPID_KEYS_GENERATE" | "USERS_VIEW" | "USERS_DETAIL_VIEW" | "USERS_REGISTRATION_VIEW" | "USERS_DELETE" | "USERS_DISCOUNT_MANAGE" | "USERS_MARKUP_MANAGE" | "STAFF_SELF_MANAGE" | "USERS_LOYALTY_VIEW" | "USERS_LOYALTY_MANAGE" | "USER_SESSIONS_VIEW" | "USER_SESSIONS_REVOKE" | "APPEARANCE_SETTINGS_MANAGE" | "APPEARANCE_IMAGE_UPLOAD" | "APPEARANCE_IMAGE_DELETE" | "GATEWAYS_VIEW" | "GATEWAYS_UPDATE" | "GATEWAYS_ACTIVE_SET" | "GATEWAYS_CHANNELS_UPDATE" | "GATEWAYS_REORDER" | "GATEWAYS_RECOMMENDED_SET" | "GATEWAYS_RECOMMENDED_CLEAR" | "GATEWAYS_MARKUPS_VIEW" | "GATEWAYS_MARKUPS_SET" | "GATEWAYS_TEST" | "GATEWAYS_TEST_VIEW" | "PLANS_VIEW" | "PLANS_DETAIL_VIEW" | "PLANS_SHARE_VIEW" | "PLANS_CREATE" | "PLANS_UPDATE" | "PLANS_DELETE" | "PLANS_DURATIONS_MANAGE" | "PLANS_PRICE_OVERRIDE_MANAGE" | "PLANS_DURATION_BASE_PRICE_MANAGE" | "PLANS_ACCESS_MANAGE" | "PLANS_SQUADS_MANAGE" | "PLANS_DISCOUNT_MANAGE" | "PLANS_ORDER_MANAGE" | "PRICING_VIEW" | "PRICING_RATES_MANAGE" | "PRICING_ANCHOR_MANAGE" | "PRICING_BASE_ADJUST_MANAGE" | "PRICING_MATRIX_MANAGE" | "SUBSCRIPTIONS_VIEW" | "SUBSCRIPTIONS_DETAIL_VIEW" | "SUBSCRIPTIONS_UPDATE" | "SUBSCRIPTIONS_SQUADS_MANAGE" | "SUBSCRIPTIONS_DELETE" | "SUBSCRIPTIONS_DELETE_ALL" | "SUBSCRIPTIONS_GRANT" | "SUBSCRIPTIONS_PLAN_CHANGE" | "SUBSCRIPTIONS_STATUS_MANAGE" | "SUBSCRIPTIONS_TRAFFIC_RESET" | "SUBSCRIPTIONS_LINK_REISSUE" | "SUBSCRIPTIONS_DEVICES_VIEW" | "SUBSCRIPTIONS_DEVICES_DELETE" | "SUBSCRIPTIONS_DEVICES_DELETE_ALL" | "SUBSCRIPTIONS_PANEL_DIFF_VIEW" | "SUBSCRIPTIONS_PANEL_SQUADS_VIEW" | "SUBSCRIPTIONS_PULL_FROM_PANEL" | "SUBSCRIPTIONS_PUSH_TO_PANEL" | "SUBSCRIPTIONS_PANEL_SYNC_STATUS_VIEW" | "SUBSCRIPTIONS_PANEL_SYNC_FROM" | "SUBSCRIPTIONS_PANEL_SYNC_TO" | "SUBSCRIPTIONS_PANEL_MISSING_SQUADS_VIEW" | "SUBSCRIPTIONS_USER_PANEL_CANDIDATES_VIEW" | "SUBSCRIPTIONS_PANEL_USER_LOOKUP" | "SUBSCRIPTIONS_LINK_PANEL_USER" | "ADDONS_VIEW" | "ADDONS_DETAIL_VIEW" | "ADDONS_CREATE" | "ADDONS_UPDATE" | "ADDONS_DELETE" | "ADDONS_PRICES_MANAGE" | "ADDONS_PRICE_OVERRIDE_MANAGE" | "PROMOCODES_VIEW" | "PROMOCODES_DETAIL_VIEW" | "PROMOCODES_CREATE" | "PROMOCODES_UPDATE" | "PROMOCODES_DELETE" | "PROMOCODES_ACTIVATIONS_VIEW" | "PROMOCODES_USERS_VIEW" | "BROADCASTS_VIEW" | "BROADCASTS_DETAIL_VIEW" | "BROADCASTS_CREATE" | "BROADCASTS_DUPLICATE" | "BROADCASTS_UPDATE" | "BROADCASTS_DELETE" | "BROADCASTS_SEND" | "BROADCASTS_RECALL" | "BROADCASTS_CANCEL" | "BROADCASTS_RETRY" | "BROADCASTS_TEST_SEND" | "BROADCASTS_RECIPIENTS_VIEW" | "BROADCASTS_MEDIA_SET" | "BROADCASTS_MEDIA_DELETE" | "BROADCASTS_EMAIL_IMAGE_ADD" | "BROADCASTS_EMAIL_IMAGE_VIEW" | "BROADCASTS_EMAIL_TEST_SEND" | "TRANSACTIONS_VIEW" | "TRANSACTIONS_RECURRING_VIEW" | "TRANSACTIONS_RECURRING_CONSENT_VIEW" | "TRANSACTIONS_RECURRING_CHECK" | "TRANSACTIONS_RECURRING_CLOSE" | "TRANSACTIONS_RECURRING_RETRY" | "TRANSACTIONS_DETAIL_VIEW" | "TRANSACTIONS_GATEWAYS_VIEW" | "TRANSACTIONS_FULFILL" | "TRANSACTIONS_PAYMENT_CHECK" | "TRANSACTIONS_REFUND" | "TRANSACTIONS_REFUND_PREVIEW" | "TRANSACTIONS_UNRATED_VIEW" | "TRANSACTIONS_UNRATED_RATE" | "REFERRALS_VIEW" | "REFERRALS_INVITED_VIEW" | "REFERRALS_REWARDS_VIEW" | "REFERRALS_REVENUE_VIEW" | "REFERRALS_LIST" | "REFERRALS_SETTINGS_VIEW" | "REFERRALS_SETTINGS_MANAGE" | "REFERRALS_POINTS_MANAGE" | "REFERRALS_BONUS_DAYS_MANAGE" | "REFERRALS_CODE_RESET" | "REFERRALS_INVITED_ATTACH" | "REFERRALS_INVITED_ATTACH_PREVIEW" | "REFERRALS_INVITED_DETACH" | "REFERRALS_INVITED_DETACH_PREVIEW" | "LOYALTY_SETTINGS_VIEW" | "LOYALTY_SETTINGS_MANAGE" | "BACKUPS_VIEW" | "BACKUPS_SETTINGS_VIEW" | "BACKUPS_SETTINGS_MANAGE" | "BACKUPS_SETTINGS_RESET" | "BACKUPS_RUN_VIEW" | "BACKUPS_RUN_CREATE" | "BACKUPS_RUN_DOWNLOAD" | "BACKUPS_RUN_DELETE" | "BACKUPS_RUN_CANCEL" | "BACKUPS_RUN_S3_CREATE" | "BACKUPS_S3_OBJECTS_VIEW" | "BACKUPS_S3_CONNECTION_TEST" | "BACKUPS_RESTORE" | "BLACKLIST_VIEW" | "BLACKLIST_SOURCES_VIEW" | "BLACKLIST_SOURCE_DETAIL_VIEW" | "BLACKLIST_ENTRY_ADD" | "BLACKLIST_ENTRY_REMOVE" | "BLACKLIST_SOURCE_ADD" | "BLACKLIST_SOURCE_REMOVE" | "BLACKLIST_SOURCE_UPDATE" | "BLACKLIST_SYNC" | "BLACKLIST_MATCHES_VIEW" | "BLACKLIST_SETTINGS_VIEW" | "BLACKLIST_SETTINGS_UPDATE" | "USERS_BLOCK" | "USERS_EMAIL_UNDELIVERABLE_CLEAR" | "USERS_BOT_MENU_RESET" | "USERS_TRIAL_MANAGE" | "USERS_UNBLOCK" | "USERS_UNBLOCK_BLACKLIST_MATCHES" | "USERS_MERGE_PREVIEW" | "USERS_MERGE" | "USERS_TELEGRAM_BIND" | "USERS_TELEGRAM_UNBIND" | "AD_LINKS_VIEW" | "AD_LINKS_DETAIL_VIEW" | "AD_LINKS_PAYOUT_VIEW" | "AD_LINKS_USERS_VIEW" | "AD_LINKS_USER_ATTRIBUTION_VIEW" | "AD_LINKS_SHARE_VIEW" | "AD_LINKS_CREATE" | "AD_LINKS_UPDATE" | "AD_LINKS_DELETE";
         /** PermissionCatalogEntryResponse */
         PermissionCatalogEntryResponse: {
             /** Admin Default */
@@ -3848,6 +4104,14 @@ export interface components {
          * @enum {string}
          */
         PinnedPriceAction: "KEEP" | "SCALE" | "RESET";
+        /** PlanAccessRequest */
+        PlanAccessRequest: {
+            /** Allowed Emails */
+            allowed_emails?: string[];
+            /** Allowed Telegram Ids */
+            allowed_telegram_ids?: number[];
+            availability: components["schemas"]["PlanAvailability"];
+        };
         /** PlanActiveResponse */
         PlanActiveResponse: {
             /** Active */
@@ -3925,6 +4189,8 @@ export interface components {
             discount_ends_at: string | null;
             /** Discount Percent */
             discount_percent: number;
+            /** Discount Purchase Limit */
+            discount_purchase_limit: number | null;
             /** Discount Starts At */
             discount_starts_at: string | null;
             /** Durations */
@@ -3992,6 +4258,13 @@ export interface components {
             traffic_limit: number;
             traffic_limit_strategy: components["schemas"]["TrafficLimitStrategy"];
         };
+        /** PlanSquadsRequest */
+        PlanSquadsRequest: {
+            /** External Squad */
+            external_squad?: string | null;
+            /** Internal Squads */
+            internal_squads?: string[];
+        };
         /** PlanTranslationRequest */
         PlanTranslationRequest: {
             /** Description */
@@ -4054,8 +4327,6 @@ export interface components {
             /** Charm Ending */
             charm_ending?: number | null;
             currency: components["schemas"]["Currency"];
-            /** Min Amount */
-            min_amount: number | string;
             /** Rate */
             rate: number | string;
             rounding_mode: components["schemas"]["RoundingMode"];
@@ -4166,7 +4437,7 @@ export interface components {
          * PromocodeAvailability
          * @enum {string}
          */
-        PromocodeAvailability: "ALL" | "NEW" | "EXISTING" | "INVITED" | "ALLOWED" | "ONE_PURCHASE";
+        PromocodeAvailability: "ALL" | "NEW" | "EXISTING" | "INVITED" | "ALLOWED";
         /**
          * PromocodeLinkOutcome
          * @enum {string}
@@ -4469,6 +4740,8 @@ export interface components {
             currency: components["schemas"]["Currency"];
             /** Duration Days */
             duration_days: number;
+            gateway_type?: components["schemas"]["PaymentGatewayType"] | null;
+            payment_method?: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Code */
             plan_code?: string | null;
             /** Plan Id */
@@ -5022,6 +5295,11 @@ export interface components {
                 [key: string]: unknown;
             }[];
         };
+        /**
+         * RestoreStatus
+         * @enum {string}
+         */
+        RestoreStatus: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
         /** RetentionPointResponse */
         RetentionPointResponse: {
             /** Eligible */
@@ -5145,6 +5423,27 @@ export interface components {
             /** Revenue */
             revenue: string;
         };
+        /** ReviewAccessResponse */
+        ReviewAccessResponse: {
+            /** Enabled */
+            enabled: boolean;
+            /** Expires At */
+            expires_at: string | null;
+            /** Login */
+            login: string | null;
+            /** Password */
+            password: string | null;
+            /** Url */
+            url: string | null;
+        };
+        /** ReviewSignInRequest */
+        ReviewSignInRequest: {
+            legal_locale?: components["schemas"]["Locale"] | null;
+            /** Login */
+            login: string;
+            /** Password */
+            password: string;
+        };
         /** RewardTypeCountResponse */
         RewardTypeCountResponse: {
             /** Activations */
@@ -5186,6 +5485,62 @@ export interface components {
             rss_bytes: number | null;
             /** Uptime Seconds */
             uptime_seconds: number | null;
+        };
+        /**
+         * S3AddressingStyle
+         * @enum {string}
+         */
+        S3AddressingStyle: "virtual" | "path";
+        /** S3BackupListResponse */
+        S3BackupListResponse: {
+            /** Items */
+            items: components["schemas"]["S3BackupObjectResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** S3BackupObjectResponse */
+        S3BackupObjectResponse: {
+            /** Etag */
+            etag: string;
+            /** Key */
+            key: string;
+            /**
+             * Modified At
+             * Format: date-time
+             */
+            modified_at: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** S3BackupRunListResponse */
+        S3BackupRunListResponse: {
+            /** Items */
+            items: components["schemas"]["BackupRunResponse"][];
+            /** Total */
+            total: number;
+        };
+        /** S3ConnectionSettingsRequest */
+        S3ConnectionSettingsRequest: {
+            /** S3 Access Key */
+            s3_access_key?: string | null;
+            s3_addressing_style?: components["schemas"]["S3AddressingStyle"] | null;
+            /** S3 Bucket */
+            s3_bucket?: string | null;
+            /** S3 Endpoint */
+            s3_endpoint?: string | null;
+            /** S3 Region */
+            s3_region?: string | null;
+            /** S3 Secret Key */
+            s3_secret_key?: string | null;
+        };
+        /** S3ConnectionTestResponse */
+        S3ConnectionTestResponse: {
+            /** Cleanup Error */
+            cleanup_error: string | null;
+            /** Error */
+            error: string | null;
+            /** Ok */
+            ok: boolean;
         };
         /** ScaledAmountResponse */
         ScaledAmountResponse: {
@@ -5263,6 +5618,11 @@ export interface components {
             /** Purchase Discount */
             purchase_discount?: number | null;
         };
+        /** SetGatewayMarkupsRequest */
+        SetGatewayMarkupsRequest: {
+            /** Items */
+            items: components["schemas"]["GatewayMarkupRequest"][];
+        };
         /** SetMarkupRequest */
         SetMarkupRequest: {
             /** Markup Percent */
@@ -5279,10 +5639,10 @@ export interface components {
             /** Plan Overrides */
             plan_overrides?: components["schemas"]["MatrixPlanOverrideRequest"][];
         };
-        /** SetPlanDurationsRequest */
-        SetPlanDurationsRequest: {
-            /** Durations */
-            durations: components["schemas"]["PlanDurationRequest"][];
+        /** SetRecommendedGatewayRequest */
+        SetRecommendedGatewayRequest: {
+            gateway_type: components["schemas"]["PaymentGatewayType"];
+            method?: components["schemas"]["PaymentMethodKind"] | null;
         };
         /** SetRecurringPaymentRequest */
         SetRecurringPaymentRequest: {
@@ -5445,6 +5805,14 @@ export interface components {
             report_currency: components["schemas"]["Currency"];
             /** Top Referrers */
             top_referrers: components["schemas"]["TopReferrerResponse"][];
+        };
+        /** StartS3RestoreRequest */
+        StartS3RestoreRequest: {
+            /** Etag */
+            etag: string;
+            /** Key */
+            key: string;
+            kind: components["schemas"]["BackupKind"];
         };
         /** StatusResponse */
         StatusResponse: {
@@ -5685,6 +6053,13 @@ export interface components {
          * @enum {string}
          */
         SubscriptionSort: "created_at" | "expire_at";
+        /** SubscriptionSquadsRequest */
+        SubscriptionSquadsRequest: {
+            /** External Squad */
+            external_squad?: string | null;
+            /** Internal Squads */
+            internal_squads?: string[];
+        };
         /**
          * SubscriptionStatus
          * @enum {string}
@@ -5696,6 +6071,7 @@ export interface components {
         };
         /** SystemMetadataResponse */
         SystemMetadataResponse: {
+            cabinet: components["schemas"]["CabinetBuildResponse"] | null;
             git: components["schemas"]["GitInfoResponse"];
             /** Repository Url */
             repository_url: string;
@@ -5829,6 +6205,11 @@ export interface components {
             is_test: boolean;
             /** Markup Percent */
             markup_percent: number;
+            /** Method Markup Percent */
+            method_markup_percent: string;
+            /** Min Amount Raise */
+            min_amount_raise: string;
+            payment_method: components["schemas"]["PaymentMethodKind"] | null;
             /** Plan Discount Percent */
             plan_discount_percent: number;
             /** Plan Id */
@@ -6078,6 +6459,10 @@ export interface components {
             shader_enabled?: boolean | null;
             /** Shader Tones */
             shader_tones?: (string | null)[] | null;
+            /** Snow Drifts Enabled */
+            snow_drifts_enabled?: boolean | null;
+            /** Snow Enabled */
+            snow_enabled?: boolean | null;
         };
         /** UpdateBackupSettingsRequest */
         UpdateBackupSettingsRequest: {
@@ -6087,6 +6472,27 @@ export interface components {
             interval_hours?: number | null;
             /** Max Files */
             max_files?: number | null;
+            /** S3 Access Key */
+            s3_access_key?: string | null;
+            s3_addressing_style?: components["schemas"]["S3AddressingStyle"] | null;
+            /** S3 Assets */
+            s3_assets?: boolean | null;
+            /** S3 Bucket */
+            s3_bucket?: string | null;
+            /** S3 Database */
+            s3_database?: boolean | null;
+            /** S3 Enabled */
+            s3_enabled?: boolean | null;
+            /** S3 Endpoint */
+            s3_endpoint?: string | null;
+            /** S3 Region */
+            s3_region?: string | null;
+            /** S3 Secret Key */
+            s3_secret_key?: string | null;
+        };
+        /** UpdateBlacklistSettingsRequest */
+        UpdateBlacklistSettingsRequest: {
+            subscription_action: components["schemas"]["BlacklistSubscriptionAction"];
         };
         /** UpdateBotCommandsRequest */
         UpdateBotCommandsRequest: {
@@ -6112,6 +6518,16 @@ export interface components {
             /** Channel Url */
             channel_url?: string | null;
             /**
+             * Revoke Trial On Bot Block
+             * @default false
+             */
+            revoke_trial_on_bot_block?: boolean;
+            /**
+             * Revoke Trial On Channel Leave
+             * @default false
+             */
+            revoke_trial_on_channel_leave?: boolean;
+            /**
              * Trial Channel Guard
              * @default false
              */
@@ -6132,6 +6548,7 @@ export interface components {
             allowed_email_domains?: string[] | null;
             /** Captcha Enabled */
             captcha_enabled?: boolean | null;
+            captcha_mode?: components["schemas"]["CaptchaMode"] | null;
             captcha_provider?: components["schemas"]["CaptchaProvider"] | null;
             /** Captcha Secret Key */
             captcha_secret_key?: string | null;
@@ -6164,8 +6581,6 @@ export interface components {
         UpdateCurrencyRateRequest: {
             /** Charm Ending */
             charm_ending?: number | null;
-            /** Min Amount */
-            min_amount: number | string;
             /** Rate */
             rate: number | string;
             rounding_mode: components["schemas"]["RoundingMode"];
@@ -6329,25 +6744,20 @@ export interface components {
             /** New Password */
             new_password?: string | null;
         };
-        /** UpdatePlanAccessRequest */
-        UpdatePlanAccessRequest: {
-            /** Allowed Emails */
-            allowed_emails?: string[];
-            /** Allowed Telegram Ids */
-            allowed_telegram_ids?: number[];
-            availability: components["schemas"]["PlanAvailability"];
-        };
         /** UpdatePlanDiscountRequest */
         UpdatePlanDiscountRequest: {
             /** Discount Ends At */
             discount_ends_at?: string | null;
             /** Discount Percent */
             discount_percent: number;
+            /** Discount Purchase Limit */
+            discount_purchase_limit?: number | null;
             /** Discount Starts At */
             discount_starts_at?: string | null;
         };
         /** UpdatePlanRequest */
         UpdatePlanRequest: {
+            access?: components["schemas"]["PlanAccessRequest"] | null;
             /** Allow Bonus Days */
             allow_bonus_days?: boolean | null;
             /** Allow Promocodes */
@@ -6359,6 +6769,8 @@ export interface components {
             description?: string | null;
             /** Device Limit */
             device_limit?: number | null;
+            /** Durations */
+            durations?: components["schemas"]["PlanDurationRequest"][] | null;
             /** Icon Emoji Fallback */
             icon_emoji_fallback?: string | null;
             /** Icon Emoji Id */
@@ -6369,6 +6781,7 @@ export interface components {
             is_trial?: boolean | null;
             /** Name */
             name?: string | null;
+            squads?: components["schemas"]["PlanSquadsRequest"] | null;
             /** Tag */
             tag?: string | null;
             /** Traffic Limit */
@@ -6377,13 +6790,6 @@ export interface components {
             /** Translations */
             translations?: components["schemas"]["PlanTranslationRequest"][] | null;
             type?: components["schemas"]["PlanType"] | null;
-        };
-        /** UpdatePlanSquadsRequest */
-        UpdatePlanSquadsRequest: {
-            /** External Squad */
-            external_squad?: string | null;
-            /** Internal Squads */
-            internal_squads?: string[];
         };
         /** UpdatePromocodeRequest */
         UpdatePromocodeRequest: {
@@ -6473,18 +6879,12 @@ export interface components {
             device_limit?: number | null;
             /** Expire At */
             expire_at?: string | null;
+            squads?: components["schemas"]["SubscriptionSquadsRequest"] | null;
             /** Tag */
             tag?: string | null;
             /** Traffic Limit */
             traffic_limit?: number | null;
             traffic_limit_strategy?: components["schemas"]["TrafficLimitStrategy"] | null;
-        };
-        /** UpdateSubscriptionSquadsRequest */
-        UpdateSubscriptionSquadsRequest: {
-            /** External Squad */
-            external_squad?: string | null;
-            /** Internal Squads */
-            internal_squads?: string[];
         };
         /** UpdateTranslationRequest */
         UpdateTranslationRequest: {
@@ -6524,6 +6924,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Limited Subscriptions */
             limited_subscriptions: number;
             /** Login */
@@ -6591,6 +6994,18 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** UserPanelCandidatesResponse */
+        UserPanelCandidatesResponse: {
+            /** Candidates */
+            candidates: components["schemas"]["PanelCandidateResponse"][];
+            /** Subscriptions */
+            subscriptions: components["schemas"]["UserPanelSubscriptionResponse"][];
+        };
+        /** UserPanelSubscriptionResponse */
+        UserPanelSubscriptionResponse: {
+            diff: components["schemas"]["SubscriptionPanelDiffResponse"];
+            subscription: components["schemas"]["SubscriptionResponse"];
+        };
         /** UserPromocodeActivationPageResponse */
         UserPromocodeActivationPageResponse: {
             /** Items */
@@ -6646,6 +7061,9 @@ export interface components {
             is_trial_available: boolean;
             /** Language */
             language: string;
+            /** Last Seen At */
+            last_seen_at: string | null;
+            last_seen_channel: components["schemas"]["PurchaseChannel"] | null;
             /** Login */
             login: string | null;
             /** Loyalty Discount */
@@ -6676,7 +7094,7 @@ export interface components {
          * UserSort
          * @enum {string}
          */
-        UserSort: "created_at" | "points" | "discount" | "name" | "channels" | "subscriptions";
+        UserSort: "created_at" | "points" | "discount" | "name" | "channels" | "subscriptions" | "last_seen";
         /** VerifyEmailCodeRequest */
         VerifyEmailCodeRequest: {
             /** Code */

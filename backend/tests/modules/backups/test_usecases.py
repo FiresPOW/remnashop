@@ -8,7 +8,7 @@ from sqlalchemy import update
 from app.core.actor import SyntheticActor
 from app.core.db.models.backup_run import BackupRun
 from app.core.db.uow import UnitOfWork
-from app.core.enums import BackupKind, BackupRunStatus, Locale, Role
+from app.core.enums import BackupKind, BackupRunStatus, Locale, Role, S3AddressingStyle
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.security.permissions import Permission
 from app.modules.backups.dto import (
@@ -234,7 +234,20 @@ _NOW = datetime(2026, 9, 25, 10, 48, tzinfo=timezone.utc)
 
 
 def _settings(*, enabled: bool, interval_hours: int = 24) -> BackupSettingsDto:
-    return BackupSettingsDto(enabled=enabled, interval_hours=interval_hours, max_files=7)
+    return BackupSettingsDto(
+        enabled=enabled,
+        interval_hours=interval_hours,
+        max_files=7,
+        s3_enabled=False,
+        s3_addressing_style=S3AddressingStyle.PATH,
+        s3_endpoint=None,
+        s3_bucket=None,
+        s3_region=None,
+        s3_access_key=None,
+        s3_secret_key=None,
+        s3_database=True,
+        s3_assets=False,
+    )
 
 
 def _finished(at: datetime) -> BackupRunDto:
@@ -251,7 +264,7 @@ def _finished(at: datetime) -> BackupRunDto:
         (
             _settings(enabled=True, interval_hours=24),
             _finished(datetime(2026, 9, 25, 3, 0, 12, tzinfo=timezone.utc)),
-            datetime(2026, 9, 26, 4, tzinfo=timezone.utc),
+            datetime(2026, 9, 26, 3, tzinfo=timezone.utc),
         ),
         (
             _settings(enabled=True, interval_hours=6),

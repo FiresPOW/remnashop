@@ -97,6 +97,7 @@ export function resetBulkEmailSettings(): Promise<EmailSettings> {
 export type CabinetAuthSettings = ApiSchema<"CabinetAuthSettingsResponse">;
 
 export type CaptchaProvider = ApiSchema<"CaptchaProvider">;
+export type CaptchaMode = ApiSchema<"CaptchaMode">;
 
 export type UpdateCabinetAuthSettingsPayload = ApiSchema<"UpdateCabinetAuthSettingsRequest">;
 
@@ -108,6 +109,21 @@ export function updateCabinetAuthSettings(
   payload: UpdateCabinetAuthSettingsPayload,
 ): Promise<CabinetAuthSettings> {
   return apiPatch<CabinetAuthSettings, UpdateCabinetAuthSettingsPayload>("/settings/cabinet-auth", payload);
+}
+
+// the site-review account's credentials; the password is shown so the owner can pass it on
+export type ReviewAccess = ApiSchema<"ReviewAccessResponse">;
+
+export function getReviewAccess(signal?: AbortSignal): Promise<ReviewAccess> {
+  return apiGet<ReviewAccess>("/settings/cabinet-auth/review-access", signal);
+}
+
+export function issueReviewAccess(): Promise<ReviewAccess> {
+  return apiPost<ReviewAccess, Record<string, never>>("/settings/cabinet-auth/review-access/actions/issue", {});
+}
+
+export function revokeReviewAccess(): Promise<void> {
+  return apiDelete<void>("/settings/cabinet-auth/review-access");
 }
 
 // support_telegram: a Telegram username without "@"; support_url: an https page;

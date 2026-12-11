@@ -7,7 +7,7 @@ import httpx
 import orjson
 
 from app.core.constants import ZERO_AMOUNT
-from app.core.enums import Currency, TransactionStatus
+from app.core.enums import Currency, PaymentMethodKind, TransactionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import ConflictError, PaymentGatewayError
 from app.modules.gateways import YooKassaSettings
@@ -36,6 +36,18 @@ _RELAY_MAX_SKEW_S: Final[int] = 300
 # the gateway_account of an order paid through the relay
 RELAY_ACCOUNT: Final[str] = "relay"
 _PAID_STATUS: Final[str] = "succeeded"
+# payment_method_data.type for each method a shop may offer as its own button
+_METHOD_TYPES: Final[dict[PaymentMethodKind, str]] = {
+    PaymentMethodKind.SBP: "sbp",
+    PaymentMethodKind.BANK_CARD: "bank_card",
+    PaymentMethodKind.SBERPAY: "sberbank",
+    PaymentMethodKind.TPAY: "tinkoff_bank",
+    PaymentMethodKind.ALFA_PAY: "alfa_pay",
+    PaymentMethodKind.YOO_MONEY: "yoo_money",
+}
+_METHOD_BY_TYPE: Final[dict[str, PaymentMethodKind]] = {
+    code: kind for kind, code in _METHOD_TYPES.items()
+}
 _CANCELED_STATUS: Final[str] = "canceled"
 _PAID_EVENT: Final[str] = "payment.succeeded"
 _REPORTED_EVENTS: Final[dict[str, TransactionStatus]] = {
@@ -223,6 +235,9 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
     async def create_payment(self, order: TransactionDto, text: PaymentTextDto) -> PaymentIntent:
         body = self._payment_body(order, text)
         body["confirmation"] = {"type": "redirect", "return_url": self._return_url}
+        if order.payment_method is not None:
+            # straight to that method's page instead of YooKassa's full list
+            body["payment_method_data"] = {"type": _METHOD_TYPES[order.payment_method]}
         # Explicit false also suppresses YooKassa's conditional-save checkbox.
         body["save_payment_method"] = (
             self.settings.recurring_enabled
@@ -387,7 +402,11 @@ class YooKassaGateway(PaymentGateway[YooKassaSettings]):
         )
         cancellation = data.get("cancellation_details")
         reason = cancellation.get("reason") if isinstance(cancellation, dict) else None
+        method_type = method.get("type")
         return ProviderPayment(
+            payment_method=_METHOD_BY_TYPE.get(method_type)
+            if isinstance(method_type, str)
+            else None,
             cancellation_reason=reason if isinstance(reason, str) and len(reason) <= 64 else None,
             paid=data.get("status") == _PAID_STATUS and data.get("paid") is True,
             amount=paid_amount,

@@ -24,6 +24,22 @@ ntf-backup-failed = { $kind ->
     } backup failed: { $error }
     .title = Backup failed!
     .emoji = ⚠️
+ntf-backup-s3-upload-failed = { $kind ->
+        [ASSETS] Files
+       *[DATABASE] Database
+    } backup was saved locally but not uploaded to S3: { $error }
+    .title = S3 upload failed!
+    .emoji = ⚠️
+ntf-backup-restored = { $kind ->
+        [ASSETS] Files were restored from { $key }.
+       *[DATABASE] The database was restored from { $key }. Everyone signs in again.
+    }{ $paused_recurring_mode ->
+        [recurring] {" "}YooKassa auto-renewal is paused: the gateway was in the “auto-renewal only” mode. Switch it back in the gateway settings.
+        [both] {" "}YooKassa auto-renewal is paused: the gateway was in the “one-time and auto-renewal” mode. Switch it back in the gateway settings.
+       *[single] {""}
+    }
+    .title = Backup restored
+    .emoji = ♻️
 ntf-bonus-days-renewal-stuck = { $days } bonus days of user #{ $user_id } were not applied to subscription #{ $subscription_id }: { $error }. Apply them by hand.
     .title = Bonus days not applied!
     .emoji = ⚠️
@@ -200,13 +216,19 @@ ntf-customer-subscription-expiry-disable-warning = { $is_trial ->
     .title = Access will be switched off soon
     .emoji = ⚠️
 ntf-customer-subscription-traffic-limited = You've used up your traffic. { $is_trial ->
-        [yes] Get a subscription to keep using the service.
-       *[no] { $traffic_strategy ->
+        [yes] { $reset_at ->
+            [none] Get a subscription to keep using the service.
+           *[other] It comes back on { $reset_at }. You can also get a subscription to use the service without limits.
+        }
+       *[no] { $reset_at ->
+            [none] { $traffic_strategy ->
             [DAY] It comes back tomorrow, or renew your subscription to reset it now.
             [WEEK] It comes back at the start of next week, or renew your subscription to reset it now.
             [MONTH] It comes back at the start of next month, or renew your subscription to reset it now.
             [MONTH_ROLLING] It comes back on your monthly reset day, or renew your subscription to reset it now.
            *[NO_RESET] Renew your subscription to reset your traffic and keep using the service.
+            }
+           *[other] It comes back on { $reset_at }, or renew your subscription to reset it now.
         }
     }
     .title = Traffic used up — the VPN isn't working
@@ -302,6 +324,8 @@ ntf-system-health-degraded = { $kind ->
         [host_memory_high] Server memory is { $value }% used.
         [outbox_stuck] The event queue is not being processed: { $value } waiting over 5 minutes.
         [gateway_failures] Payments through { $subject } are failing: { $value } failures in the last hour.
+        [signup_surge] Sign-up surge: { $value } in the last hour, far above the usual.
+        [trial_surge] Trial surge: { $value } trials in the last hour, far above the usual.
         [smtp_failed] Email is not being sent: the { $subject ->
             [bulk] broadcast SMTP
            *[main] main SMTP
@@ -316,6 +340,8 @@ ntf-system-health-restored = { $kind ->
         [host_memory_high] Server memory usage is back to normal.
         [outbox_stuck] The event queue is being processed again.
         [gateway_failures] Payments through { $subject } go through again.
+        [signup_surge] Sign-ups are back to the usual level.
+        [trial_surge] Trials are back to the usual level.
         [smtp_failed] Email is being sent again: the { $subject ->
             [bulk] broadcast SMTP
            *[main] main SMTP
@@ -444,6 +470,7 @@ ntf-telegram-label =
     .user-agent = User agent
     .kind = Type
     .run = Run
+    .file = File
     .bonus-days = Bonus days
     .channel = Channel
     .error = Error
@@ -543,6 +570,7 @@ ntf-telegram-sign-in-method = { $value ->
         [EMAIL] Email
         [GOOGLE] Google
         [YANDEX] Yandex
+        [REVIEW] Site review access
        *[other] { $value }
     }
 ntf-telegram-oauth-provider = { $value ->

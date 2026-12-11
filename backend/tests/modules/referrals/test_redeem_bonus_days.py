@@ -23,10 +23,9 @@ from app.core.utils.time import datetime_now
 from app.modules.plans.dto import (
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.referrals.bonus_targets import BonusDaysTargets
@@ -92,13 +91,10 @@ async def _plan(plan_repository: PlanRepository) -> PlanDto:
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("500.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 
@@ -689,6 +685,32 @@ async def test_redeem_refuses_days_a_spent_traffic_would_waste(
     user = await _user_with_days(user_repository, 940_020 + len(status.value), 5)
     subscription = await _paid_subscription(purchase_subscription_use_case, plan, user)
     await _set_status(subscription_repository, subscription.id, status)
+    await _spend_the_traffic(remnawave_store, subscription, "NO_RESET")
+
+    with pytest.raises(ValidationError) as error:
+        await redeem(user, RedeemBonusDaysDto(subscription_id=subscription.id, days=5))
+
+    assert error.value.code is ErrorCode.BONUS_DAYS_TRAFFIC_SPENT
+    assert await _bonus_days(user_repository, user.id) == 5
+
+
+async def test_redeem_refuses_days_a_spent_traffic_would_waste_on_an_active_row_past_expiry(
+    redeem: RedeemBonusDaysUseCase,
+    purchase_subscription_use_case: PurchaseSubscriptionUseCase,
+    plan_repository: PlanRepository,
+    user_repository: UserRepository,
+    subscription_repository: SubscriptionRepository,
+    remnawave_store: FakeUserStore,
+) -> None:
+    # the expiry webhook was lost: the row still says ACTIVE
+    plan = await _plan(plan_repository)
+    user = await _user_with_days(user_repository, 940_029, 5)
+    subscription = await _paid_subscription(purchase_subscription_use_case, plan, user)
+    await subscription_repository.session.execute(
+        update(Subscription)
+        .where(Subscription.id == subscription.id)
+        .values(expire_at=datetime_now() - timedelta(hours=1))
+    )
     await _spend_the_traffic(remnawave_store, subscription, "NO_RESET")
 
     with pytest.raises(ValidationError) as error:

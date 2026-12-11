@@ -21,6 +21,9 @@ _MAGIC_BYTES_BY_EXTENSION: Final[dict[str, bytes]] = {
 def matches_image_magic_bytes(data: bytes, extension: str) -> bool:
     if extension == "webp":
         return data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+    if extension == "mp4":
+        # ISO base media: the file opens with an ftyp box, its 4-byte size first
+        return data[4:8] == b"ftyp"
     signature = _MAGIC_BYTES_BY_EXTENSION.get(extension)
     return signature is not None and data.startswith(signature)
 

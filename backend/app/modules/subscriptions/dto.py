@@ -1,8 +1,8 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
-from enum import StrEnum
-from typing import Any, Literal, Optional
+from enum import StrEnum, auto
+from typing import Any, Final, Literal, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -20,10 +20,18 @@ from app.core.enums import (
     PlanType,
     PurchaseType,
     SubscriptionStatus,
+    UpperStrEnum,
 )
+from app.core.utils.time import datetime_now
 from app.modules.plans import PlanDto
 from app.modules.subscriptions.events import PanelSyncDirection, StatusSyncSource
 from app.modules.subscriptions.unlimited import is_unlimited_expiry
+from app.modules.users import UserDto
+
+# what a row the panel expired may still say when the expiry webhook was lost
+LIVE_STATUSES: Final[frozenset[SubscriptionStatus]] = frozenset(
+    {SubscriptionStatus.ACTIVE, SubscriptionStatus.LIMITED}
+)
 
 
 class SubscriptionSort(StrEnum):
@@ -233,8 +241,18 @@ class SubscriptionDto(BaseDto, TimestampMixin):
 
     @property
     def customer_status(self) -> SubscriptionStatus:
+        """The status as the customer sees it: what the bot and the cabinet show, and checks
+        made on their behalf (connect button, rewards, promocodes, notifications). `status` is
+        the row as last synced from the panel, for panel sync, lifecycle transitions, locks and
+        admin views. A date computed from the term uses `expire_at` (`max(expire_at, now)`),
+        whatever the status."""
         # to the customer it is an expired subscription to renew, not an admin's switch-off
-        return SubscriptionStatus.EXPIRED if self.disabled_by_expiry else self.status
+        if self.disabled_by_expiry:
+            return SubscriptionStatus.EXPIRED
+        # a lost expiry webhook leaves the row live past its date
+        if self.status in LIVE_STATUSES and self.expire_at <= datetime_now():
+            return SubscriptionStatus.EXPIRED
+        return self.status
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -340,6 +358,12 @@ class CreateSubscriptionDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class SubscriptionSquadsDto:
+    internal_squads: list[UUID]
+    external_squad: Optional[UUID]
+
+
+@dataclass(frozen=True, kw_only=True)
 class UpdateSubscriptionDto:
     subscription_id: int
     tag: Optional[str] = None
@@ -349,6 +373,8 @@ class UpdateSubscriptionDto:
     expire_at: Optional[datetime] = None
     # None above means "leave as is"; these were sent as null to empty them
     cleared: frozenset[str] = frozenset()
+    # needs SUBSCRIPTIONS_SQUADS_MANAGE on top of SUBSCRIPTIONS_UPDATE
+    squads: Optional[SubscriptionSquadsDto] = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -565,6 +591,61 @@ class SubscriptionPanelDiffDto(BaseDto):
     missing_squads: list[MissingSquadDto] = Field(default_factory=list)
 
 
+class PanelMatch(UpperStrEnum):
+    TELEGRAM_ID = auto()
+    EMAIL = auto()
+    MANUAL = auto()
+
+
+class PanelCandidateState(UpperStrEnum):
+    FREE = auto()
+    # may be a purchase whose row hasn't committed yet
+    RECENT = auto()
+    LINKED_ELSEWHERE = auto()
+    LINKED_HERE = auto()
+
+
+class PanelCandidateDto(BaseDto):
+    remnawave_user_id: int
+    username: str
+    status: SubscriptionStatus
+    expire_at: datetime
+    traffic_limit: int
+    device_limit: int
+    tag: Optional[str]
+    telegram_id: Optional[int]
+    email: Optional[str]
+    matched_by: list[PanelMatch]
+    state: PanelCandidateState
+    linked_user_id: Optional[int] = None
+    linked_subscription_id: Optional[int] = None
+    # the plan a link would land on
+    plan_name: str
+
+
+class UserPanelSubscriptionDto(BaseDto):
+    subscription: SubscriptionDto
+    diff: SubscriptionPanelDiffDto
+
+
+class UserPanelCandidatesDto(BaseDto):
+    subscriptions: list[UserPanelSubscriptionDto]
+    candidates: list[PanelCandidateDto]
+
+
+@dataclass(frozen=True, kw_only=True)
+class LinkPanelUserDto:
+    user_id: int
+    remnawave_user_id: int
+    respect_subscription_limit: bool
+
+
+@dataclass(frozen=True, kw_only=True)
+class LookupPanelUserDto:
+    user_id: int
+    query: str
+
+
 @dataclass(frozen=True, kw_only=True)
 class PushSubscriptionToPanelDto:
     subscription_id: int
@@ -660,6 +741,11 @@ class AdminDeleteDeviceDto:
 
 
 @dataclass(frozen=True, kw_only=True)
+class ApplyBlacklistSubscriptionActionDto:
+    user_ids: list[int]
+
+
+@dataclass(frozen=True, kw_only=True)
 class SetSubscriptionEnabledDto:
     subscription_id: int
     enabled: bool
@@ -721,3 +807,15 @@ class ChannelMembershipDto:
     telegram_id: int
     chat_id: int
     joined: bool
+
+
+class ChannelMembershipAction(UpperStrEnum):
+    PAUSED = auto()
+    RESUMED = auto()
+    REVOKED = auto()
+
+
+@dataclass(frozen=True, kw_only=True)
+class ChannelMembershipResultDto:
+    user: UserDto
+    action: ChannelMembershipAction

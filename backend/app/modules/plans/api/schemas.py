@@ -39,7 +39,7 @@ class PlanDurationRequest(BaseModel):
     # 0 is unlimited
     days: int = Field(ge=0)
     order_index: int = 0
-    # 0 only on a trial plan, checked by SetPlanDurationsUseCase
+    # 0 is a free duration, sold without a gateway
     base_price: Decimal = Field(ge=0)
 
 
@@ -107,6 +107,7 @@ class PlanResponse(ResponseModel):
     discount_percent: int
     discount_starts_at: Optional[datetime] = None
     discount_ends_at: Optional[datetime] = None
+    discount_purchase_limit: Optional[int] = None
     durations: list[PlanDurationResponse]
     translations: list[PlanTranslationResponse]
 
@@ -126,7 +127,25 @@ class PlanIconRequest(BaseModel):
         return self
 
 
-class CreatePlanRequest(PlanIconRequest):
+class PlanAccessRequest(BaseModel):
+    availability: PlanAvailability
+    allowed_telegram_ids: list[int] = Field(default_factory=list)
+    allowed_emails: list[str] = Field(default_factory=list)
+
+
+class PlanSquadsRequest(BaseModel):
+    internal_squads: list[UUID] = Field(default_factory=list)
+    external_squad: Optional[UUID] = None
+
+
+class PlanPartsRequest(BaseModel):
+    # each needs its own permission on top of the plan's; left out, it stays as is
+    durations: Optional[list[PlanDurationRequest]] = None
+    squads: Optional[PlanSquadsRequest] = None
+    access: Optional[PlanAccessRequest] = None
+
+
+class CreatePlanRequest(PlanIconRequest, PlanPartsRequest):
     @model_validator(mode="before")
     @classmethod
     def _default_icon(cls, data: Any) -> Any:
@@ -159,7 +178,7 @@ class CreatePlanRequest(PlanIconRequest):
     _unique_translations = field_validator("translations")(_one_per_locale)
 
 
-class UpdatePlanRequest(PlanIconRequest):
+class UpdatePlanRequest(PlanIconRequest, PlanPartsRequest):
     name: Optional[str] = Field(default=None, min_length=1, max_length=PLAN_NAME_MAX_LENGTH)
     description: Optional[str] = Field(default=None, max_length=PLAN_DESCRIPTION_MAX_LENGTH)
     tag: Optional[str] = Field(
@@ -181,25 +200,11 @@ class UpdatePlanRequest(PlanIconRequest):
     _unique_translations = field_validator("translations")(_one_per_locale)
 
 
-class SetPlanDurationsRequest(BaseModel):
-    durations: list[PlanDurationRequest]
-
-
-class UpdatePlanAccessRequest(BaseModel):
-    availability: PlanAvailability
-    allowed_telegram_ids: list[int] = Field(default_factory=list)
-    allowed_emails: list[str] = Field(default_factory=list)
-
-
-class UpdatePlanSquadsRequest(BaseModel):
-    internal_squads: list[UUID] = Field(default_factory=list)
-    external_squad: Optional[UUID] = None
-
-
 class UpdatePlanDiscountRequest(BaseModel):
     discount_percent: int = Field(ge=0, le=100)
     discount_starts_at: Optional[datetime] = None
     discount_ends_at: Optional[datetime] = None
+    discount_purchase_limit: Optional[int] = Field(default=None, ge=1)
 
 
 class ReorderPlansRequest(BaseModel):
@@ -251,7 +256,6 @@ class CurrencyRateResponse(ResponseModel):
     rate: Decimal
     rounding_mode: RoundingMode
     charm_ending: Optional[int] = None
-    min_amount: Decimal
 
 
 class PricingSettingsResponse(ResponseModel):
@@ -286,7 +290,6 @@ class UpdateCurrencyRateRequest(BaseModel):
     rate: Decimal = Field(gt=0)
     rounding_mode: RoundingMode
     charm_ending: Optional[int] = Field(default=None, ge=0, le=99)
-    min_amount: Decimal = Field(gt=0)
 
 
 class SwitchAnchorRequest(BaseModel):
@@ -362,7 +365,6 @@ class PreviewRateChangeRequest(BaseModel):
     rate: Decimal = Field(gt=0)
     rounding_mode: RoundingMode
     charm_ending: Optional[int] = Field(default=None, ge=0, le=99)
-    min_amount: Decimal = Field(gt=0)
 
 
 class PreviewPricingChangeRequest(BaseModel):

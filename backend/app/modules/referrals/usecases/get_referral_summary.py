@@ -7,7 +7,7 @@ from app.modules.referrals.repository import ReferralRepository
 
 
 class GetReferralSummaryUseCase(UseCase[GetReferralSummaryDto, ReferralSummaryDto]):
-    required_permission = Permission.REFERRALS_SUMMARY_VIEW
+    required_permission = Permission.REFERRALS_LIST
 
     def __init__(self, referral_repository: ReferralRepository, uow: UnitOfWork) -> None:
         self._referral_repository = referral_repository

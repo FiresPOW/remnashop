@@ -104,6 +104,8 @@ msg-menu-devices-confirm-reissue = Перевыпустить ссылку по�
 btn-menu =
     .connect = Подключиться
     .connect-icon = 🚀
+    .connect-choice = Подключиться
+    .connect-choice-icon = 🚀
     .connect-not-available = { $subscription_problem ->
         [LIMITED] ПРЕВЫШЕН ЛИМИТ ТРАФИКА
         [EXPIRED] СРОК ДЕЙСТВИЯ ИСТЁК
@@ -174,6 +176,12 @@ msg-subscriptions-list =
 
     <blockquote>
     Выберите подписку, чтобы подключиться, продлить её или сменить план.
+    </blockquote>
+msg-subscriptions-connect =
+    <b>🚀 Подключение</b>
+
+    <blockquote>
+    Выберите подписку, которую хотите подключить.
     </blockquote>
 msg-subscription-card =
     { $is_trial ->
@@ -315,8 +323,10 @@ msg-referrals-redeem-target = Выберите подписку, к которо
 btn-referrals =
     .about = Как это работает?
     .about-icon = ❓
-    .copy = Скопировать ссылку
+    .copy = Ссылка для Telegram
     .copy-icon = 📋
+    .copy-cabinet = Ссылка для браузера
+    .copy-cabinet-icon = 🌐
     .share = Поделиться ссылкой
     .share-icon = 📩
     .withdraw = Вывести баллы
@@ -502,6 +512,7 @@ ntf-recurring =
 msg-purchase-pay = Заказ создан. Нажмите кнопку ниже, чтобы оплатить.
 msg-purchase-link-choice = У вас уже есть подписка { $plan_name }. Продлить её или купить ещё одну?
 msg-purchase-new-choice = У вас уже есть оплаченная подписка. Вы уверены, что хотите купить ещё одну, а не продлить действующую?
+msg-purchase-renew-choice = У вас уже есть оплаченная подписка { $plan_name }. Продлить её или купить ещё одну?
 
 btn-purchase =
     .duration = { $period } — { $is_free ->
@@ -514,7 +525,13 @@ btn-purchase =
     .back-duration-icon = ⬅️
     .back-method = Изменить способ оплаты
     .back-method-icon = ⬅️
-    .method = { $gateway } — { $price } { $currency_symbol }
+    .method = { $gateway } — { $price } { $currency_symbol }{ $min_amount ->
+        [1] {" "}(минимальный платёж)
+       *[other] { $markup ->
+            [0] {""}
+           *[other] {" "}(+{ $markup }%)
+        }
+    }
     .pay = Оплатить
     .pay-icon = 💳
     .go-to-payment = Перейти к оплате
@@ -529,6 +546,10 @@ btn-purchase =
     .confirm-new-icon = ✅
     .cancel-new = Отмена
     .cancel-new-icon = ❌
+    .renew-instead = Продлить
+    .renew-instead-icon = 🔄
+    .buy-another = Купить ещё одну
+    .buy-another-icon = 💸
 
 msg-payment-result-success =
     <b>✅ Оплата прошла успешно!</b>
@@ -551,6 +572,15 @@ btn-payment-result =
     .retry-icon = 🔄
     .menu = Главное меню
     .menu-icon = ↩️
+
+gateway-method-name =
+    .SBP = СБП
+    .BANK_CARD = Карта
+    .SBERPAY = SberPay
+    .TPAY = T-Pay
+    .ALFA_PAY = Alfa Pay
+    .YOO_MONEY = ЮMoney
+    .ALL = Все способы
 
 gateway-name =
     .TELEGRAM_STARS = Telegram Stars
@@ -676,6 +706,7 @@ ntf-requirements =
     .channel-not-found = ⚠️ Пока не видим подписку. Подпишитесь и попробуйте ещё раз.
     .trial-paused = Вы отписались от канала, поэтому пробный период приостановлен. Подпишитесь снова, чтобы продолжить.
     .trial-resumed = Вы снова подписаны на канал — пробный период возобновлён.
+    .trial-revoked = Вы отписались от канала, поэтому пробный период отозван. Повторная подписка на канал его не восстановит.
 
 btn-requirements =
     .subscribe = Подписаться
@@ -694,11 +725,19 @@ btn-cabinet-login =
 
 ntf-cabinet-link =
     .link = Нажмите кнопку, чтобы привязать этот Telegram к аккаунту в веб-кабинете. Ссылка одноразовая и действует 5 минут.
+    .confirm = Нажмите кнопку, чтобы привязать этот Telegram к аккаунту { $account } в веб-кабинете. Если привязку запросили не вы, нажмите «Отмена». Запрос действует 5 минут.
+    .confirm-merge = Нажмите кнопку, чтобы привязать этот Telegram к аккаунту { $account } в веб-кабинете — ваш профиль в боте объединится с ним. Если привязку запросили не вы, нажмите «Отмена». Запрос действует 5 минут.
+    .confirmed = ✅ Готово. Вернитесь в веб-кабинет — привязка завершится там.
+    .declined = Привязка отменена.
     .expired = Ссылка для привязки устарела. Запросите новую в кабинете.
 
 btn-cabinet-link =
     .open = Привязать к кабинету
     .open-icon = 🔗
+    .confirm = Привязать
+    .confirm-icon = 🔗
+    .decline = Отмена
+    .decline-icon = ❌
 
 time-unit =
     .day = { $value ->

@@ -10,6 +10,7 @@ from app.core.db.uow import UnitOfWork
 from app.core.enums import AddOnType, Locale, Role, SubscriptionStatus
 from app.core.error_codes import ErrorCode
 from app.core.exceptions import PermissionDeniedError, ValidationError
+from app.core.security.permissions import Permission
 from app.core.utils.time import datetime_now, truncate_to_ms
 from app.modules.settings.repository import SettingsRepository
 from app.modules.subscriptions.credit_segment_repository import CreditSegmentRepository
@@ -17,8 +18,8 @@ from app.modules.subscriptions.dto import (
     CreateSubscriptionDto,
     ListSubscriptionsDto,
     SubscriptionDto,
+    SubscriptionSquadsDto,
     UpdateSubscriptionDto,
-    UpdateSubscriptionSquadsDto,
 )
 from app.modules.subscriptions.lifecycle import SubscriptionLifecycleService
 from app.modules.subscriptions.repository import SubscriptionRepository
@@ -26,7 +27,6 @@ from app.modules.subscriptions.revoker import PanelSubscriptionRevoker
 from app.modules.subscriptions.usecases import (
     DeleteSubscriptionUseCase,
     ListSubscriptionsUseCase,
-    UpdateSubscriptionSquadsUseCase,
     UpdateSubscriptionUseCase,
 )
 from app.modules.users.dto import CreateUserDto, UserDto
@@ -154,19 +154,14 @@ async def test_owner_can_update_subscription_squads(
     user = await user_repository.create(CreateUserDto(name="buyer", telegram_id=204))
     _seed_panel_user(remnawave_store, 6004)
     created = await subscription_repository.create(_create_dto(user.id, 6004))
-    use_case = UpdateSubscriptionSquadsUseCase(
-        subscription_repository,
-        UserRepository(subscription_repository.session),
-        remnawave_sdk,
-        event_publisher,
-        uow,
-    )
+    use_case = _update_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)
     squad = uuid4()
 
     updated = await use_case(
         OWNER,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=created.id, internal_squads=[squad], external_squad=None
+        UpdateSubscriptionDto(
+            subscription_id=created.id,
+            squads=SubscriptionSquadsDto(internal_squads=[squad], external_squad=None),
         ),
     )
 
@@ -184,19 +179,14 @@ async def test_regular_user_cannot_update_subscription_squads(
     user = await user_repository.create(CreateUserDto(name="buyer", telegram_id=205))
     _seed_panel_user(remnawave_store, 6005)
     created = await subscription_repository.create(_create_dto(user.id, 6005))
-    use_case = UpdateSubscriptionSquadsUseCase(
-        subscription_repository,
-        UserRepository(subscription_repository.session),
-        remnawave_sdk,
-        event_publisher,
-        uow,
-    )
+    use_case = _update_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)
 
     with pytest.raises(PermissionDeniedError):
         await use_case(
             REGULAR_USER,
-            UpdateSubscriptionSquadsDto(
-                subscription_id=created.id, internal_squads=[], external_squad=None
+            UpdateSubscriptionDto(
+                subscription_id=created.id,
+                squads=SubscriptionSquadsDto(internal_squads=[], external_squad=None),
             ),
         )
 
@@ -453,21 +443,79 @@ async def test_squads_edit_refused_when_the_subscription_was_deleted_meanwhile(
         return result
 
     monkeypatch.setattr(remnawave_sdk.users, "update_user", _update_then_delete)
-    use_case = UpdateSubscriptionSquadsUseCase(
-        subscription_repository,
-        UserRepository(subscription_repository.session),
-        remnawave_sdk,
-        event_publisher,
-        uow,
-    )
+    use_case = _update_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)
 
     with pytest.raises(ValidationError) as error:
         await use_case(
             OWNER,
-            UpdateSubscriptionSquadsDto(
-                subscription_id=created.id, internal_squads=[uuid4()], external_squad=None
+            UpdateSubscriptionDto(
+                subscription_id=created.id,
+                squads=SubscriptionSquadsDto(internal_squads=[uuid4()], external_squad=None),
             ),
         )
 
     assert error.value.code is ErrorCode.SUBSCRIPTION_DELETED
     assert (await subscription_repository.get_by_id(created.id)).internal_squads == []
+
+
+async def test_update_subscription_sends_fields_and_squads_in_one_panel_call(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = await user_repository.create(CreateUserDto(name="buyer", telegram_id=208))
+    _seed_panel_user(remnawave_store, 6008)
+    created = await subscription_repository.create(_create_dto(user.id, 6008))
+    real_update_user = remnawave_sdk.users.update_user
+    sent: list[object] = []
+
+    async def record(request: object) -> object:
+        sent.append(request)
+        return await real_update_user(request)
+
+    monkeypatch.setattr(remnawave_sdk.users, "update_user", record)
+    squad = uuid4()
+
+    updated = await _update_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)(
+        OWNER,
+        UpdateSubscriptionDto(
+            subscription_id=created.id,
+            device_limit=7,
+            squads=SubscriptionSquadsDto(internal_squads=[squad], external_squad=None),
+        ),
+    )
+
+    assert (updated.device_limit, updated.internal_squads) == (7, [squad])
+    assert len(sent) == 1
+
+
+async def test_update_subscription_squads_need_their_own_permission(
+    subscription_repository: SubscriptionRepository,
+    user_repository: UserRepository,
+    uow: UnitOfWork,
+    remnawave_sdk: RemnawaveSDK,
+    remnawave_store: FakeUserStore,
+    event_publisher,
+) -> None:
+    user = await user_repository.create(CreateUserDto(name="buyer", telegram_id=209))
+    _seed_panel_user(remnawave_store, 6009)
+    created = await subscription_repository.create(_create_dto(user.id, 6009))
+    admin = UserDto(
+        name="admin",
+        role=Role.ADMIN,
+        language=Locale.EN,
+        permission_revokes=[Permission.SUBSCRIPTIONS_SQUADS_MANAGE.value],
+    )
+
+    with pytest.raises(PermissionDeniedError):
+        await _update_use_case(subscription_repository, remnawave_sdk, event_publisher, uow)(
+            admin,
+            UpdateSubscriptionDto(
+                subscription_id=created.id,
+                squads=SubscriptionSquadsDto(internal_squads=[uuid4()], external_squad=None),
+            ),
+        )

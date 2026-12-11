@@ -14,10 +14,9 @@ from app.core.exceptions import ValidationError
 from app.core.ports import EventPublisher
 from app.modules.plans.dto import (
     CreatePlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.repository import PricingRepository
@@ -51,13 +50,10 @@ async def _create_trial_plan(plan_repository: PlanRepository, price: str = "0"):
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=3, order_index=0, base_price=Decimal(price))],
-        )
+        plan.id, [SetPlanDurationDto(days=3, order_index=0, base_price=Decimal(price))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(plan_id=plan.id, internal_squads=[uuid4()], external_squad=None)
+        plan.id, PlanSquadsDto(internal_squads=[uuid4()], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 

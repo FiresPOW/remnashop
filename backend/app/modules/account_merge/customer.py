@@ -20,6 +20,10 @@ _IDENTITY_KEYS: Final[tuple[str, ...]] = (
 
 
 def ensure_customer_mergeable(current: UserDto, other: UserDto, links: MergeLinksDto) -> None:
+    if current.is_review_account or other.is_review_account:
+        raise ConflictError(
+            "The site review account can't be merged", code=ErrorCode.REVIEW_ACCOUNT_RESTRICTED
+        )
     if other.is_privileged:
         raise ConflictError(
             "Staff account can't be merged", code=ErrorCode.MERGE_ACCOUNT_PRIVILEGED

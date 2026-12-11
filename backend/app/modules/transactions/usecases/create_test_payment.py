@@ -33,6 +33,7 @@ from app.modules.transactions.events import GatewayTestPaymentCreatedEvent
 from app.modules.transactions.gateways.factory import PaymentGatewayFactory
 from app.modules.transactions.gateways.registry import GATEWAY_REGISTRY, gateway_currency
 from app.modules.transactions.gateways.telegram_stars import with_bot_settings
+from app.modules.transactions.payment_method_check import assert_payment_method_offered
 from app.modules.transactions.ports import PaymentTexts
 from app.modules.transactions.repository import TransactionRepository
 from app.modules.users import UserDto
@@ -84,6 +85,7 @@ class CreateTestPaymentUseCase(UseCase[CreateTestPaymentDto, TestPaymentDto, Use
                     code=ErrorCode.GATEWAY_NOT_CONFIGURED,
                 )
             settings = await self._gateway_repository.get_raw_settings(data)
+            assert_payment_method_offered(data, settings, request.payment_method)
             shop_settings = await self._settings_repository.get_shop_settings()
             if data is PaymentGatewayType.TELEGRAM_STARS:
                 settings = await self._with_bot_settings(actor, settings)
@@ -129,6 +131,7 @@ class CreateTestPaymentUseCase(UseCase[CreateTestPaymentDto, TestPaymentDto, Use
                     target_subscription_id=None,
                     gateway_type=data,
                     gateway_account=account,
+                    payment_method=request.payment_method,
                     base_price=amount,
                     discount_percent=0,
                     discount_source=DiscountSource.NONE,

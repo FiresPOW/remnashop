@@ -511,6 +511,10 @@ class NotifyCustomerUseCase(UseCase[NotifyCustomerDto, None]):
         args = {**data.args, "is_trial": "yes" if subscription and subscription.is_trial else "no"}
         if data.event_type == SubscriptionTrafficLimitedEvent.__name__ and subscription:
             args["traffic_strategy"] = subscription.traffic_limit_strategy.value
+            reset = next_traffic_reset(
+                subscription.traffic_limit_strategy, subscription.panel_created_at, datetime_now()
+            )
+            args["reset_at"] = reset.isoformat() if reset is not None else "none"
         if data.event_type == SubscriptionExpiryDisableWarningEvent.__name__ and (
             # renewed or switched off since: nothing left to warn about
             subscription is None or subscription.status is not SubscriptionStatus.EXPIRED
@@ -518,7 +522,10 @@ class NotifyCustomerUseCase(UseCase[NotifyCustomerDto, None]):
             return None
         if data.event_type == SubscriptionTrafficThresholdEvent.__name__:
             # limited, expired or gone since the panel sent it: nothing left to warn about
-            if subscription is None or subscription.status is not SubscriptionStatus.ACTIVE:
+            if (
+                subscription is None
+                or subscription.customer_status is not SubscriptionStatus.ACTIVE
+            ):
                 return None
             args |= await self._traffic_threshold_args(subscription)
         return replace(data, args=args)

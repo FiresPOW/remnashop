@@ -59,6 +59,7 @@ async def create_checkout(
             purchase_type=payload.purchase_type,
             channel=PurchaseChannel.CABINET,
             gateway_type=payload.gateway_type,
+            payment_method=payload.payment_method,
             in_telegram=auth.telegram_mini_app,
             target_subscription_id=payload.target_subscription_id,
             customer_email=payload.customer_email,
@@ -95,17 +96,22 @@ async def quote_checkout(
             plan_code=payload.plan_code,
             renew_subscription_id=payload.renew_subscription_id,
             change_subscription_id=payload.change_subscription_id,
+            gateway_type=payload.gateway_type,
+            payment_method=payload.payment_method,
         ),
     )
+    # the payment method's markup is inside the list price and credit, never a line of its own
     return CheckoutQuoteResponse(
-        base_price=quote.base_price,
-        change_credit=quote.change_credit,
+        base_price=quote.method_base_price,
+        change_credit=quote.method_change_credit,
         change_credit_days=quote.change_credit_days,
         plan_discount_percent=quote.plan_discount_percent,
         discount_percent=quote.discount_percent,
         discount_source=quote.discount_source,
         final_price=quote.final_price,
         currency=payload.currency,
+        method_markup_percent=quote.method_markup_percent,
+        min_amount_raise=quote.min_amount_raise,
     )
 
 
@@ -115,8 +121,12 @@ async def list_checkout_methods(
     use_case: FromDishka[ListPaymentMethodsUseCase],
     actor: UserDto = Depends(get_current_user),
     auth: AuthContext = Depends(get_auth_context),
+    split_methods: bool = False,
 ) -> PaymentMethodListResponse:
-    methods = await use_case(actor, ListPaymentMethodsDto(in_telegram=auth.telegram_mini_app))
+    methods = await use_case(
+        actor,
+        ListPaymentMethodsDto(in_telegram=auth.telegram_mini_app, split_methods=split_methods),
+    )
     items = [PaymentMethodResponse.model_validate(m, from_attributes=True) for m in methods]
     return PaymentMethodListResponse(items=items, total=len(items))
 

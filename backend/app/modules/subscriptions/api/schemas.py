@@ -19,7 +19,13 @@ from app.core.enums import (
 )
 from app.core.security.connect_signature import sign_subscription_url
 from app.core.utils.telegram_text import PREMIUM_EMOJI_RE
-from app.modules.subscriptions.dto import GetAvailableTrialDto, PlanSnapshot, SubscriptionDto
+from app.modules.subscriptions.dto import (
+    GetAvailableTrialDto,
+    PanelCandidateState,
+    PanelMatch,
+    PlanSnapshot,
+    SubscriptionDto,
+)
 from app.modules.subscriptions.events import PanelSyncDirection
 from app.modules.subscriptions.plan_snapshot_response import PlanSnapshotResponse
 
@@ -109,6 +115,11 @@ class SubscriptionListStatsResponse(ResponseModel):
     paying_never_connected: int
 
 
+class SubscriptionSquadsRequest(BaseModel):
+    internal_squads: list[UUID] = Field(default_factory=list)
+    external_squad: Optional[UUID] = None
+
+
 class UpdateSubscriptionRequest(BaseModel):
     tag: Optional[str] = Field(
         default=None, max_length=PANEL_TAG_MAX_LENGTH, pattern=PANEL_TAG_PATTERN
@@ -117,15 +128,12 @@ class UpdateSubscriptionRequest(BaseModel):
     device_limit: Optional[int] = Field(default=None, ge=0)
     traffic_limit_strategy: Optional[TrafficLimitStrategy] = None
     expire_at: Optional[datetime] = None
+    # needs SUBSCRIPTIONS_SQUADS_MANAGE too; left out, the squads stay as they are
+    squads: Optional[SubscriptionSquadsRequest] = None
 
 
 class DeletedSubscriptionsResponse(ResponseModel):
     deleted: int
-
-
-class UpdateSubscriptionSquadsRequest(BaseModel):
-    internal_squads: list[UUID] = Field(default_factory=list)
-    external_squad: Optional[UUID] = None
 
 
 class GrantSubscriptionRequest(BaseModel):
@@ -328,6 +336,11 @@ class PanelSyncPushRequest(BaseModel):
     squad_replacements: dict[UUID, Optional[UUID]] = Field(default_factory=dict)
 
 
+class LinkPanelUserRequest(BaseModel):
+    remnawave_user_id: int
+    respect_subscription_limit: bool = True
+
+
 class PushToPanelRequest(BaseModel):
     # a squad gone from the panel -> its replacement, null drops it
     squad_replacements: dict[UUID, Optional[UUID]] = Field(default_factory=dict)
@@ -377,3 +390,30 @@ class SubscriptionPanelDiffResponse(ResponseModel):
     missing_in_panel: bool
     fields: list[PanelFieldDiffResponse]
     missing_squads: list[MissingSquadResponse]
+
+
+class UserPanelSubscriptionResponse(ResponseModel):
+    subscription: SubscriptionResponse
+    diff: SubscriptionPanelDiffResponse
+
+
+class PanelCandidateResponse(ResponseModel):
+    remnawave_user_id: int
+    username: str
+    status: SubscriptionStatus
+    expire_at: datetime
+    traffic_limit: int
+    device_limit: int
+    tag: Optional[str]
+    telegram_id: Optional[int]
+    email: Optional[str]
+    matched_by: list[PanelMatch]
+    state: PanelCandidateState
+    linked_user_id: Optional[int]
+    linked_subscription_id: Optional[int]
+    plan_name: str
+
+
+class UserPanelCandidatesResponse(ResponseModel):
+    subscriptions: list[UserPanelSubscriptionResponse]
+    candidates: list[PanelCandidateResponse]

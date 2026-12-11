@@ -104,6 +104,8 @@ msg-menu-devices-confirm-reissue = Reissue the connection link? The old link wil
 btn-menu =
     .connect = Connect
     .connect-icon = 🚀
+    .connect-choice = Connect
+    .connect-choice-icon = 🚀
     .connect-not-available = { $subscription_problem ->
         [LIMITED] TRAFFIC LIMIT REACHED
         [EXPIRED] SUBSCRIPTION EXPIRED
@@ -174,6 +176,12 @@ msg-subscriptions-list =
 
     <blockquote>
     Pick a subscription to connect, renew it or change its plan.
+    </blockquote>
+msg-subscriptions-connect =
+    <b>🚀 Connect</b>
+
+    <blockquote>
+    Pick the subscription to connect.
     </blockquote>
 msg-subscription-card =
     { $is_trial ->
@@ -307,8 +315,10 @@ msg-referrals-redeem-target = Choose which subscription gets your { $bonus_days 
 btn-referrals =
     .about = How does it work?
     .about-icon = ❓
-    .copy = Copy link
+    .copy = Link for Telegram
     .copy-icon = 📋
+    .copy-cabinet = Link for a browser
+    .copy-cabinet-icon = 🌐
     .share = Share link
     .share-icon = 📩
     .withdraw = Withdraw points
@@ -494,6 +504,7 @@ ntf-recurring =
 msg-purchase-pay = Your order is ready. Tap the button below to pay.
 msg-purchase-link-choice = You already have a { $plan_name } subscription. Renew it or buy another one?
 msg-purchase-new-choice = You already have a paid subscription. Are you sure you want to buy another one instead of renewing it?
+msg-purchase-renew-choice = You already have a paid subscription { $plan_name }. Renew it or buy another one?
 
 btn-purchase =
     .duration = { $period } — { $is_free ->
@@ -506,7 +517,13 @@ btn-purchase =
     .back-duration-icon = ⬅️
     .back-method = Change payment method
     .back-method-icon = ⬅️
-    .method = { $gateway } — { $price } { $currency_symbol }
+    .method = { $gateway } — { $price } { $currency_symbol }{ $min_amount ->
+        [1] {" "}(minimum payment)
+       *[other] { $markup ->
+            [0] {""}
+           *[other] {" "}(+{ $markup }%)
+        }
+    }
     .pay = Pay
     .pay-icon = 💳
     .go-to-payment = Go to payment
@@ -521,6 +538,10 @@ btn-purchase =
     .confirm-new-icon = ✅
     .cancel-new = Cancel
     .cancel-new-icon = ❌
+    .renew-instead = Renew
+    .renew-instead-icon = 🔄
+    .buy-another = Buy another one
+    .buy-another-icon = 💸
 
 msg-payment-result-success =
     <b>✅ Payment successful!</b>
@@ -543,6 +564,15 @@ btn-payment-result =
     .retry-icon = 🔄
     .menu = Main menu
     .menu-icon = ↩️
+
+gateway-method-name =
+    .SBP = SBP
+    .BANK_CARD = Card
+    .SBERPAY = SberPay
+    .TPAY = T-Pay
+    .ALFA_PAY = Alfa Pay
+    .YOO_MONEY = YooMoney
+    .ALL = All methods
 
 gateway-name =
     .TELEGRAM_STARS = Telegram Stars
@@ -665,6 +695,7 @@ ntf-requirements =
     .channel-not-found = ⚠️ We can't see your subscription yet. Subscribe and try again.
     .trial-paused = You left our channel, so your trial is paused. Subscribe again to continue.
     .trial-resumed = You're back in our channel, so your trial is running again.
+    .trial-revoked = You left our channel, so your trial was revoked. Rejoining the channel will not restore it.
 
 btn-requirements =
     .subscribe = Subscribe
@@ -683,11 +714,19 @@ btn-cabinet-login =
 
 ntf-cabinet-link =
     .link = Tap the button to link this Telegram to your web cabinet account. The link is single-use and valid for 5 minutes.
+    .confirm = Tap the button to link this Telegram to the web cabinet account { $account }. If you didn't ask for this, tap “Cancel”. The request is valid for 5 minutes.
+    .confirm-merge = Tap the button to link this Telegram to the web cabinet account { $account } — your bot profile will be merged into it. If you didn't ask for this, tap “Cancel”. The request is valid for 5 minutes.
+    .confirmed = ✅ Done. Go back to the web cabinet — the link finishes there.
+    .declined = Linking canceled.
     .expired = The linking link has expired. Request a new one in the cabinet.
 
 btn-cabinet-link =
     .open = Link to cabinet
     .open-icon = 🔗
+    .confirm = Link
+    .confirm-icon = 🔗
+    .decline = Cancel
+    .decline-icon = ❌
 
 time-unit =
     .day = { $value ->

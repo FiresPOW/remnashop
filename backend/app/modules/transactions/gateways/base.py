@@ -7,7 +7,7 @@ from typing import ClassVar, Final, Generic, NewType, Optional, TypeVar, cast
 
 import httpx
 
-from app.core.enums import Currency, TransactionStatus
+from app.core.enums import Currency, PaymentMethodKind, TransactionStatus
 from app.core.exceptions import PaymentGatewayError
 from app.modules.gateways import GatewaySettings
 from app.modules.transactions.dto import PaymentTextDto, TransactionDto, WebhookRequest
@@ -57,6 +57,8 @@ class ProviderPayment:
     provider_payment_id: Optional[str] = None
     saved_payment_method_id: Optional[str] = field(default=None, repr=False)
     payment_method_shop_id: Optional[str] = None
+    # what the customer paid with, where the provider says and we have a name for it
+    payment_method: Optional[PaymentMethodKind] = None
     status: Optional[TransactionStatus] = None
     cancellation_reason: Optional[str] = None
 

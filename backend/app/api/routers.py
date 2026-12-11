@@ -13,6 +13,7 @@ from app.modules.auth.api import router as auth_router
 from app.modules.auth.api import sessions_router as auth_sessions_router
 from app.modules.auth.api import user_sessions_router as auth_user_sessions_router
 from app.modules.backups.api import admin_router as backups_admin_router
+from app.modules.backups.api import router as backups_router
 from app.modules.banners.api import admin_router as banners_admin_router
 from app.modules.blacklist.api import admin_router as blacklist_admin_router
 from app.modules.broadcasts.api import admin_router as broadcasts_admin_router
@@ -74,6 +75,7 @@ ROUTERS: Final[tuple[APIRouter, ...]] = (
     auth_router,
     auth_sessions_router,
     auth_user_sessions_router,
+    backups_router,
     cabinet_auth_router,
     legal_router,
     legal_cabinet_router,
@@ -150,6 +152,7 @@ CABINET_ROUTERS: Final[tuple[APIRouter, ...]] = (
     settings_router,
     settings_shop_router,
     connect_guide_router,
+    emoji_packs_router,
     promocodes_public_router,
     advertising_public_router,
     referrals_public_router,

@@ -31,10 +31,9 @@ from app.modules.plans.dto import (
     CreateAddOnDto,
     CreatePlanDto,
     PlanDto,
+    PlanSquadsDto,
     SetPlanDurationDto,
-    SetPlanDurationsDto,
     UpdatePlanDto,
-    UpdatePlanSquadsDto,
 )
 from app.modules.plans.repository import PlanRepository
 from app.modules.pricing.repository import PricingRepository
@@ -47,6 +46,7 @@ from app.modules.subscriptions.dto import (
     GrantAddOnDto,
     PurchaseSubscriptionDto,
     SubscriptionDto,
+    SubscriptionSquadsDto,
     UpdateSubscriptionDto,
     UpdateSubscriptionSquadsDto,
 )
@@ -61,7 +61,6 @@ from app.modules.subscriptions.usecases import (
     GrantAddOnUseCase,
     PurchaseSubscriptionUseCase,
     SyncSubscriptionStatusUseCase,
-    UpdateSubscriptionSquadsUseCase,
     UpdateSubscriptionUseCase,
 )
 from app.modules.users.dto import UserDto
@@ -92,15 +91,10 @@ async def _plan(plan_repository: PlanRepository, squad: Optional[UUID], tag: str
         )
     )
     await plan_repository.set_durations(
-        SetPlanDurationsDto(
-            plan_id=plan.id,
-            durations=[SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("299.00"))],
-        )
+        plan.id, [SetPlanDurationDto(days=30, order_index=0, base_price=Decimal("299.00"))]
     )
     await plan_repository.update_squads(
-        UpdatePlanSquadsDto(
-            plan_id=plan.id, internal_squads=[squad] if squad else [], external_squad=None
-        )
+        plan.id, PlanSquadsDto(internal_squads=[squad] if squad else [], external_squad=None)
     )
     return await plan_repository.update(UpdatePlanDto(plan_id=plan.id, is_active=True))
 
@@ -1030,12 +1024,21 @@ async def test_squad_edit_in_grace_waits_in_the_row(
         subscription_repository, user_repository, settings_repository, remnawave_store, plan, 95_102
     )
 
-    edited = await UpdateSubscriptionSquadsUseCase(
-        subscription_repository, user_repository, remnawave_sdk, event_publisher, uow
+    edited = await UpdateSubscriptionUseCase(
+        subscription_repository,
+        user_repository,
+        remnawave_sdk,
+        event_publisher,
+        uow,
+        SubscriptionLifecycleService(
+            subscription_repository, CreditSegmentRepository(subscription_repository.session)
+        ),
+        SettingsRepository(subscription_repository.session),
     )(
         OWNER,
-        UpdateSubscriptionSquadsDto(
-            subscription_id=target.id, internal_squads=[_NEW_PLAN_SQUAD], external_squad=None
+        UpdateSubscriptionDto(
+            subscription_id=target.id,
+            squads=SubscriptionSquadsDto(internal_squads=[_NEW_PLAN_SQUAD], external_squad=None),
         ),
     )
 
