@@ -2073,6 +2073,8 @@
           "panel_unavailable",
           "node_offline",
           "gateway_failures",
+          "signup_surge",
+          "trial_surge",
           "smtp_failed",
           "backup_failed",
           "backup_overdue",
@@ -4313,6 +4315,9 @@
             "title": "Captcha Enabled",
             "type": "boolean"
           },
+          "captcha_mode": {
+            "$ref": "#/components/schemas/CaptchaMode"
+          },
           "captcha_provider": {
             "$ref": "#/components/schemas/CaptchaProvider"
           },
@@ -4376,6 +4381,7 @@
           "email_required",
           "captcha_enabled",
           "captcha_provider",
+          "captcha_mode",
           "captcha_site_key",
           "is_captcha_configured"
         ],
@@ -4587,6 +4593,14 @@
         ],
         "title": "CabinetSettingsResponse",
         "type": "object"
+      },
+      "CaptchaMode": {
+        "enum": [
+          "ALWAYS",
+          "SURGE"
+        ],
+        "title": "CaptchaMode",
+        "type": "string"
       },
       "CaptchaProvider": {
         "enum": [
@@ -21585,6 +21599,16 @@
               }
             ],
             "title": "Captcha Enabled"
+          },
+          "captcha_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptchaMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "captcha_provider": {
             "anyOf": [
