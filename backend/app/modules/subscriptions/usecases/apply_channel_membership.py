@@ -10,6 +10,7 @@ from app.core.ports import EventPublisher
 from app.core.usecase import UseCase
 from app.modules.settings import SettingsRepository
 from app.modules.subscriptions.dto import (
+    ChannelMembershipAction,
     ChannelMembershipDto,
     ChannelMembershipResultDto,
     SubscriptionDto,
@@ -37,6 +38,10 @@ def _affected(subscription: SubscriptionDto, joined: bool) -> bool:
 class ApplyChannelMembershipUseCase(
     UseCase[ChannelMembershipDto, Optional[ChannelMembershipResultDto]]
 ):
+    """Pauses a customer's trials when they leave the required channel and
+    resumes them on return, or revokes them for good when the shop says so.
+    Returns the customer and what happened when anything changed."""
+
     required_permission = None
 
     def __init__(
@@ -80,7 +85,7 @@ class ApplyChannelMembershipUseCase(
 
         if revoke:
             if await self._trial_revocation.revoke(actor, user):
-                return ChannelMembershipResultDto(user=user, action="revoked")
+                return ChannelMembershipResultDto(user=user, action=ChannelMembershipAction.REVOKED)
             return None
 
         targets = [s for s in owned if _affected(s, data.joined)]
@@ -117,4 +122,5 @@ class ApplyChannelMembershipUseCase(
             return None
         verb = "Resumed" if data.joined else "Paused"
         logger.info(f"{actor.log} {verb} {changed} trial(s) of {user.log} on channel membership")
-        return ChannelMembershipResultDto(user=user, action="resumed" if data.joined else "paused")
+        action = ChannelMembershipAction.RESUMED if data.joined else ChannelMembershipAction.PAUSED
+        return ChannelMembershipResultDto(user=user, action=action)

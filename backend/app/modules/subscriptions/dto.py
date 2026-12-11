@@ -809,7 +809,13 @@ class ChannelMembershipDto:
     joined: bool
 
 
+class ChannelMembershipAction(UpperStrEnum):
+    PAUSED = auto()
+    RESUMED = auto()
+    REVOKED = auto()
+
+
 @dataclass(frozen=True, kw_only=True)
 class ChannelMembershipResultDto:
     user: UserDto
-    action: Literal["paused", "resumed", "revoked"]
+    action: ChannelMembershipAction

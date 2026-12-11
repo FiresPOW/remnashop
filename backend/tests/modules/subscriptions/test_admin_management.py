@@ -53,6 +53,7 @@ from app.modules.subscriptions.dto import (
     AdminDeleteDeviceDto,
     ApplyBlacklistSubscriptionActionDto,
     ChangeSubscriptionPlanDto,
+    ChannelMembershipAction,
     ChannelMembershipDto,
     GrantSubscriptionDto,
     ListSubscriptionsDto,
@@ -1636,7 +1637,8 @@ async def test_channel_revoke_is_permanent_and_idempotent(
     leave = ChannelMembershipDto(telegram_id=9711, chat_id=-100, joined=False)
     assert await use_case.system(replace(leave, chat_id=-200)) is None
     result = await use_case.system(leave)
-    assert result is not None and result.action == "revoked" and result.user.id == trial.user_id
+    assert result is not None and result.user.id == trial.user_id
+    assert result.action is ChannelMembershipAction.REVOKED
     assert (await subscription_repository.get_by_id(trial.id)).status is SubscriptionStatus.DELETED
     assert trial.remnawave_user_id not in remnawave_store
     assert await use_case.system(leave) is None

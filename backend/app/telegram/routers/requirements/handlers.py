@@ -13,7 +13,11 @@ from app.modules.settings import (
     GetBotRequirementsUseCase,
     ReportBotStatusUseCase,
 )
-from app.modules.subscriptions import ApplyChannelMembershipUseCase, ChannelMembershipDto
+from app.modules.subscriptions import (
+    ApplyChannelMembershipUseCase,
+    ChannelMembershipAction,
+    ChannelMembershipDto,
+)
 from app.modules.users import UserDto
 from app.telegram.i18n import get_translator
 from app.telegram.legal_gate import gate_message_key
@@ -134,14 +138,14 @@ async def _on_membership(
     if result is None:
         return
     runner = get_translator(i18n, result.user)
-    if result.action == "revoked":
+    if result.action is ChannelMembershipAction.REVOKED:
         await bot.send_message(
             telegram_id,
             plain_to_html(runner.get("ntf-requirements.trial-revoked")),
             parse_mode=ParseMode.HTML,
         )
         return
-    if result.action == "resumed":
+    if result.action is ChannelMembershipAction.RESUMED:
         await bot.send_message(
             telegram_id,
             plain_to_html(runner.get("ntf-requirements.trial-resumed")),
