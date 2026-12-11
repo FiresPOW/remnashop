@@ -1,4 +1,4 @@
-import { ClipboardCheck, Gift, Megaphone } from "lucide-react";
+import { Ban, ClipboardCheck, Gift, Megaphone } from "lucide-react";
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -15,10 +15,24 @@ import { Row } from "@shared/ui/glass/Row";
 import { Section, SectionFields, SectionRows } from "@shared/ui/glass/Section";
 import { Switch } from "@shared/ui/glass/Switch";
 import { SaveFooter } from "@shared/ui/SaveFooter";
-import { Spinner } from "@shared/ui/Spinner";
 import { SegmentedPills } from "@shared/ui/SegmentedPills";
+import { Spinner } from "@shared/ui/Spinner";
 
 const CHANNEL_ID_PATTERN = /^-?\d+$/;
+
+// one choice over two flags: trial_channel_guard, revoke_trial_on_channel_leave
+type TrialOnLeave = "keep" | "pause" | "revoke";
+
+const TRIAL_ON_LEAVE_HINTS = {
+  keep: "settings.botRequirements.trialOnLeaveKeepHint",
+  pause: "settings.botRequirements.trialOnLeavePauseHint",
+  revoke: "settings.botRequirements.trialOnLeaveRevokeHint",
+} as const satisfies Record<TrialOnLeave, string>;
+
+function trialOnLeaveOf(guard: boolean, revoke: boolean): TrialOnLeave {
+  if (!guard) return "keep";
+  return revoke ? "revoke" : "pause";
+}
 
 const blankToNull = (value: string): string | null => (value.trim() === "" ? null : value.trim());
 
@@ -47,8 +61,7 @@ export function BotRequirementsForm() {
   const [channelRequired, setChannelRequired] = useState(false);
   const [channelId, setChannelId] = useState("");
   const [channelUrl, setChannelUrl] = useState("");
-  const [trialChannelGuard, setTrialChannelGuard] = useState(false);
-  const [revokeOnLeave, setRevokeOnLeave] = useState(false);
+  const [trialOnLeave, setTrialOnLeave] = useState<TrialOnLeave>("keep");
   const [revokeOnBlock, setRevokeOnBlock] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const id = useId();
@@ -58,8 +71,7 @@ export function BotRequirementsForm() {
     setChannelRequired(state.data.channel_required);
     setChannelId(state.data.channel_id === null ? "" : String(state.data.channel_id));
     setChannelUrl(state.data.channel_url ?? "");
-    setTrialChannelGuard(state.data.trial_channel_guard);
-    setRevokeOnLeave(state.data.revoke_trial_on_channel_leave);
+    setTrialOnLeave(trialOnLeaveOf(state.data.trial_channel_guard, state.data.revoke_trial_on_channel_leave));
     setRevokeOnBlock(state.data.revoke_trial_on_bot_block);
   }, [state]);
 
@@ -95,8 +107,8 @@ export function BotRequirementsForm() {
         channel_required: channelRequired,
         channel_id: parsedChannelId,
         channel_url: blankToNull(normalizedUrl),
-        trial_channel_guard: trialChannelGuard,
-        revoke_trial_on_channel_leave: revokeOnLeave,
+        trial_channel_guard: trialOnLeave !== "keep",
+        revoke_trial_on_channel_leave: trialOnLeave === "revoke",
         revoke_trial_on_bot_block: revokeOnBlock,
       });
       setData(requirements);
@@ -120,8 +132,7 @@ export function BotRequirementsForm() {
     (channelRequired !== saved.channel_required ||
       channelId !== (saved.channel_id === null ? "" : String(saved.channel_id)) ||
       channelUrl !== (saved.channel_url ?? "") ||
-      trialChannelGuard !== saved.trial_channel_guard ||
-      revokeOnLeave !== saved.revoke_trial_on_channel_leave ||
+      trialOnLeave !== trialOnLeaveOf(saved.trial_channel_guard, saved.revoke_trial_on_channel_leave) ||
       revokeOnBlock !== saved.revoke_trial_on_bot_block);
 
   return (
@@ -142,6 +153,13 @@ export function BotRequirementsForm() {
           <fieldset disabled={!canManage} className="contents">
             <SectionRows>
               <Row
+                icon={Ban}
+                label={t("settings.botRequirements.trialOnBotBlock")}
+                description={t("settings.botRequirements.trialOnBotBlockHint")}
+              >
+                <Switch checked={revokeOnBlock} onChange={setRevokeOnBlock} />
+              </Row>
+              <Row
                 icon={Megaphone}
                 label={t("settings.botRequirements.channelLabel")}
                 description={t("settings.botRequirements.channelHint")}
@@ -150,32 +168,19 @@ export function BotRequirementsForm() {
               </Row>
               <Row
                 icon={Gift}
-                label={t("settings.botRequirements.trialChannelGuard")}
-                description={t("settings.botRequirements.trialChannelGuardEnabledHint")}
-              >
-                <Switch checked={trialChannelGuard} onChange={setTrialChannelGuard} disabled={!channelRequired} />
-              </Row>
-              <Row
-                icon={Gift}
-                label={t("settings.botRequirements.trialLeaveAction")}
-                description={t(revokeOnLeave ? "settings.botRequirements.trialRevokeHint" : "settings.botRequirements.trialChannelGuardHint")}
+                label={t("settings.botRequirements.trialOnLeave")}
+                description={t(TRIAL_ON_LEAVE_HINTS[trialOnLeave])}
               >
                 <SegmentedPills
-                  value={revokeOnLeave ? "revoke" : "pause"}
-                  onChange={(value) => setRevokeOnLeave(value === "revoke")}
+                  value={trialOnLeave}
+                  onChange={setTrialOnLeave}
                   options={[
-                    { value: "pause", label: t("settings.botRequirements.trialPause") },
-                    { value: "revoke", label: t("settings.botRequirements.trialRevoke") },
+                    { value: "keep", label: t("settings.botRequirements.trialOnLeaveKeep") },
+                    { value: "pause", label: t("settings.botRequirements.trialOnLeavePause") },
+                    { value: "revoke", label: t("settings.botRequirements.trialOnLeaveRevoke") },
                   ]}
-                  disabled={!canManage || !channelRequired || !trialChannelGuard}
+                  disabled={!canManage || !channelRequired}
                 />
-              </Row>
-              <Row
-                icon={Gift}
-                label={t("settings.botRequirements.trialBlockRevoke")}
-                description={t("settings.botRequirements.trialBlockRevokeHint")}
-              >
-                <Switch checked={revokeOnBlock} onChange={setRevokeOnBlock} />
               </Row>
             </SectionRows>
             <SectionFields divided>
