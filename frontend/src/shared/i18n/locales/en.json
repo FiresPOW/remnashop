@@ -3759,7 +3759,7 @@
       "ALL": "Everyone",
       "NEW": "Never bought a subscription",
       "EXISTING": "Bought a subscription before",
-      "ONE_PURCHASE": "Exactly one purchase",
+      "ONE_PURCHASE": "Bought exactly once",
       "INVITED": "Invited only",
       "ALLOWED": "Allow-listed only"
     },
@@ -3826,7 +3826,7 @@
       "availabilityLabel": "Who can use it",
       "allowedUserIdsLabel": "Allowed user IDs",
       "priorCustomersOnlyLabel": "Only customers from before the code",
-      "onePurchaseHint": "Open to customers with exactly one paid order. A renewal or a second subscription counts as another purchase; free, refunded and test orders don’t count",
+      "onePurchaseHint": "Open to customers with exactly one paid order. A renewal or a second subscription counts as another purchase; free, refunded and test orders don’t count, nor does a subscription granted by an admin or imported from the panel",
       "priorCustomersOnlyHint": "Not available to anyone whose first purchase came after the code was created, e.g. with the same campaign’s code for new users",
       "allowedUserIdsPlaceholder": "ID, Enter to add",
       "plansLabel": "Which plans it applies to",

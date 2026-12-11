@@ -283,7 +283,7 @@ class TransactionRepository:
                 _NOT_TEST,
             )
         )
-        return int(await self.session.scalar(stmt) or 0)
+        return int(await self.session.scalar(stmt))
 
     async def has_newer_order(
         self, user_id: int, channel: PurchaseChannel, after_order_id: int
