@@ -3012,6 +3012,14 @@
             ],
             "title": "Channel Url"
           },
+          "revoke_trial_on_bot_block": {
+            "title": "Revoke Trial On Bot Block",
+            "type": "boolean"
+          },
+          "revoke_trial_on_channel_leave": {
+            "title": "Revoke Trial On Channel Leave",
+            "type": "boolean"
+          },
           "trial_channel_guard": {
             "title": "Trial Channel Guard",
             "type": "boolean"
@@ -3021,7 +3029,9 @@
           "channel_required",
           "channel_id",
           "channel_url",
-          "trial_channel_guard"
+          "trial_channel_guard",
+          "revoke_trial_on_channel_leave",
+          "revoke_trial_on_bot_block"
         ],
         "title": "BotRequirementsResponse",
         "type": "object"
@@ -21523,6 +21533,16 @@
               }
             ],
             "title": "Channel Url"
+          },
+          "revoke_trial_on_bot_block": {
+            "default": false,
+            "title": "Revoke Trial On Bot Block",
+            "type": "boolean"
+          },
+          "revoke_trial_on_channel_leave": {
+            "default": false,
+            "title": "Revoke Trial On Channel Leave",
+            "type": "boolean"
           },
           "trial_channel_guard": {
             "default": false,

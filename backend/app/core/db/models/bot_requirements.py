@@ -16,3 +16,7 @@ class BotRequirements(BaseSql, TimestampMixin):
     channel_url: Mapped[Optional[str]] = mapped_column()
     # leaving the channel pauses the customer's trials, coming back resumes them
     trial_channel_guard: Mapped[bool] = mapped_column(default=False, server_default="false")
+    revoke_trial_on_channel_leave: Mapped[bool] = mapped_column(
+        default=False, server_default="false"
+    )
+    revoke_trial_on_bot_block: Mapped[bool] = mapped_column(default=False, server_default="false")

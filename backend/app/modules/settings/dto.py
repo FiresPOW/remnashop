@@ -551,6 +551,8 @@ class BotRequirementsDto(BaseDto, TimestampMixin):
     channel_id: Optional[int] = None
     channel_url: Optional[str] = None
     trial_channel_guard: bool = False
+    revoke_trial_on_channel_leave: bool = False
+    revoke_trial_on_bot_block: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -560,6 +562,8 @@ class UpdateBotRequirementsDto:
     channel_id: Optional[int]
     channel_url: Optional[str]
     trial_channel_guard: bool
+    revoke_trial_on_channel_leave: bool = False
+    revoke_trial_on_bot_block: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

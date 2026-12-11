@@ -25,6 +25,7 @@ from app.modules.subscriptions.tasks import (
     purchase_subscription_task,
     run_panel_sync_task,
 )
+from app.modules.subscriptions.trial_revocation import TrialRevocationService
 from app.modules.subscriptions.usage import PanelTrafficUsage
 from app.modules.subscriptions.usecases import (
     ActivateTrialSubscriptionUseCase,
@@ -73,6 +74,7 @@ from app.modules.subscriptions.usecases import (
     RenameDeviceUseCase,
     ResetSubscriptionTrafficUseCase,
     RestoreDuePanelConfigsUseCase,
+    RevokeBlockedTrialUseCase,
     SetSubscriptionEnabledUseCase,
     StartPanelSyncFromUseCase,
     StartPanelSyncToUseCase,
@@ -101,6 +103,7 @@ class SubscriptionsProvider(Provider):
         ChangeCreditCalculator,
         PanelSquadCatalog,
         PanelSubscriptionRevoker,
+        TrialRevocationService,
         PurchaseRollbackService,
         PanelTrafficUsage,
     )
@@ -122,6 +125,7 @@ class SubscriptionsProvider(Provider):
         GetAvailableTrialUseCase,
         ActivateTrialSubscriptionUseCase,
         ApplyChannelMembershipUseCase,
+        RevokeBlockedTrialUseCase,
         ListDevicesUseCase,
         RenameDeviceUseCase,
         DeleteDeviceUseCase,
